@@ -17,6 +17,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from scriptchat.__main__ import handle_batch_command
 from scriptchat.core.commands import AppState
@@ -126,7 +127,9 @@ class MainBatchCommandBranches(unittest.TestCase):
     def test_export_html_succeeds(self):
         with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
             state = make_state(Path(tmpdir))
-            handle_batch_command("/export html", state, 1)
+            # Mock browser opening to prevent actual browser windows during tests
+            with patch("scriptchat.__main__.open_html_in_browser", return_value=True):
+                handle_batch_command("/export html", state, 1)
             output = buf.getvalue()
             files = list(Path(tmpdir).glob("*.html"))
             self.assertTrue(files)

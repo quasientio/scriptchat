@@ -71,6 +71,9 @@ exclude = ["tests*"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
+markers = [
+    "browser: mark test as requiring browser (skipped unless --browser is passed)",
+]
 
 [tool.coverage.run]
 source = ["scriptchat"]

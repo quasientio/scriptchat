@@ -17,6 +17,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 from scriptchat.core.conversations import Conversation, Message, load_conversation
 from scriptchat.core.exports import (
     export_conversation_md,
@@ -465,6 +467,7 @@ class HtmlIndexTests(unittest.TestCase):
             self.assertNotIn('<div class="archived-notice">', content)
 
 
+@pytest.mark.browser
 class BrowserOpenTests(unittest.TestCase):
     def test_open_html_in_browser_with_valid_file(self):
         """Test that open_html_in_browser handles valid HTML files without errors."""

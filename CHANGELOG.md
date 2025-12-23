@@ -16,6 +16,9 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+- Browser-opening tests are now skipped by default; run with `pytest --browser` to include them
+
 ### Added
 - Command aliases: short (1-2 char) shortcuts for frequently used commands
   - Configure persistent aliases in `config.toml` under `[general.command_aliases]`
