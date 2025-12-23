@@ -317,6 +317,12 @@ COMMAND_REGISTRY = {
         "description": "List all defined variables.",
         "examples": ["/vars"],
     },
+    "alias": {
+        "category": "Scripting",
+        "usage": "/alias <short>=<command>",
+        "description": "Set a command alias (1-2 chars). Not persisted. Use /alias to list aliases.",
+        "examples": ["/alias", "/alias s=save", "/alias m=model"],
+    },
     # System
     "help": {
         "category": "System",
@@ -469,6 +475,7 @@ class AppState:
     file_registry: dict = field(default_factory=dict)  # key -> {"content": str, "full_path": str}
     folder_registry: dict = field(default_factory=dict)  # folder_key -> {"path": str, "files": [str]}
     variables: dict = field(default_factory=dict)  # script variables: name -> value
+    runtime_aliases: dict = field(default_factory=dict)  # runtime command aliases: short -> full command
 
 
 @dataclass
@@ -647,6 +654,30 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         return CommandResult(message="Empty command")
 
     command = parts[0].lower()
+
+    # Resolve command aliases (runtime takes precedence over config)
+    # Check runtime aliases first
+    if command in state.runtime_aliases:
+        resolved_command = state.runtime_aliases[command]
+        # Reconstruct line with resolved command and original arguments
+        if len(parts) > 1:
+            line = f"/{resolved_command} {parts[1]}"
+        else:
+            line = f"/{resolved_command}"
+        # Re-split after resolution
+        parts = line[1:].split(maxsplit=1)
+        command = parts[0].lower()
+    # Check config aliases
+    elif command in state.config.command_aliases:
+        resolved_command = state.config.command_aliases[command]
+        # Reconstruct line with resolved command and original arguments
+        if len(parts) > 1:
+            line = f"/{resolved_command} {parts[1]}"
+        else:
+            line = f"/{resolved_command}"
+        # Re-split after resolution
+        parts = line[1:].split(maxsplit=1)
+        command = parts[0].lower()
 
     # Handle simple commands
     if command == 'exit':
@@ -848,6 +879,51 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             return CommandResult(message="No variables defined. Use /set name=value to define.")
         lines = [f"${{{k}}} = {v}" for k, v in sorted(state.variables.items())]
         return CommandResult(message="Variables:\n" + "\n".join(lines))
+
+    elif command == 'alias':
+        if len(parts) < 2 or not parts[1].strip():
+            # List all aliases (config + runtime)
+            all_aliases = {}
+            # Config aliases first
+            for short, full in state.config.command_aliases.items():
+                all_aliases[short] = (full, "config")
+            # Runtime aliases (override config display)
+            for short, full in state.runtime_aliases.items():
+                all_aliases[short] = (full, "runtime")
+
+            if not all_aliases:
+                return CommandResult(message="No aliases defined. Use /alias short=command to define.")
+
+            lines = []
+            for short, (full, source) in sorted(all_aliases.items()):
+                source_label = f" ({source})" if source == "config" else ""
+                lines.append(f"/{short} -> /{full}{source_label}")
+            return CommandResult(message="Command aliases:\n" + "\n".join(lines))
+
+        # Setting an alias
+        arg_str = parts[1].strip()
+        if '=' not in arg_str:
+            return CommandResult(message="Usage: /alias <short>=<command>")
+
+        short, full = arg_str.split('=', 1)
+        short = short.strip()
+        full = full.strip()
+
+        # Validate alias length (1-2 chars)
+        if len(short) < 1 or len(short) > 2:
+            return CommandResult(message="Alias must be 1-2 characters long.")
+
+        # Remove leading / from full command if present
+        if full.startswith('/'):
+            full = full[1:]
+
+        # Validate that full command is not empty
+        if not full:
+            return CommandResult(message="Command cannot be empty.")
+
+        # Set runtime alias
+        state.runtime_aliases[short] = full
+        return CommandResult(message=f"Alias set: /{short} -> /{full} (runtime, not persisted)")
 
     elif command == 'temp':
         return CommandResult(

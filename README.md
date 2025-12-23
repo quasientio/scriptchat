@@ -294,6 +294,34 @@ env_var_blocklist = ["MY_PRIVATE_*", "INTERNAL_*"]
 env_var_blocklist = []
 ```
 
+### Command Aliases
+
+You can create short aliases (1-2 characters) for frequently used commands:
+
+**Via config file (persistent):**
+```toml
+[general.command_aliases]
+q = "exit"
+s = "save"
+m = "model"
+e = "export"
+```
+
+**Via `/alias` command (runtime only):**
+```bash
+/alias q=exit
+/alias s=save
+/alias             # List all aliases
+```
+
+Runtime aliases are not persisted and only exist for the current session. They take precedence over config aliases.
+
+**Using aliases:**
+```bash
+/s my-chat        # Same as /save my-chat
+/q                # Same as /exit
+```
+
 ### Thinking/Reasoning Models
 
 ScriptChat supports thinking/reasoning models like Kimi, DeepSeek R1, and Claude with extended thinking. The thinking content is:

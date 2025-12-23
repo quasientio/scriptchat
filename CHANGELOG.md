@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+- Command aliases: short (1-2 char) shortcuts for frequently used commands
+  - Configure persistent aliases in `config.toml` under `[general.command_aliases]`
+  - `/alias <short>=<command>` to set runtime aliases (not persisted)
+  - `/alias` to list all configured aliases
+  - Runtime aliases take precedence over config aliases
+  - Aliases work in both TUI and batch mode
+
 ## [0.5.0] - 2025-12-23
 
 ### Added

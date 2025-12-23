@@ -102,6 +102,30 @@ def handle_batch_command(
     command = parts[0].lower()
     args = parts[1] if len(parts) > 1 else ""
 
+    # Resolve command aliases (runtime takes precedence over config)
+    if command in state.runtime_aliases:
+        resolved_command = state.runtime_aliases[command]
+        # Reconstruct line with resolved command and original arguments
+        if args:
+            line = f"/{resolved_command} {args}"
+        else:
+            line = f"/{resolved_command}"
+        # Re-split after resolution
+        parts = line[1:].split(maxsplit=1)
+        command = parts[0].lower()
+        args = parts[1] if len(parts) > 1 else ""
+    elif command in state.config.command_aliases:
+        resolved_command = state.config.command_aliases[command]
+        # Reconstruct line with resolved command and original arguments
+        if args:
+            line = f"/{resolved_command} {args}"
+        else:
+            line = f"/{resolved_command}"
+        # Re-split after resolution
+        parts = line[1:].split(maxsplit=1)
+        command = parts[0].lower()
+        args = parts[1] if len(parts) > 1 else ""
+
     # Commands that work in batch mode
     if command == 'exit':
         logger.info("Script requested exit via /exit command")
@@ -368,14 +392,14 @@ def handle_batch_command(
             print(f"[{line_num}] Variables:\n" + "\n".join(lines_out))
         return True, None, None
 
-    if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history'):
+    if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias'):
         result = handle_command(line, state)
         if result.message:
             print(f"[{line_num}] {result.message}")
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /undo, /retry, /tag, /set, /unset, /vars, /note, /history")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias")
     return True, None, None
 
 

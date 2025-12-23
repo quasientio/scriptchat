@@ -52,6 +52,25 @@ env_expand_from_environment = true
 # Set to true to include thinking content when sending messages to the API
 # include_thinking_in_history = false
 
+# Command aliases (1-2 characters)
+# Aliases from config are loaded at startup and persist across sessions
+# Runtime aliases can be set with /alias command but are not persisted
+[general.command_aliases]
+s = "save"
+e = "export"
+m = "model"
+o = "open"
+b = "branch"
+d = "del"
+q = "exit"
+x = "export"
+r = "reason"
+f = "file"
+h = "history"
+u = "undo"
+l = "log-level"
+v = "vars"
+
 # Provider definitions. Add as many as you need.
 #
 # API keys can be set in config or via environment variables.

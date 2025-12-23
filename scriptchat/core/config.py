@@ -76,6 +76,7 @@ class Config:
     env_expand_from_environment: bool = True  # Allow ${VAR} to fall back to env vars
     env_var_blocklist: list[str] = field(default_factory=list)  # Additional patterns to block
     include_thinking_in_history: bool = False  # Include thinking content in messages sent to API
+    command_aliases: dict[str, str] = field(default_factory=dict)  # Command aliases (short -> full command)
 
     def get_provider(self, provider_id: str) -> ProviderConfig:
         """Get provider configuration by id."""
@@ -302,6 +303,21 @@ def load_config(config_path: Path | str | None = None) -> Config:
     # Thinking content settings
     include_thinking_in_history = bool(general_section.get('include_thinking_in_history', False))
 
+    # Command aliases (short -> full command)
+    command_aliases_raw = general_section.get('command_aliases', {})
+    command_aliases: dict[str, str] = {}
+    if isinstance(command_aliases_raw, dict):
+        for short, full in command_aliases_raw.items():
+            short = str(short).strip()
+            full = str(full).strip()
+            # Validate alias length (1-2 chars)
+            if len(short) < 1 or len(short) > 2:
+                raise ValueError(f"Command alias '{short}' must be 1-2 characters long")
+            # Remove leading / if present
+            if full.startswith('/'):
+                full = full[1:]
+            command_aliases[short] = full
+
     providers: list[ProviderConfig] = []
 
     def parse_models_field(value) -> list[ModelConfig]:
@@ -494,6 +510,7 @@ def load_config(config_path: Path | str | None = None) -> Config:
         env_expand_from_environment=env_expand_from_environment,
         env_var_blocklist=env_var_blocklist,
         include_thinking_in_history=include_thinking_in_history,
+        command_aliases=command_aliases,
     )
 
     # Configure logging based on settings
