@@ -19,7 +19,7 @@ from pathlib import Path
 
 from scriptchat.core.commands import AppState, create_new_conversation
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
-from scriptchat.core.conversations import Conversation, Message
+from scriptchat.core.conversations import Conversation, Message, archive_conversation
 from scriptchat.ui.command_handlers import CommandHandlers
 from scriptchat.__main__ import parse_script_lines
 
@@ -265,6 +265,46 @@ class CommandHandlersUiTests(unittest.TestCase):
             exported = list(Path(root).glob("*.json"))
             self.assertEqual(len(exported), 2)
             self.assertIn("exported 2 conversation(s)", app.messages[-1].lower())
+
+    def test_export_all_includes_archived_conversations(self):
+        """Test that export-all exports both active and archived conversations."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            # Save first conversation (will stay active)
+            state.current_conversation.messages.append(Message(role="user", content="active"))
+            handlers.handle_save("active-conv")
+            active_id = state.current_conversation.id
+
+            # Create and save second conversation (will be archived)
+            state.current_conversation = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.5,
+                system_prompt=None,
+                messages=[Message(role="user", content="archived")],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            handlers.handle_save("archived-conv")
+            archived_id = state.current_conversation.id
+
+            # Archive the second conversation
+            archive_conversation(root, archived_id)
+
+            # Export all to JSON
+            handlers.handle_export_all("json")
+
+            # Should have 2 JSON files (both active and archived)
+            exported = list(Path(root).glob("*.json"))
+            self.assertEqual(len(exported), 2)
+            self.assertIn("exported 2 conversation(s)", app.messages[-1].lower())
+            # Should not have any errors
+            self.assertNotIn("error", app.messages[-1].lower())
 
     def test_export_all_prompts_for_format_when_not_provided(self):
         with tempfile.TemporaryDirectory() as tmpdir:

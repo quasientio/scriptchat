@@ -24,7 +24,7 @@ from ..core.conversations import (
     list_conversations, load_conversation, save_conversation,
     branch_conversation, delete_conversation, rename_conversation, ConversationSummary,
     archive_conversation, unarchive_conversation, clear_conversation_messages,
-    parse_date_filter
+    parse_date_filter, ARCHIVE_DIR
 )
 from ..core.exports import (
     export_conversation_md,
@@ -855,7 +855,7 @@ class CommandHandlers:
 
     def _export_all(self, fmt: str):
         target_dir = self.app.state.config.exports_dir or Path.cwd()
-        conversations = list_conversations(self.app.state.conversations_root)
+        conversations = list_conversations(self.app.state.conversations_root, filter="all")
         if not conversations:
             self.app.add_system_message("No saved conversations to export.")
             return
@@ -864,7 +864,12 @@ class CommandHandlers:
         errors = 0
         for summary in conversations:
             try:
-                conv = load_conversation(self.app.state.conversations_root, summary.dir_name)
+                # Use correct root path for archived conversations
+                if summary.is_archived:
+                    load_root = self.app.state.conversations_root / ARCHIVE_DIR
+                else:
+                    load_root = self.app.state.conversations_root
+                conv = load_conversation(load_root, summary.dir_name)
                 if fmt == 'md':
                     export_conversation_md(conv, target_dir)
                 elif fmt == 'json':

@@ -110,6 +110,7 @@ class ConversationSummary:
     last_modified: str = ""
     tags: dict = field(default_factory=dict)
     parent_id: Optional[str] = None
+    is_archived: bool = False
 
 
 def _slugify_model_name(model_name: str) -> str:
@@ -299,7 +300,8 @@ def _load_conversation_summary(conv_dir: Path, is_archived: bool = False) -> Opt
         display_name=display_name,
         last_modified=last_modified,
         tags=tags,
-        parent_id=parent_id
+        parent_id=parent_id,
+        is_archived=is_archived
     )
 
 
