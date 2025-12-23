@@ -131,6 +131,8 @@ class MainBatchCommandBranches(unittest.TestCase):
             files = list(Path(tmpdir).glob("*.html"))
             self.assertTrue(files)
             self.assertIn("Exported to:", output)
+            # Should mention browser opening (success or failure)
+            self.assertTrue("Opened in browser" in output or "Could not open browser" in output)
 
     def test_import_command_branch(self):
         with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):

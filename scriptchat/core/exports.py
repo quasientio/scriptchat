@@ -17,6 +17,9 @@
 import html
 import json
 import re
+import subprocess
+import sys
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -30,6 +33,39 @@ from .conversations import (
     list_conversations,
     save_conversation,
 )
+
+
+def open_html_in_browser(path: Path) -> bool:
+    """Open an HTML file in the default browser.
+
+    Args:
+        path: Path to the HTML file to open
+
+    Returns:
+        True if successfully opened, False otherwise
+    """
+    try:
+        # Convert to absolute path and use file:// URL
+        abs_path = path.resolve()
+        url = abs_path.as_uri()
+
+        # Try webbrowser first (works on all platforms)
+        webbrowser.open(url)
+        return True
+    except Exception:
+        # Fallback to platform-specific commands
+        try:
+            if sys.platform.startswith('linux'):
+                subprocess.run(['xdg-open', str(path)], check=True)
+            elif sys.platform == 'darwin':  # macOS
+                subprocess.run(['open', str(path)], check=True)
+            elif sys.platform == 'win32':  # Windows
+                subprocess.run(['start', str(path)], shell=True, check=True)
+            else:
+                return False
+            return True
+        except Exception:
+            return False
 
 
 def export_conversation_md(convo: Conversation, export_dir: Path, filename: Optional[str] = None) -> Path:

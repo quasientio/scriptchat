@@ -27,6 +27,7 @@ from .core.exports import (
     export_conversation_html,
     import_conversation_from_file,
     generate_html_index,
+    open_html_in_browser,
 )
 from .core.ollama_client import OllamaChatClient
 from .core.openai_client import OpenAIChatClient
@@ -315,7 +316,12 @@ def handle_batch_command(
             else:
                 path = export_conversation_html(state.current_conversation, target_dir)
                 # Regenerate index.html for HTML exports
-                generate_html_index(target_dir, state.conversations_root)
+                index_path = generate_html_index(target_dir, state.conversations_root)
+                # Open the index in browser
+                if open_html_in_browser(index_path):
+                    print(f"[{line_num}] Opened in browser: {index_path}")
+                else:
+                    print(f"[{line_num}] Could not open browser automatically")
             print(f"[{line_num}] Exported to: {path}")
         except Exception as e:
             print(f"[{line_num}] Error exporting: {e}")

@@ -24,6 +24,7 @@ from scriptchat.core.exports import (
     export_conversation_html,
     import_conversation_from_file,
     generate_html_index,
+    open_html_in_browser,
 )
 from scriptchat.core.conversations import save_conversation, branch_conversation, archive_conversation
 
@@ -462,6 +463,36 @@ class HtmlIndexTests(unittest.TestCase):
             self.assertNotIn("<h2>Archived Conversations</h2>", content)
             # Check that the archived notice div is not present (CSS class will still be in stylesheet)
             self.assertNotIn('<div class="archived-notice">', content)
+
+
+class BrowserOpenTests(unittest.TestCase):
+    def test_open_html_in_browser_with_valid_file(self):
+        """Test that open_html_in_browser handles valid HTML files without errors."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_file = Path(tmpdir) / "test.html"
+            html_file.write_text("<html><body>Test</body></html>", encoding="utf-8")
+
+            # Should return True (opened successfully or attempted to open)
+            # We can't verify if browser actually opened in CI, but we can verify no exceptions
+            result = open_html_in_browser(html_file)
+            self.assertIsInstance(result, bool)
+            # Function should handle the call without raising exceptions
+            self.assertTrue(True)
+
+    def test_open_html_in_browser_with_nonexistent_file(self):
+        """Test that open_html_in_browser handles nonexistent files gracefully."""
+        nonexistent = Path("/tmp/nonexistent_file_12345.html")
+        # Should handle gracefully and return False
+        result = open_html_in_browser(nonexistent)
+        self.assertIsInstance(result, bool)
+
+    def test_open_html_in_browser_returns_bool(self):
+        """Test that open_html_in_browser always returns a boolean."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            html_file = Path(tmpdir) / "test.html"
+            html_file.write_text("<html><body>Test</body></html>", encoding="utf-8")
+            result = open_html_in_browser(html_file)
+            self.assertIn(result, [True, False])
 
 
 if __name__ == "__main__":

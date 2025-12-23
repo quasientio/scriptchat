@@ -33,6 +33,9 @@ Types of changes:
   - Active and archived conversations are now separated into distinct sections
   - Archived section only appears when archived conversations exist
   - Visual distinction with a notice indicating archived status
+- `/export html` and `/export-all html` now automatically open the index.html in default browser
+  - Uses webbrowser module as primary method with platform-specific fallbacks
+  - Works in both TUI and batch mode
 
 ## [0.5.0] - 2025-12-23
 

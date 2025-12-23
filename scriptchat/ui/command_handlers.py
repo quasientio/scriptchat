@@ -32,6 +32,7 @@ from ..core.exports import (
     export_conversation_html,
     import_conversation_from_file,
     generate_html_index,
+    open_html_in_browser,
 )
 
 if TYPE_CHECKING:
@@ -822,8 +823,12 @@ class CommandHandlers:
         try:
             path = export_conversation_html(self.app.state.current_conversation, target_dir)
             # Regenerate index.html
-            generate_html_index(target_dir, self.app.state.conversations_root)
-            self.app.add_system_message(f"Exported to: {path}")
+            index_path = generate_html_index(target_dir, self.app.state.conversations_root)
+            # Open the index in browser
+            if open_html_in_browser(index_path):
+                self.app.add_system_message(f"Exported to: {path} (opened in browser)")
+            else:
+                self.app.add_system_message(f"Exported to: {path}")
         except Exception as e:
             self.app.add_system_message(f"Error exporting: {str(e)}")
 
@@ -871,11 +876,16 @@ class CommandHandlers:
                 logger.error(f"Error exporting {summary.dir_name}: {e}")
                 errors += 1
 
-        # Regenerate index.html if HTML format
+        # Regenerate index.html if HTML format and open in browser
         if fmt == 'html':
-            generate_html_index(target_dir, self.app.state.conversations_root)
+            index_path = generate_html_index(target_dir, self.app.state.conversations_root)
+            if open_html_in_browser(index_path):
+                msg = f"Exported {exported} conversation(s) to {fmt.upper()} (opened in browser)"
+            else:
+                msg = f"Exported {exported} conversation(s) to {fmt.upper()}"
+        else:
+            msg = f"Exported {exported} conversation(s) to {fmt.upper()}"
 
-        msg = f"Exported {exported} conversation(s) to {fmt.upper()}"
         if errors:
             msg += f" ({errors} error(s))"
         self.app.add_system_message(msg)
