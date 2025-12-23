@@ -485,7 +485,8 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
     Scans the export directory for .html files (excluding index.html),
     cross-references with conversation metadata for tags and branch info,
     and generates an index with:
-    - All conversations as a tree (showing branch hierarchy)
+    - Active conversations as a tree (showing branch hierarchy)
+    - Archived conversations section
     - Sections for each tag=value pair
 
     Args:
@@ -503,9 +504,16 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
         reverse=True  # Newest first by filename
     )
 
-    # Load conversation summaries for metadata
-    summaries = list_conversations(conversations_root) if conversations_root.exists() else []
-    summary_by_id: dict[str, ConversationSummary] = {s.dir_name: s for s in summaries}
+    # Load conversation summaries for metadata (both active and archived)
+    active_summaries = list_conversations(conversations_root, filter="active") if conversations_root.exists() else []
+    archived_summaries = list_conversations(conversations_root, filter="archived") if conversations_root.exists() else []
+
+    # Combine and create lookup dict
+    all_summaries = active_summaries + archived_summaries
+    summary_by_id: dict[str, ConversationSummary] = {s.dir_name: s for s in all_summaries}
+
+    # Track which conversations are archived
+    archived_ids = {s.dir_name for s in archived_summaries}
 
     # Build export info list with metadata
     exports: list[dict] = []
@@ -522,6 +530,7 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
             "tags": summary.tags if summary else {},
             "parent_id": summary.parent_id if summary else None,
             "last_modified": summary.last_modified if summary else "",
+            "is_archived": convo_id in archived_ids,
         }
         exports.append(export_info)
 
@@ -571,24 +580,47 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
 
         return lines
 
-    # Render all conversations section (as tree)
-    all_convos_html = []
+    # Split exports into active and archived
+    active_exports = [exp for exp in exports if not exp["is_archived"]]
+    archived_exports = [exp for exp in exports if exp["is_archived"]]
+
+    # Render active conversations section (as tree)
+    active_convos_html = []
     rendered_ids = set()
-    export_by_id = {exp["convo_id"]: exp for exp in exports}
+    export_by_id = {exp["convo_id"]: exp for exp in active_exports}
 
     # Find root exports (no parent, or parent not in exports)
-    for exp in exports:
+    for exp in active_exports:
         if exp["convo_id"] in rendered_ids:
             continue
         # Root if no parent or parent not exported
         if not exp["parent_id"] or exp["parent_id"] not in export_by_id:
-            all_convos_html.extend(render_tree(exp))
+            active_convos_html.extend(render_tree(exp))
             # Mark all descendants as rendered
             def mark_rendered(e: dict):
                 rendered_ids.add(e["convo_id"])
                 for child in children_map.get(e["convo_id"], []):
                     mark_rendered(child)
             mark_rendered(exp)
+
+    # Render archived conversations section (as tree)
+    archived_convos_html = []
+    archived_rendered_ids = set()
+    archived_export_by_id = {exp["convo_id"]: exp for exp in archived_exports}
+
+    # Find root exports in archived conversations
+    for exp in archived_exports:
+        if exp["convo_id"] in archived_rendered_ids:
+            continue
+        # Root if no parent or parent not exported
+        if not exp["parent_id"] or exp["parent_id"] not in archived_export_by_id:
+            archived_convos_html.extend(render_tree(exp))
+            # Mark all descendants as rendered
+            def mark_archived_rendered(e: dict):
+                archived_rendered_ids.add(e["convo_id"])
+                for child in children_map.get(e["convo_id"], []):
+                    mark_archived_rendered(child)
+            mark_archived_rendered(exp)
 
     # Render tag sections
     tag_sections_html = []
@@ -620,16 +652,25 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
     .tags {{ color: #888; font-size: 0.85em; font-style: italic; }}
     .branches {{ list-style: none; padding-left: 1.5rem; border-left: 2px solid #e0e0e0; margin: 0.25rem 0; }}
     .branches li::before {{ content: "└─ "; color: #999; }}
+    .archived-notice {{ background: #f5f5f5; padding: 0.5rem 1rem; border-left: 3px solid #999; margin-bottom: 1rem; }}
     .generated {{ color: #999; font-size: 0.8em; margin-top: 3rem; border-top: 1px solid #eee; padding-top: 1rem; }}
   </style>
 </head>
 <body>
   <h1>Conversation Exports</h1>
 
-  <h2>All Conversations</h2>
+  <h2>Active Conversations</h2>
   <ul class="conversation-list">
-    {''.join(all_convos_html) if all_convos_html else '<li><em>No exports found</em></li>'}
+    {''.join(active_convos_html) if active_convos_html else '<li><em>No active exports found</em></li>'}
   </ul>
+
+  {f'''<h2>Archived Conversations</h2>
+  <div class="archived-notice">
+    <em>These conversations have been archived and are read-only.</em>
+  </div>
+  <ul class="conversation-list">
+    {''.join(archived_convos_html)}
+  </ul>''' if archived_convos_html else ''}
 
   {''.join(tag_sections_html) if tag_sections_html else ''}
 

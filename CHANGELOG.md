@@ -29,6 +29,10 @@ Types of changes:
   - `--since date` and `--before date` to filter by date range
   - Date formats: `YYYY-MM-DD`, `today`, `yesterday`, or `Nd` (N days ago, e.g., `7d`)
   - Multiple filters can be combined (e.g., `/chats --tag project=demo --model llama3 --since 7d`)
+- Enhanced HTML export index with archived conversations section
+  - Active and archived conversations are now separated into distinct sections
+  - Archived section only appears when archived conversations exist
+  - Visual distinction with a notice indicating archived status
 
 ## [0.5.0] - 2025-12-23
 

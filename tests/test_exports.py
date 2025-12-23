@@ -25,7 +25,7 @@ from scriptchat.core.exports import (
     import_conversation_from_file,
     generate_html_index,
 )
-from scriptchat.core.conversations import save_conversation, branch_conversation
+from scriptchat.core.conversations import save_conversation, branch_conversation, archive_conversation
 
 
 class ExportImportTests(unittest.TestCase):
@@ -374,6 +374,94 @@ class HtmlIndexTests(unittest.TestCase):
             index_path = generate_html_index(export_dir, convos_dir)
             content = index_path.read_text(encoding="utf-8")
             self.assertNotIn(export_path.name, content)
+
+    def test_generate_html_index_shows_archived_section(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            export_dir = Path(tmpdir) / "exports"
+            convos_dir = Path(tmpdir) / "conversations"
+            export_dir.mkdir()
+            convos_dir.mkdir()
+
+            # Create two conversations - one active, one to be archived
+            active_convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt=None,
+                messages=[Message(role="user", content="active message")],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            active = save_conversation(convos_dir, active_convo, save_name="active")
+
+            archived_convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt=None,
+                messages=[Message(role="user", content="archived message")],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            to_archive = save_conversation(convos_dir, archived_convo, save_name="archived")
+
+            # Archive the second conversation
+            archive_conversation(convos_dir, to_archive.id)
+
+            # Export both conversations
+            export_conversation_html(active, export_dir)
+            export_conversation_html(to_archive, export_dir)
+
+            # Generate index
+            index_path = generate_html_index(export_dir, convos_dir)
+            content = index_path.read_text(encoding="utf-8")
+
+            # Should have both "Active Conversations" and "Archived Conversations" sections
+            self.assertIn("<h2>Active Conversations</h2>", content)
+            self.assertIn("<h2>Archived Conversations</h2>", content)
+
+            # Should have the archived notice
+            self.assertIn("These conversations have been archived", content)
+
+            # Both conversations should appear
+            self.assertIn("active", content)
+            self.assertIn("archived", content)
+
+            # Archived section should have the archived-notice class
+            self.assertIn('class="archived-notice"', content)
+
+    def test_generate_html_index_no_archived_section_when_empty(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            export_dir = Path(tmpdir) / "exports"
+            convos_dir = Path(tmpdir) / "conversations"
+            export_dir.mkdir()
+            convos_dir.mkdir()
+
+            # Create only active conversations
+            convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt=None,
+                messages=[Message(role="user", content="hello")],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            saved = save_conversation(convos_dir, convo, save_name="test")
+            export_conversation_html(saved, export_dir)
+
+            # Generate index
+            index_path = generate_html_index(export_dir, convos_dir)
+            content = index_path.read_text(encoding="utf-8")
+
+            # Should have "Active Conversations" but NOT "Archived Conversations"
+            self.assertIn("<h2>Active Conversations</h2>", content)
+            self.assertNotIn("<h2>Archived Conversations</h2>", content)
+            # Check that the archived notice div is not present (CSS class will still be in stylesheet)
+            self.assertNotIn('<div class="archived-notice">', content)
 
 
 if __name__ == "__main__":
