@@ -306,9 +306,11 @@ class HtmlIndexTests(unittest.TestCase):
             # Should have tag sections
             self.assertIn("topic=science", content)
             self.assertIn("project=alpha", content)
-            # Conversation should appear in tag sections
-            self.assertIn("<h2>project=alpha</h2>", content)
-            self.assertIn("<h2>topic=science</h2>", content)
+            # Conversation should appear in tag sections (now with collapsible headers)
+            self.assertIn('id="tag-project-alpha"', content)
+            self.assertIn('id="tag-topic-science"', content)
+            # Tags dropdown should exist in nav
+            self.assertIn("Tags", content)
 
     def test_generate_html_index_shows_branches(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -427,8 +429,10 @@ class HtmlIndexTests(unittest.TestCase):
             content = index_path.read_text(encoding="utf-8")
 
             # Should have both "Active Conversations" and "Archived Conversations" sections
-            self.assertIn("<h2>Active Conversations</h2>", content)
-            self.assertIn("<h2>Archived Conversations</h2>", content)
+            self.assertIn('id="active"', content)
+            self.assertIn("Active Conversations", content)
+            self.assertIn('id="archived"', content)
+            self.assertIn("Archived Conversations", content)
 
             # Should have the archived notice
             self.assertIn("These conversations have been archived", content)
@@ -439,6 +443,10 @@ class HtmlIndexTests(unittest.TestCase):
 
             # Archived section should have the archived-notice class
             self.assertIn('class="archived-notice"', content)
+
+            # Navigation should have links to both sections
+            self.assertIn('href="#active"', content)
+            self.assertIn('href="#archived"', content)
 
     def test_generate_html_index_no_archived_section_when_empty(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -466,10 +474,15 @@ class HtmlIndexTests(unittest.TestCase):
             content = index_path.read_text(encoding="utf-8")
 
             # Should have "Active Conversations" but NOT "Archived Conversations"
-            self.assertIn("<h2>Active Conversations</h2>", content)
-            self.assertNotIn("<h2>Archived Conversations</h2>", content)
+            self.assertIn('id="active"', content)
+            self.assertIn("Active Conversations", content)
+            self.assertNotIn('id="archived"', content)
+            self.assertNotIn("Archived Conversations", content)
             # Check that the archived notice div is not present (CSS class will still be in stylesheet)
             self.assertNotIn('<div class="archived-notice">', content)
+            # Navigation should NOT have archived link
+            self.assertIn('href="#active"', content)
+            self.assertNotIn('href="#archived"', content)
 
 
 @pytest.mark.browser

@@ -23,6 +23,13 @@ Types of changes:
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 
 ### Added
+- HTML export index now has improved navigation for large conversation collections:
+  - Sticky navigation bar with links to Active, Archived, and Tags sections
+  - Tags dropdown menu for quick navigation to tag sections
+  - Collapsible sections (click header to expand/collapse)
+  - "Expand All Tags" / "Collapse All Tags" buttons
+  - Collapsed state persists across page loads (localStorage)
+  - Smooth scrolling when navigating between sections
 - Command aliases: short (1-2 char) shortcuts for frequently used commands
   - Configure persistent aliases in `config.toml` under `[general.command_aliases]`
   - `/alias <short>=<command>` to set runtime aliases (not persisted)

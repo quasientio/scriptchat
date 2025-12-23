@@ -658,17 +658,42 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
                     mark_archived_rendered(child)
             mark_archived_rendered(exp)
 
-    # Render tag sections
+    # Helper to create URL-safe IDs from tag strings
+    def slugify_id(text: str) -> str:
+        return re.sub(r'[^a-zA-Z0-9]+', '-', text).strip('-').lower()
+
+    # Render tag sections with IDs for navigation
     tag_sections_html = []
+    tag_nav_items = []  # For building the nav dropdown
     for tag_str in sorted(tag_values.keys()):
         tag_exports = tag_values[tag_str]
         section_items = [render_export_link(exp) for exp in tag_exports]
+        section_id = f"tag-{slugify_id(tag_str)}"
+        tag_nav_items.append((tag_str, section_id))
         tag_sections_html.append(f"""
-    <h2>{esc(tag_str)}</h2>
-    <ul class="conversation-list">
-      {''.join(section_items)}
-    </ul>
+    <section id="{section_id}" class="collapsible">
+      <h2 class="section-header" onclick="toggleSection('{section_id}')">{esc(tag_str)} <span class="collapse-indicator">▼</span></h2>
+      <div class="section-content">
+        <ul class="conversation-list">
+          {''.join(section_items)}
+        </ul>
+      </div>
+    </section>
 """)
+
+    # Build navigation items
+    nav_items_html = ['<a href="#active" class="nav-link">Active</a>']
+    if archived_convos_html:
+        nav_items_html.append('<a href="#archived" class="nav-link">Archived</a>')
+    if tag_nav_items:
+        tag_links = ''.join(
+            f'<a href="#{section_id}" class="dropdown-item">{esc(tag_str)}</a>'
+            for tag_str, section_id in tag_nav_items
+        )
+        nav_items_html.append(f'''<div class="dropdown">
+          <span class="nav-link dropdown-toggle">Tags ▼</span>
+          <div class="dropdown-content">{tag_links}</div>
+        </div>''')
 
     # Generate the full HTML
     index_html = f"""<!DOCTYPE html>
@@ -677,10 +702,11 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
   <meta charset="UTF-8" />
   <title>Conversation Exports</title>
   <style>
-    body {{ font-family: sans-serif; margin: 2rem; max-width: 900px; }}
+    * {{ box-sizing: border-box; }}
+    body {{ font-family: sans-serif; margin: 0; padding: 4.5rem 2rem 2rem 2rem; max-width: 900px; }}
     h1 {{ margin-top: 0; color: #333; }}
-    h2 {{ color: #555; border-bottom: 1px solid #ddd; padding-bottom: 0.5rem; margin-top: 2rem; }}
-    .conversation-list {{ list-style: none; padding: 0; }}
+    h2 {{ color: #555; border-bottom: 1px solid #ddd; padding-bottom: 0.5rem; margin-top: 1.5rem; margin-bottom: 0.5rem; }}
+    .conversation-list {{ list-style: none; padding: 0; margin: 0; }}
     .conversation-list li {{ margin: 0.5rem 0; padding: 0.25rem 0; }}
     .conversation-list a {{ color: #0a66c2; text-decoration: none; font-weight: 500; }}
     .conversation-list a:hover {{ text-decoration: underline; }}
@@ -690,27 +716,133 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
     .branches li::before {{ content: "└─ "; color: #999; }}
     .archived-notice {{ background: #f5f5f5; padding: 0.5rem 1rem; border-left: 3px solid #999; margin-bottom: 1rem; }}
     .generated {{ color: #999; font-size: 0.8em; margin-top: 3rem; border-top: 1px solid #eee; padding-top: 1rem; }}
+
+    /* Navigation bar */
+    .navbar {{ position: fixed; top: 0; left: 0; right: 0; background: #fff; border-bottom: 1px solid #ddd; padding: 0.75rem 2rem; display: flex; gap: 1.5rem; align-items: center; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }}
+    .navbar h1 {{ font-size: 1.1rem; margin: 0; padding-right: 1rem; border-right: 1px solid #ddd; }}
+    .nav-link {{ color: #555; text-decoration: none; padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; }}
+    .nav-link:hover {{ background: #f0f0f0; color: #0a66c2; }}
+
+    /* Dropdown */
+    .dropdown {{ position: relative; display: inline-block; }}
+    .dropdown-toggle {{ cursor: pointer; }}
+    .dropdown-content {{ display: none; position: absolute; top: 100%; left: 0; background: #fff; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); min-width: 200px; max-height: 400px; overflow-y: auto; z-index: 101; }}
+    .dropdown:hover .dropdown-content {{ display: block; }}
+    .dropdown-item {{ display: block; padding: 0.5rem 1rem; color: #555; text-decoration: none; }}
+    .dropdown-item:hover {{ background: #f5f5f5; color: #0a66c2; }}
+
+    /* Collapsible sections */
+    .collapsible {{ margin-bottom: 1rem; scroll-margin-top: 4rem; }}
+    .section-header {{ cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; }}
+    .section-header:hover {{ color: #0a66c2; }}
+    .collapse-indicator {{ font-size: 0.8em; color: #999; transition: transform 0.2s; }}
+    .collapsible.collapsed .collapse-indicator {{ transform: rotate(-90deg); }}
+    .collapsible.collapsed .section-content {{ display: none; }}
+    .section-content {{ padding-top: 0.5rem; }}
+
+    /* Expand/collapse all */
+    .controls {{ margin-bottom: 1rem; display: flex; gap: 0.5rem; }}
+    .controls button {{ padding: 0.25rem 0.75rem; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; font-size: 0.85em; color: #555; }}
+    .controls button:hover {{ background: #f5f5f5; border-color: #ccc; }}
+
+    /* Smooth scroll */
+    html {{ scroll-behavior: smooth; }}
   </style>
 </head>
 <body>
-  <h1>Conversation Exports</h1>
+  <nav class="navbar">
+    <h1>Conversations</h1>
+    {' '.join(nav_items_html)}
+  </nav>
 
-  <h2>Active Conversations</h2>
-  <ul class="conversation-list">
-    {''.join(active_convos_html) if active_convos_html else '<li><em>No active exports found</em></li>'}
-  </ul>
+  <section id="active" class="collapsible">
+    <h2 class="section-header" onclick="toggleSection('active')">Active Conversations <span class="collapse-indicator">▼</span></h2>
+    <div class="section-content">
+      <ul class="conversation-list">
+        {''.join(active_convos_html) if active_convos_html else '<li><em>No active exports found</em></li>'}
+      </ul>
+    </div>
+  </section>
 
-  {f'''<h2>Archived Conversations</h2>
-  <div class="archived-notice">
-    <em>These conversations have been archived and are read-only.</em>
-  </div>
-  <ul class="conversation-list">
-    {''.join(archived_convos_html)}
-  </ul>''' if archived_convos_html else ''}
+  {f'''<section id="archived" class="collapsible">
+    <h2 class="section-header" onclick="toggleSection('archived')">Archived Conversations <span class="collapse-indicator">▼</span></h2>
+    <div class="section-content">
+      <div class="archived-notice">
+        <em>These conversations have been archived and are read-only.</em>
+      </div>
+      <ul class="conversation-list">
+        {''.join(archived_convos_html)}
+      </ul>
+    </div>
+  </section>''' if archived_convos_html else ''}
+
+  {f'''<div class="controls" id="tag-controls">
+    <button onclick="expandAllTags()">Expand All Tags</button>
+    <button onclick="collapseAllTags()">Collapse All Tags</button>
+  </div>''' if tag_sections_html else ''}
 
   {''.join(tag_sections_html) if tag_sections_html else ''}
 
   <p class="generated">Generated: {datetime.now().isoformat()}</p>
+
+  <script>
+    const STORAGE_KEY = 'scriptchat-index-collapsed';
+
+    function getCollapsedState() {{
+      try {{
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {{}};
+      }} catch {{
+        return {{}};
+      }}
+    }}
+
+    function saveCollapsedState(state) {{
+      try {{
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }} catch {{}}
+    }}
+
+    function toggleSection(id) {{
+      const section = document.getElementById(id);
+      if (!section) return;
+      const state = getCollapsedState();
+      if (section.classList.contains('collapsed')) {{
+        section.classList.remove('collapsed');
+        delete state[id];
+      }} else {{
+        section.classList.add('collapsed');
+        state[id] = true;
+      }}
+      saveCollapsedState(state);
+    }}
+
+    function expandAllTags() {{
+      const state = getCollapsedState();
+      document.querySelectorAll('.collapsible[id^="tag-"]').forEach(s => {{
+        s.classList.remove('collapsed');
+        delete state[s.id];
+      }});
+      saveCollapsedState(state);
+    }}
+
+    function collapseAllTags() {{
+      const state = getCollapsedState();
+      document.querySelectorAll('.collapsible[id^="tag-"]').forEach(s => {{
+        s.classList.add('collapsed');
+        state[s.id] = true;
+      }});
+      saveCollapsedState(state);
+    }}
+
+    // Restore collapsed state on load
+    document.addEventListener('DOMContentLoaded', () => {{
+      const state = getCollapsedState();
+      Object.keys(state).forEach(id => {{
+        const section = document.getElementById(id);
+        if (section) section.classList.add('collapsed');
+      }});
+    }});
+  </script>
 </body>
 </html>
 """
