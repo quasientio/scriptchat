@@ -171,7 +171,7 @@ All commands start with `/`:
 - `/open [--archived] [name]` - Open a saved conversation. Use `--archived` to open from archive. Without args, shows interactive selection menu.
 - `/branch` - Create a branch (copy) of the current conversation
 - `/rename` - Rename a saved conversation (renames its directory)
-- `/chats [--archived|--all]` - List saved conversations. Use `--archived` for archived only, `--all` for both.
+- `/chats [--archived|--all] [--tag key=value] [--model name] [--since date] [--before date]` - List saved conversations with optional filters. Use `--archived` for archived only, `--all` for both. Filter by tag, model name, or date range. Date formats: `YYYY-MM-DD`, `today`, `yesterday`, or `Nd` (N days ago, e.g., `7d`)
 - `/archive [index|name|range] [--tag key=value]` - Archive conversations by index (`3`), name, range (`1-5`), or tag filter
 - `/unarchive [index|name|range] [--tag key=value]` - Restore archived conversations (same syntax as `/archive`)
 - `/del [index]` - Delete the current conversation or delete a saved conversation by index (requires confirmation)

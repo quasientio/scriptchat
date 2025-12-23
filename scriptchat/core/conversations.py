@@ -26,6 +26,51 @@ from typing import Optional
 ARCHIVE_DIR = ".archive"
 
 
+def parse_date_filter(date_str: str) -> Optional[datetime]:
+    """Parse a date string for filtering conversations.
+
+    Supports multiple formats:
+    - ISO format: 2024-12-23, 2024-12-23T14:30:00
+    - Relative: today, yesterday
+    - Days ago: 3d, 7d (days ago)
+
+    Args:
+        date_str: Date string to parse
+
+    Returns:
+        datetime object or None if parsing fails
+    """
+    date_str = date_str.strip().lower()
+
+    # Handle relative dates
+    if date_str == "today":
+        return datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    elif date_str == "yesterday":
+        from datetime import timedelta
+        return (datetime.now() - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    # Handle "Nd" format (N days ago)
+    if date_str.endswith('d'):
+        try:
+            from datetime import timedelta
+            days = int(date_str[:-1])
+            return (datetime.now() - timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
+        except ValueError:
+            pass
+
+    # Try ISO format
+    try:
+        # Handle date only (YYYY-MM-DD)
+        if 'T' not in date_str and len(date_str) == 10:
+            return datetime.fromisoformat(date_str).replace(hour=0, minute=0, second=0, microsecond=0)
+        # Handle full ISO datetime
+        return datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+    except ValueError:
+        pass
+
+    return None
+
+
 @dataclass
 class Message:
     """A single message in a conversation."""
@@ -123,7 +168,11 @@ def _create_dir_name(model_name: str, save_name: str, timestamp: Optional[dateti
 
 def list_conversations(
     root: Path,
-    filter: str = "active"
+    filter: str = "active",
+    tag_filter: Optional[tuple[str, str]] = None,
+    model_filter: Optional[str] = None,
+    since: Optional[datetime] = None,
+    before: Optional[datetime] = None
 ) -> list[ConversationSummary]:
     """List saved conversations in the conversations directory.
 
@@ -133,6 +182,10 @@ def list_conversations(
             - "active" (default): Only non-archived conversations
             - "archived": Only archived conversations
             - "all": Both active and archived
+        tag_filter: Optional (key, value) tuple to filter by tag
+        model_filter: Optional model name to filter by
+        since: Optional datetime to filter conversations created/modified on or after this date
+        before: Optional datetime to filter conversations created/modified before this date
 
     Returns:
         List of ConversationSummary objects, sorted newest-first
@@ -160,6 +213,30 @@ def list_conversations(
 
             summary = _load_conversation_summary(conv_dir, is_archived)
             if summary:
+                # Apply filters
+                if tag_filter:
+                    key, value = tag_filter
+                    if summary.tags.get(key) != value:
+                        continue
+
+                if model_filter:
+                    if summary.model_name != model_filter:
+                        continue
+
+                if since or before:
+                    # Use last_modified if available, otherwise created_at
+                    date_str = summary.last_modified or summary.created_at
+                    if date_str:
+                        try:
+                            conv_date = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+                            if since and conv_date < since:
+                                continue
+                            if before and conv_date >= before:
+                                continue
+                        except (ValueError, AttributeError):
+                            # Skip if date parsing fails
+                            continue
+
                 summaries.append(summary)
 
     # Sort by directory name (which starts with timestamp) in reverse

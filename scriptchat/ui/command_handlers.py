@@ -23,7 +23,8 @@ from ..core.commands import handle_command, set_model, set_temperature, expand_v
 from ..core.conversations import (
     list_conversations, load_conversation, save_conversation,
     branch_conversation, delete_conversation, rename_conversation, ConversationSummary,
-    archive_conversation, unarchive_conversation, clear_conversation_messages
+    archive_conversation, unarchive_conversation, clear_conversation_messages,
+    parse_date_filter
 )
 from ..core.exports import (
     export_conversation_md,
@@ -441,23 +442,102 @@ class CommandHandlers:
     def handle_chats(self, args: str = ""):
         # Parse flags
         args = args.strip()
-        if args == "--archived":
-            filter_mode = "archived"
-            label = "archived"
-        elif args == "--all":
-            filter_mode = "all"
-            label = "all"
-        elif args:
-            self.app.add_system_message("Usage: /chats [--archived|--all]")
-            return
-        else:
-            filter_mode = "active"
-            label = "saved"
 
-        summaries = list_conversations(self.app.state.conversations_root, filter=filter_mode)
+        # Default values
+        filter_mode = "active"
+        tag_filter = None
+        model_filter = None
+        since = None
+        before = None
+
+        # Parse arguments
+        parts = args.split()
+        i = 0
+        while i < len(parts):
+            arg = parts[i]
+
+            if arg == "--archived":
+                filter_mode = "archived"
+                i += 1
+            elif arg == "--all":
+                filter_mode = "all"
+                i += 1
+            elif arg == "--tag":
+                if i + 1 >= len(parts):
+                    self.app.add_system_message("Error: --tag requires key=value argument")
+                    return
+                tag_arg = parts[i + 1]
+                if "=" not in tag_arg:
+                    self.app.add_system_message("Error: --tag requires key=value format (e.g., --tag project=demo)")
+                    return
+                key, value = tag_arg.split("=", 1)
+                tag_filter = (key.strip(), value.strip())
+                i += 2
+            elif arg == "--model":
+                if i + 1 >= len(parts):
+                    self.app.add_system_message("Error: --model requires a model name")
+                    return
+                model_filter = parts[i + 1]
+                i += 2
+            elif arg == "--since":
+                if i + 1 >= len(parts):
+                    self.app.add_system_message("Error: --since requires a date argument")
+                    return
+                since = parse_date_filter(parts[i + 1])
+                if since is None:
+                    self.app.add_system_message(f"Error: Invalid date format for --since: {parts[i + 1]}")
+                    return
+                i += 2
+            elif arg == "--before":
+                if i + 1 >= len(parts):
+                    self.app.add_system_message("Error: --before requires a date argument")
+                    return
+                before = parse_date_filter(parts[i + 1])
+                if before is None:
+                    self.app.add_system_message(f"Error: Invalid date format for --before: {parts[i + 1]}")
+                    return
+                i += 2
+            else:
+                self.app.add_system_message(
+                    "Usage: /chats [--archived|--all] [--tag key=value] [--model name] [--since date] [--before date]\n"
+                    "Date formats: YYYY-MM-DD, today, yesterday, Nd (N days ago)"
+                )
+                return
+
+        # Build filter description
+        filter_desc = []
+        if filter_mode == "archived":
+            filter_desc.append("archived")
+        elif filter_mode == "all":
+            filter_desc.append("all")
+        else:
+            filter_desc.append("saved")
+
+        if tag_filter:
+            filter_desc.append(f"tag {tag_filter[0]}={tag_filter[1]}")
+        if model_filter:
+            filter_desc.append(f"model {model_filter}")
+        if since:
+            filter_desc.append(f"since {since.date()}")
+        if before:
+            filter_desc.append(f"before {before.date()}")
+
+        label = " ".join(filter_desc) if len(filter_desc) > 1 else filter_desc[0]
+
+        # List conversations with filters
+        summaries = list_conversations(
+            self.app.state.conversations_root,
+            filter=filter_mode,
+            tag_filter=tag_filter,
+            model_filter=model_filter,
+            since=since,
+            before=before
+        )
+
         if not summaries:
             self.app.add_system_message(f"No {label} conversations found")
             return
+
         lines = format_conversation_list(summaries)
         self.app.add_system_message('\n'.join(lines))
 

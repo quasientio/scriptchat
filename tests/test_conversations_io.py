@@ -27,6 +27,7 @@ from scriptchat.core.conversations import (
     list_conversations,
     load_conversation,
     parse_chatgpt_export,
+    parse_date_filter,
     rename_conversation,
     save_conversation,
     unarchive_conversation,
@@ -752,6 +753,204 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(loaded.model_name, "test-model")
             self.assertEqual(len(loaded.messages), 2)
             self.assertEqual(loaded.tags, {"key": "value"})
+
+    def test_list_conversations_filter_by_tag(self):
+        """Test list_conversations with tag filter."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            convo1 = self._create_test_convo(root, "convo1", tags={"project": "demo"})
+            convo2 = self._create_test_convo(root, "convo2", tags={"project": "prod"})
+            convo3 = self._create_test_convo(root, "convo3", tags={"status": "archived"})
+
+            summaries = list_conversations(root, tag_filter=("project", "demo"))
+            dir_names = [s.dir_name for s in summaries]
+
+            self.assertEqual(len(summaries), 1)
+            self.assertIn(convo1.id, dir_names)
+            self.assertNotIn(convo2.id, dir_names)
+            self.assertNotIn(convo3.id, dir_names)
+
+    def test_list_conversations_filter_by_model(self):
+        """Test list_conversations with model filter."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create conversations with different models
+            convo1 = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+            )
+            convo1 = save_conversation(root, convo1, "llama-chat")
+
+            convo2 = Conversation(
+                id=None,
+                provider_id="openai",
+                model_name="gpt4",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+            )
+            convo2 = save_conversation(root, convo2, "gpt-chat")
+
+            summaries = list_conversations(root, model_filter="llama3")
+            dir_names = [s.dir_name for s in summaries]
+
+            self.assertEqual(len(summaries), 1)
+            self.assertIn(convo1.id, dir_names)
+            self.assertNotIn(convo2.id, dir_names)
+
+    def test_list_conversations_filter_by_date_range(self):
+        """Test list_conversations with date range filters."""
+        from datetime import datetime, timedelta
+        import time
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create conversation 1 (older)
+            convo1 = self._create_test_convo(root, "old-convo")
+            # Manually set created_at to 10 days ago
+            meta_path = root / convo1.id / "meta.json"
+            with open(meta_path, 'r') as f:
+                meta = json.load(f)
+            old_date = (datetime.now() - timedelta(days=10)).isoformat()
+            meta['created_at'] = old_date
+            meta['last_modified'] = old_date
+            with open(meta_path, 'w') as f:
+                json.dump(meta, f)
+
+            # Small delay to ensure different timestamps
+            time.sleep(0.01)
+
+            # Create conversation 2 (recent)
+            convo2 = self._create_test_convo(root, "new-convo")
+            # Set created_at to 2 days ago
+            meta_path = root / convo2.id / "meta.json"
+            with open(meta_path, 'r') as f:
+                meta = json.load(f)
+            recent_date = (datetime.now() - timedelta(days=2)).isoformat()
+            meta['created_at'] = recent_date
+            meta['last_modified'] = recent_date
+            with open(meta_path, 'w') as f:
+                json.dump(meta, f)
+
+            # Test --since filter (only show conversations from last 5 days)
+            since_date = datetime.now() - timedelta(days=5)
+            summaries = list_conversations(root, since=since_date)
+            dir_names = [s.dir_name for s in summaries]
+
+            self.assertEqual(len(summaries), 1)
+            self.assertIn(convo2.id, dir_names)
+            self.assertNotIn(convo1.id, dir_names)
+
+            # Test --before filter (only show conversations before 5 days ago)
+            before_date = datetime.now() - timedelta(days=5)
+            summaries = list_conversations(root, before=before_date)
+            dir_names = [s.dir_name for s in summaries]
+
+            self.assertEqual(len(summaries), 1)
+            self.assertIn(convo1.id, dir_names)
+            self.assertNotIn(convo2.id, dir_names)
+
+            # Test date range (between 15 and 7 days ago)
+            since_date = datetime.now() - timedelta(days=15)
+            before_date = datetime.now() - timedelta(days=7)
+            summaries = list_conversations(root, since=since_date, before=before_date)
+            dir_names = [s.dir_name for s in summaries]
+
+            self.assertEqual(len(summaries), 1)
+            self.assertIn(convo1.id, dir_names)
+            self.assertNotIn(convo2.id, dir_names)
+
+    def test_list_conversations_combined_filters(self):
+        """Test list_conversations with multiple filters combined."""
+        from datetime import datetime, timedelta
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create conversations with different attributes
+            convo1 = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "demo"},
+            )
+            convo1 = save_conversation(root, convo1, "demo-llama")
+
+            convo2 = Conversation(
+                id=None,
+                provider_id="openai",
+                model_name="gpt4",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "demo"},
+            )
+            convo2 = save_conversation(root, convo2, "demo-gpt")
+
+            # Filter by both tag and model - should only match convo1
+            summaries = list_conversations(
+                root,
+                tag_filter=("project", "demo"),
+                model_filter="llama3"
+            )
+            dir_names = [s.dir_name for s in summaries]
+
+            self.assertEqual(len(summaries), 1)
+            self.assertIn(convo1.id, dir_names)
+            self.assertNotIn(convo2.id, dir_names)
+
+    def test_parse_date_filter_iso_format(self):
+        """Test parse_date_filter with ISO date format."""
+        result = parse_date_filter("2024-12-23")
+        self.assertIsNotNone(result)
+        self.assertEqual(result.year, 2024)
+        self.assertEqual(result.month, 12)
+        self.assertEqual(result.day, 23)
+        self.assertEqual(result.hour, 0)
+        self.assertEqual(result.minute, 0)
+
+    def test_parse_date_filter_relative_today(self):
+        """Test parse_date_filter with 'today'."""
+        from datetime import datetime
+        result = parse_date_filter("today")
+        self.assertIsNotNone(result)
+        today = datetime.now()
+        self.assertEqual(result.year, today.year)
+        self.assertEqual(result.month, today.month)
+        self.assertEqual(result.day, today.day)
+        self.assertEqual(result.hour, 0)
+
+    def test_parse_date_filter_relative_yesterday(self):
+        """Test parse_date_filter with 'yesterday'."""
+        from datetime import datetime, timedelta
+        result = parse_date_filter("yesterday")
+        self.assertIsNotNone(result)
+        yesterday = datetime.now() - timedelta(days=1)
+        self.assertEqual(result.year, yesterday.year)
+        self.assertEqual(result.month, yesterday.month)
+        self.assertEqual(result.day, yesterday.day)
+        self.assertEqual(result.hour, 0)
+
+    def test_parse_date_filter_days_ago(self):
+        """Test parse_date_filter with 'Nd' format."""
+        from datetime import datetime, timedelta
+        result = parse_date_filter("7d")
+        self.assertIsNotNone(result)
+        expected = datetime.now() - timedelta(days=7)
+        self.assertEqual(result.year, expected.year)
+        self.assertEqual(result.month, expected.month)
+        self.assertEqual(result.day, expected.day)
+        self.assertEqual(result.hour, 0)
+
+    def test_parse_date_filter_invalid(self):
+        """Test parse_date_filter with invalid format."""
+        result = parse_date_filter("invalid-date")
+        self.assertIsNone(result)
 
 
 if __name__ == "__main__":

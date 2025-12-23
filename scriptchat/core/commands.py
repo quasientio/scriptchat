@@ -60,9 +60,16 @@ COMMAND_REGISTRY = {
     },
     "chats": {
         "category": "Conversation",
-        "usage": "/chats [--archived|--all]",
-        "description": "List saved conversations. Use --archived for archived only, --all for both.",
-        "examples": ["/chats", "/chats --archived", "/chats --all"],
+        "usage": "/chats [--archived|--all] [--tag key=value] [--model name] [--since date] [--before date]",
+        "description": "List saved conversations with optional filters. Use --archived for archived only, --all for both active and archived. Filter by tag (key=value), model name, or date range (YYYY-MM-DD, today, yesterday, Nd for N days ago).",
+        "examples": [
+            "/chats",
+            "/chats --archived",
+            "/chats --all --tag project=demo",
+            "/chats --model llama3",
+            "/chats --since 2024-12-20 --before 2024-12-23",
+            "/chats --since 7d",
+        ],
     },
     "del": {
         "category": "Conversation",
@@ -737,10 +744,101 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         )
 
     elif command == 'chats':
-        return CommandResult(
-            needs_ui_interaction=True,
-            command_type='chats'
+        # Handle chats listing with optional filters
+        from .conversations import list_conversations, parse_date_filter
+        from ..ui.command_handlers import format_conversation_list
+
+        args = parts[1] if len(parts) > 1 else ""
+        args = args.strip()
+
+        # Default values
+        filter_mode = "active"
+        tag_filter = None
+        model_filter = None
+        since = None
+        before = None
+
+        # Parse arguments
+        arg_parts = args.split()
+        i = 0
+        while i < len(arg_parts):
+            arg = arg_parts[i]
+
+            if arg == "--archived":
+                filter_mode = "archived"
+                i += 1
+            elif arg == "--all":
+                filter_mode = "all"
+                i += 1
+            elif arg == "--tag":
+                if i + 1 >= len(arg_parts):
+                    return CommandResult(message="Error: --tag requires key=value argument")
+                tag_arg = arg_parts[i + 1]
+                if "=" not in tag_arg:
+                    return CommandResult(message="Error: --tag requires key=value format (e.g., --tag project=demo)")
+                key, value = tag_arg.split("=", 1)
+                tag_filter = (key.strip(), value.strip())
+                i += 2
+            elif arg == "--model":
+                if i + 1 >= len(arg_parts):
+                    return CommandResult(message="Error: --model requires a model name")
+                model_filter = arg_parts[i + 1]
+                i += 2
+            elif arg == "--since":
+                if i + 1 >= len(arg_parts):
+                    return CommandResult(message="Error: --since requires a date argument")
+                since = parse_date_filter(arg_parts[i + 1])
+                if since is None:
+                    return CommandResult(message=f"Error: Invalid date format for --since: {arg_parts[i + 1]}")
+                i += 2
+            elif arg == "--before":
+                if i + 1 >= len(arg_parts):
+                    return CommandResult(message="Error: --before requires a date argument")
+                before = parse_date_filter(arg_parts[i + 1])
+                if before is None:
+                    return CommandResult(message=f"Error: Invalid date format for --before: {arg_parts[i + 1]}")
+                i += 2
+            else:
+                return CommandResult(
+                    message="Usage: /chats [--archived|--all] [--tag key=value] [--model name] [--since date] [--before date]\n"
+                            "Date formats: YYYY-MM-DD, today, yesterday, Nd (N days ago)"
+                )
+
+        # Build filter description
+        filter_desc = []
+        if filter_mode == "archived":
+            filter_desc.append("archived")
+        elif filter_mode == "all":
+            filter_desc.append("all")
+        else:
+            filter_desc.append("saved")
+
+        if tag_filter:
+            filter_desc.append(f"tag {tag_filter[0]}={tag_filter[1]}")
+        if model_filter:
+            filter_desc.append(f"model {model_filter}")
+        if since:
+            filter_desc.append(f"since {since.date()}")
+        if before:
+            filter_desc.append(f"before {before.date()}")
+
+        label = " ".join(filter_desc) if len(filter_desc) > 1 else filter_desc[0]
+
+        # List conversations with filters
+        summaries = list_conversations(
+            state.conversations_root,
+            filter=filter_mode,
+            tag_filter=tag_filter,
+            model_filter=model_filter,
+            since=since,
+            before=before
         )
+
+        if not summaries:
+            return CommandResult(message=f"No {label} conversations found")
+
+        lines = format_conversation_list(summaries)
+        return CommandResult(message='\n'.join(lines))
 
     elif command == 'archive':
         return CommandResult(

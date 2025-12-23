@@ -21,7 +21,7 @@ from pathlib import Path
 from scriptchat.__main__ import handle_batch_command
 from scriptchat.core.commands import AppState
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
-from scriptchat.core.conversations import Conversation
+from scriptchat.core.conversations import Conversation, Message, save_conversation
 
 
 def make_state(tmp_path: Path):
@@ -173,6 +173,182 @@ class MainBatchCommandBranches(unittest.TestCase):
             output = buf.getvalue()
         self.assertIn("Tag set: topic=science", output)
         self.assertEqual(state.current_conversation.tags.get("topic"), "science")
+
+
+class MainBatchCommandChatsFiltering(unittest.TestCase):
+    """Tests for /chats command with new filtering options."""
+
+    def test_chats_filter_by_tag(self):
+        """Test /chats --tag key=value filters by tag."""
+        from datetime import datetime, timedelta
+        import json
+
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            root = Path(tmpdir)
+            state = make_state(root)
+
+            # Create conversations with different tags
+            convo1 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")],
+                tags={"project": "demo"}
+            )
+            save_conversation(root, convo1, "demo-chat")
+
+            convo2 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")],
+                tags={"project": "prod"}
+            )
+            save_conversation(root, convo2, "prod-chat")
+
+            handle_batch_command("/chats --tag project=demo", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("demo-chat", output)
+        self.assertNotIn("prod-chat", output)
+
+    def test_chats_filter_by_model(self):
+        """Test /chats --model filters by model name."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            root = Path(tmpdir)
+            state = make_state(root)
+
+            # Create conversations with different models
+            convo1 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")]
+            )
+            save_conversation(root, convo1, "llama-chat")
+
+            convo2 = Conversation(
+                id=None, provider_id="openai", model_name="gpt4",
+                temperature=0.7, messages=[Message(role="user", content="test")]
+            )
+            save_conversation(root, convo2, "gpt-chat")
+
+            handle_batch_command("/chats --model llama3", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("llama-chat", output)
+        self.assertIn("llama3", output)
+        self.assertNotIn("gpt-chat", output)
+
+    def test_chats_filter_by_date_since(self):
+        """Test /chats --since filters by date."""
+        from datetime import datetime, timedelta
+        import json
+
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            root = Path(tmpdir)
+            state = make_state(root)
+
+            # Create old conversation
+            convo1 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")]
+            )
+            convo1 = save_conversation(root, convo1, "old-chat")
+
+            # Manually set created_at to 10 days ago
+            meta_path = root / convo1.id / "meta.json"
+            with open(meta_path, 'r') as f:
+                meta = json.load(f)
+            old_date = (datetime.now() - timedelta(days=10)).isoformat()
+            meta['created_at'] = old_date
+            meta['last_modified'] = old_date
+            with open(meta_path, 'w') as f:
+                json.dump(meta, f)
+
+            # Create recent conversation
+            convo2 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")]
+            )
+            convo2 = save_conversation(root, convo2, "new-chat")
+
+            # Set created_at to 2 days ago
+            meta_path = root / convo2.id / "meta.json"
+            with open(meta_path, 'r') as f:
+                meta = json.load(f)
+            recent_date = (datetime.now() - timedelta(days=2)).isoformat()
+            meta['created_at'] = recent_date
+            meta['last_modified'] = recent_date
+            with open(meta_path, 'w') as f:
+                json.dump(meta, f)
+
+            # Filter to show only conversations from last 5 days
+            handle_batch_command("/chats --since 5d", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("new-chat", output)
+        self.assertNotIn("old-chat", output)
+
+    def test_chats_combined_filters(self):
+        """Test /chats with multiple filters combined."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            root = Path(tmpdir)
+            state = make_state(root)
+
+            # Create conversation matching both filters
+            convo1 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")],
+                tags={"project": "demo"}
+            )
+            save_conversation(root, convo1, "demo-llama")
+
+            # Create conversation matching only tag
+            convo2 = Conversation(
+                id=None, provider_id="openai", model_name="gpt4",
+                temperature=0.7, messages=[Message(role="user", content="test")],
+                tags={"project": "demo"}
+            )
+            save_conversation(root, convo2, "demo-gpt")
+
+            # Create conversation matching only model
+            convo3 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")],
+                tags={"project": "other"}
+            )
+            save_conversation(root, convo3, "other-llama")
+
+            handle_batch_command("/chats --tag project=demo --model llama3", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("demo-llama", output)
+        self.assertNotIn("demo-gpt", output)
+        self.assertNotIn("other-llama", output)
+
+    def test_chats_invalid_arguments(self):
+        """Test /chats with invalid arguments."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Test invalid flag
+            handle_batch_command("/chats --invalid", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("Usage:", output)
+
+    def test_chats_tag_missing_value(self):
+        """Test /chats --tag without proper key=value format."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+            handle_batch_command("/chats --tag invalid", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("key=value", output)
+
+    def test_chats_invalid_date_format(self):
+        """Test /chats with invalid date format."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+            handle_batch_command("/chats --since invalid-date", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("Invalid date format", output)
 
 
 if __name__ == "__main__":

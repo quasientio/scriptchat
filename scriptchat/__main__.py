@@ -392,14 +392,14 @@ def handle_batch_command(
             print(f"[{line_num}] Variables:\n" + "\n".join(lines_out))
         return True, None, None
 
-    if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias'):
+    if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias', 'chats'):
         result = handle_command(line, state)
         if result.message:
             print(f"[{line_num}] {result.message}")
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats")
     return True, None, None
 
 

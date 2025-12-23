@@ -23,6 +23,12 @@ Types of changes:
   - `/alias` to list all configured aliases
   - Runtime aliases take precedence over config aliases
   - Aliases work in both TUI and batch mode
+- `/chats` command now supports advanced filtering:
+  - `--tag key=value` to filter conversations by tag
+  - `--model name` to filter by model name
+  - `--since date` and `--before date` to filter by date range
+  - Date formats: `YYYY-MM-DD`, `today`, `yesterday`, or `Nd` (N days ago, e.g., `7d`)
+  - Multiple filters can be combined (e.g., `/chats --tag project=demo --model llama3 --since 7d`)
 
 ## [0.5.0] - 2025-12-23
 
