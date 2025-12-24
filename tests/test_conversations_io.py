@@ -118,6 +118,54 @@ class ConversationIoTests(unittest.TestCase):
             summaries = list_conversations(root)
             self.assertEqual([s.dir_name for s in summaries], ["202401011000_model_b", "202401010900_model_a"])
 
+    def test_list_conversations_sorts_by_last_modified(self):
+        """Test that conversations are sorted by last_modified, not creation date."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create three conversations with different creation and modification times
+            # conv_a: created first (2024-01-01 09:00), modified last (2024-01-03)
+            conv_a = root / "202401010900_model_a"
+            conv_a.mkdir()
+            (conv_a / "meta.json").write_text(json.dumps({
+                "model": "model",
+                "provider_id": "ollama",
+                "temperature": 0.7,
+                "created_at": "2024-01-01T09:00:00",
+                "last_modified": "2024-01-03T12:00:00"
+            }), encoding="utf-8")
+
+            # conv_b: created second (2024-01-01 10:00), modified first (2024-01-01)
+            conv_b = root / "202401011000_model_b"
+            conv_b.mkdir()
+            (conv_b / "meta.json").write_text(json.dumps({
+                "model": "model",
+                "provider_id": "ollama",
+                "temperature": 0.7,
+                "created_at": "2024-01-01T10:00:00",
+                "last_modified": "2024-01-01T11:00:00"
+            }), encoding="utf-8")
+
+            # conv_c: created last (2024-01-01 11:00), modified second (2024-01-02)
+            conv_c = root / "202401011100_model_c"
+            conv_c.mkdir()
+            (conv_c / "meta.json").write_text(json.dumps({
+                "model": "model",
+                "provider_id": "ollama",
+                "temperature": 0.7,
+                "created_at": "2024-01-01T11:00:00",
+                "last_modified": "2024-01-02T08:00:00"
+            }), encoding="utf-8")
+
+            summaries = list_conversations(root)
+
+            # Should be sorted by last_modified (most recent first):
+            # conv_a (2024-01-03), conv_c (2024-01-02), conv_b (2024-01-01)
+            self.assertEqual(
+                [s.dir_name for s in summaries],
+                ["202401010900_model_a", "202401011100_model_c", "202401011000_model_b"]
+            )
+
     def test_load_conversation_handles_old_file_references_format(self):
         """Backwards compatibility: old file_references stored path as string, new stores dict."""
         with tempfile.TemporaryDirectory() as tmpdir:

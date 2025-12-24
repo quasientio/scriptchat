@@ -190,7 +190,7 @@ def list_conversations(
         before: Optional datetime to filter conversations created/modified before this date
 
     Returns:
-        List of ConversationSummary objects, sorted newest-first
+        List of ConversationSummary objects, sorted by last modified (most recent first)
     """
     if not root.exists():
         return []
@@ -241,8 +241,8 @@ def list_conversations(
 
                 summaries.append(summary)
 
-    # Sort by directory name (which starts with timestamp) in reverse
-    summaries.sort(key=lambda s: s.dir_name, reverse=True)
+    # Sort by last modified (or created_at, or dir_name as fallback) in reverse
+    summaries.sort(key=lambda s: s.last_modified or s.created_at or s.dir_name, reverse=True)
 
     return summaries
 

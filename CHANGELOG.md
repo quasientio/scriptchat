@@ -29,6 +29,7 @@ Types of changes:
 
 ### Fixed
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
+- Conversations now sorted by last modified date instead of creation date in `/export-all` and selection menus
 
 ### Added
 - `/append <filepath>` command to append the last assistant response to a file
