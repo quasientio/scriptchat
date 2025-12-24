@@ -23,6 +23,11 @@ Types of changes:
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 
 ### Added
+- `/assert-json` command for testing structured output
+  - `/assert-json` validates that the last assistant response is valid JSON
+  - `/assert-json $.field="value"` supports JSONPath-like syntax to check specific field values
+  - Supports nested fields (e.g., `$.data.user.name="Alice"`), array indexing (e.g., `$.items.0="first"`), and different value types (strings, numbers, booleans)
+  - Works in both interactive and batch modes, exits with error code 1 on assertion failure in batch mode
 - `/bookmark` and `/goto` commands for navigating long conversations
   - `/bookmark <name>` creates a named bookmark at the current message position
   - `/bookmark` without args lists all bookmarks

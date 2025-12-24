@@ -243,6 +243,7 @@ All commands start with `/`:
 
 **Testing & Debug**
 - `/assert <pattern>`, `/assert-not <pattern>` - Assert the last response contains (or doesn't contain) a text/regex pattern. Case-insensitive. Exits with error in batch mode if assertion fails.
+- `/assert-json [$.path="value"]` - Assert the last response is valid JSON. Optionally check a field value with JSONPath-like syntax (e.g., `$.status="success"`, `$.count=42`, `$.data.items.0="first"`).
 - `/echo <text>` - Print a message without sending to model
 - `/log-level <level>` - Adjust logging verbosity (debug/info/warn/error/critical)
 - `/profile [--full]` - Show current settings and registered files
@@ -484,6 +485,15 @@ Explain the Pythagorean theorem in one sentence.
 /assert-not calculus|derivative
 ```
 *[View ci-prompt-testing.sc →](examples/ci-prompt-testing.sc)*
+
+### Structured Output Testing (batch)
+```bash
+/prompt Return your response as JSON with fields: status, count, and message.
+Generate a test response.
+/assert-json
+/assert-json $.status="success"
+/assert-json $.count=42
+```
 
 ### Security Audit (batch)
 ```bash

@@ -237,6 +237,71 @@ class MainBatchTests(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("FAILED", out)
 
+    def test_run_batch_assert_json(self):
+        """Test /assert-json command in batch mode."""
+
+        # Create a fake client that returns JSON
+        class JsonClient:
+            def chat(self, convo, new_user_message: str, streaming: bool = False, on_chunk=None, expanded_history=None):
+                response = '{"status": "success", "count": 42, "items": ["first", "second"]}'
+                convo.messages.append(Message(role="assistant", content=response))
+                return response
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Test valid JSON assertion
+            script = root / "json_test.txt"
+            script.write_text("test\n/assert-json\n/exit\n", encoding="utf-8")
+            state = make_state(root)
+            state.client = JsonClient()
+            with io.StringIO() as buf, redirect_stdout(buf):
+                code = run_batch(str(script), state)
+                out = buf.getvalue()
+            self.assertEqual(code, 0)
+            self.assertIn("PASSED", out)
+            self.assertIn("valid JSON", out)
+
+            # Test field matching
+            script.write_text('test\n/assert-json $.status="success"\n/exit\n', encoding="utf-8")
+            state = make_state(root)
+            state.client = JsonClient()
+            with io.StringIO() as buf, redirect_stdout(buf):
+                code = run_batch(str(script), state)
+                out = buf.getvalue()
+            self.assertEqual(code, 0)
+            self.assertIn("PASSED", out)
+
+            # Test number matching
+            script.write_text('test\n/assert-json $.count=42\n/exit\n', encoding="utf-8")
+            state = make_state(root)
+            state.client = JsonClient()
+            with io.StringIO() as buf, redirect_stdout(buf):
+                code = run_batch(str(script), state)
+                out = buf.getvalue()
+            self.assertEqual(code, 0)
+            self.assertIn("PASSED", out)
+
+            # Test array indexing
+            script.write_text('test\n/assert-json $.items.0="first"\n/exit\n', encoding="utf-8")
+            state = make_state(root)
+            state.client = JsonClient()
+            with io.StringIO() as buf, redirect_stdout(buf):
+                code = run_batch(str(script), state)
+                out = buf.getvalue()
+            self.assertEqual(code, 0)
+            self.assertIn("PASSED", out)
+
+            # Test failed assertion (wrong value)
+            script.write_text('test\n/assert-json $.status="failure"\n/exit\n', encoding="utf-8")
+            state = make_state(root)
+            state.client = JsonClient()
+            with io.StringIO() as buf, redirect_stdout(buf):
+                code = run_batch(str(script), state)
+                out = buf.getvalue()
+            self.assertEqual(code, 1)
+            self.assertIn("FAILED", out)
+
     def test_run_batch_errors_and_file_command(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

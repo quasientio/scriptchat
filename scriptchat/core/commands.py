@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 import re
+import json
 
 from .config import Config, reasoning_levels_for_model, reasoning_default_for_model
 from .conversations import Conversation, Message, save_conversation
@@ -286,6 +287,12 @@ COMMAND_REGISTRY = {
         "usage": "/assert-not <pattern>",
         "description": "Assert last response does NOT contain pattern.",
         "examples": ["/assert-not error", "/assert-not fail"],
+    },
+    "assert-json": {
+        "category": "Testing & Debug",
+        "usage": "/assert-json [$.path=\"value\"]",
+        "description": "Assert last response is valid JSON. Optionally check a field value with JSONPath-like syntax.",
+        "examples": ["/assert-json", "/assert-json $.status=\"success\"", "/assert-json $.count=42"],
     },
     "echo": {
         "category": "Testing & Debug",
@@ -579,6 +586,82 @@ def assert_last_response(convo: Conversation, pattern: str, negate: bool = False
         if matched:
             return True, f"Assertion PASSED: found pattern '{pattern}'."
         return False, f"Assertion FAILED: pattern '{pattern}' not found in last response."
+
+
+def assert_json_response(convo: Conversation, jsonpath: Optional[str] = None) -> tuple[bool, str]:
+    """Check whether the last assistant message is valid JSON, optionally with JSONPath matching.
+
+    Args:
+        convo: Conversation to check
+        jsonpath: Optional JSONPath-like query (e.g., '$.field="value"')
+
+    Returns:
+        Tuple of (success, message)
+    """
+    # Find last assistant message
+    last_assistant = None
+    for msg in reversed(convo.messages):
+        if msg.role == 'assistant':
+            last_assistant = msg.content
+            break
+
+    if last_assistant is None:
+        return False, "No assistant response available to assert against."
+
+    # Try to parse as JSON
+    try:
+        parsed = json.loads(last_assistant)
+    except json.JSONDecodeError as e:
+        return False, f"Assertion FAILED: Last response is not valid JSON. Error: {e}"
+
+    # If no JSONPath provided, just verify it's valid JSON
+    if not jsonpath:
+        return True, "Assertion PASSED: Last response is valid JSON."
+
+    # Parse JSONPath-like query (basic support for $.field="value" or $.field.nested="value")
+    # Format: $.path.to.field="expected_value" or $.path.to.field=123 or $.path.to.field=true
+    if not jsonpath.startswith('$.'):
+        return False, f"Assertion FAILED: JSONPath must start with '$.' (got: {jsonpath})"
+
+    if '=' not in jsonpath:
+        return False, f"Assertion FAILED: JSONPath must include '=' for value comparison (got: {jsonpath})"
+
+    path_part, value_part = jsonpath[2:].split('=', 1)  # Remove $. prefix and split on =
+    field_path = path_part.split('.')
+
+    # Parse expected value
+    expected_value = value_part.strip()
+    # Try to parse as JSON literal (handles strings with quotes, numbers, booleans, null)
+    try:
+        expected_value = json.loads(expected_value)
+    except json.JSONDecodeError:
+        # If it fails, treat as string (remove quotes if present)
+        if expected_value.startswith('"') and expected_value.endswith('"'):
+            expected_value = expected_value[1:-1]
+
+    # Navigate the JSON structure
+    current = parsed
+    try:
+        for field in field_path:
+            if isinstance(current, dict):
+                current = current[field]
+            elif isinstance(current, list):
+                # Support array indexing like $.items.0
+                try:
+                    idx = int(field)
+                    current = current[idx]
+                except (ValueError, IndexError) as e:
+                    return False, f"Assertion FAILED: Invalid array access '{field}' in path. Error: {e}"
+            else:
+                return False, f"Assertion FAILED: Cannot navigate '{field}' - current value is {type(current).__name__}"
+    except (KeyError, TypeError) as e:
+        return False, f"Assertion FAILED: Path '{path_part}' not found in JSON. Error: {e}"
+
+    # Compare values
+    if current == expected_value:
+        return True, f"Assertion PASSED: $.{path_part} = {json.dumps(expected_value)}"
+    else:
+        return False, f"Assertion FAILED: $.{path_part} = {json.dumps(current)}, expected {json.dumps(expected_value)}"
 
 
 def search_conversation(convo: Conversation, pattern: str) -> list[tuple[int, str, str]]:
@@ -1907,6 +1990,12 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /assert-not <pattern>")
         passed, msg = assert_last_response(state.current_conversation, parts[1].strip(), negate=True)
+        return CommandResult(message=msg, assert_passed=passed)
+
+    elif command == 'assert-json':
+        # Optional JSONPath argument
+        jsonpath = parts[1].strip() if len(parts) >= 2 and parts[1].strip() else None
+        passed, msg = assert_json_response(state.current_conversation, jsonpath)
         return CommandResult(message=msg, assert_passed=passed)
 
     else:

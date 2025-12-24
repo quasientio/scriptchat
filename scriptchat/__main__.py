@@ -32,7 +32,7 @@ from .core.exports import (
 from .core.ollama_client import OllamaChatClient
 from .core.openai_client import OpenAIChatClient
 from .core.provider_dispatcher import ProviderDispatcher
-from .core.commands import AppState, assert_last_response, handle_command, set_model, set_temperature, set_timeout, retry_last_user_message, resolve_placeholders, expand_variables
+from .core.commands import AppState, assert_last_response, assert_json_response, handle_command, set_model, set_temperature, set_timeout, retry_last_user_message, resolve_placeholders, expand_variables
 from .core.config import reasoning_default_for_model
 from .ui.app import run_ui
 
@@ -149,6 +149,15 @@ def handle_batch_command(
             print(f"[{line_num}] Error: /assert-not requires a pattern")
             return True, None, None
         passed, msg = assert_last_response(state.current_conversation, pattern, negate=True)
+        print(f"[{line_num}] {msg}")
+        if passed:
+            return True, None, None
+        return (True, None, 1) if continue_on_error else (False, None, 1)
+
+    if command == 'assert-json':
+        # Optional JSONPath argument
+        jsonpath = args.strip() if args.strip() else None
+        passed, msg = assert_json_response(state.current_conversation, jsonpath)
         print(f"[{line_num}] {msg}")
         if passed:
             return True, None, None
@@ -429,7 +438,7 @@ def handle_batch_command(
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include")
     return True, None, None
 
 

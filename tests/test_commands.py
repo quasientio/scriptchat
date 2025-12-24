@@ -494,6 +494,139 @@ class CommandTests(unittest.TestCase):
             empty = handle_command("/", state)
             self.assertIn("Empty command", empty.message)
 
+    def test_assert_json_valid_json(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test valid JSON
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"status": "success", "count": 42}')
+            )
+            result = handle_command("/assert-json", state)
+            self.assertTrue(result.assert_passed)
+            self.assertIn("PASSED", result.message)
+            self.assertIn("valid JSON", result.message)
+
+    def test_assert_json_invalid_json(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test invalid JSON
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="This is not JSON")
+            )
+            result = handle_command("/assert-json", state)
+            self.assertFalse(result.assert_passed)
+            self.assertIn("FAILED", result.message)
+            self.assertIn("not valid JSON", result.message)
+
+    def test_assert_json_no_assistant_response(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test no assistant response
+            result = handle_command("/assert-json", state)
+            self.assertFalse(result.assert_passed)
+            self.assertIn("No assistant response", result.message)
+
+    def test_assert_json_with_field_match(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test JSONPath field matching - string value
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"status": "success", "count": 42}')
+            )
+            result = handle_command('/assert-json $.status="success"', state)
+            self.assertTrue(result.assert_passed)
+            self.assertIn("PASSED", result.message)
+            self.assertIn("$.status", result.message)
+
+    def test_assert_json_with_field_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"status": "success", "count": 42}')
+            )
+            result = handle_command('/assert-json $.status="failure"', state)
+            self.assertFalse(result.assert_passed)
+            self.assertIn("FAILED", result.message)
+            self.assertIn("$.status", result.message)
+
+    def test_assert_json_with_number_match(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test number matching
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"status": "success", "count": 42}')
+            )
+            result = handle_command('/assert-json $.count=42', state)
+            self.assertTrue(result.assert_passed)
+            self.assertIn("PASSED", result.message)
+
+    def test_assert_json_with_nested_field(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test nested field access
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"data": {"user": {"name": "Alice"}}}')
+            )
+            result = handle_command('/assert-json $.data.user.name="Alice"', state)
+            self.assertTrue(result.assert_passed)
+            self.assertIn("PASSED", result.message)
+
+    def test_assert_json_with_array_index(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test array indexing
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"items": ["first", "second", "third"]}')
+            )
+            result = handle_command('/assert-json $.items.1="second"', state)
+            self.assertTrue(result.assert_passed)
+            self.assertIn("PASSED", result.message)
+
+    def test_assert_json_with_boolean(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test boolean matching
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"active": true, "disabled": false}')
+            )
+            result = handle_command('/assert-json $.active=true', state)
+            self.assertTrue(result.assert_passed)
+            self.assertIn("PASSED", result.message)
+
+    def test_assert_json_missing_field(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test missing field
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"status": "success"}')
+            )
+            result = handle_command('/assert-json $.missing="value"', state)
+            self.assertFalse(result.assert_passed)
+            self.assertIn("FAILED", result.message)
+            self.assertIn("not found", result.message)
+
+    def test_assert_json_invalid_jsonpath(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Test invalid JSONPath (missing $.)
+            state.current_conversation.messages.append(
+                Message(role="assistant", content='{"status": "success"}')
+            )
+            result = handle_command('/assert-json status="success"', state)
+            self.assertFalse(result.assert_passed)
+            self.assertIn("must start with '$.'", result.message)
+
     def test_profile_command_outputs_snapshot(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
