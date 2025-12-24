@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
 # Commands that take file paths as arguments
 PATH_COMMANDS = {
+    '/append': {'only_directories': False},
     '/file': {'only_directories': False, 'after_flags': ['--force']},
     '/folder': {'only_directories': True, 'after_flags': ['--force']},
     '/import': {'only_directories': False},
@@ -61,7 +62,8 @@ class ScriptChatCompleter(Completer):
              '/models', '/temp', '/reason', '/thinking', '/think-history', '/timeout',
              '/profile', '/log-level', '/files', '/clear', '/del', '/file', '/unfile', '/folder',
              '/unfolder', '/echo', '/note', '/tag', '/untag', '/tags', '/set', '/vars',
-             '/assert', '/assert-not', '/undo', '/retry', '/help', '/keys', '/exit', '/search', '/unset'],
+             '/assert', '/assert-not', '/undo', '/retry', '/help', '/keys', '/exit', '/search', '/unset',
+             '/append'],
             ignore_case=True,
             sentence=True
         )
