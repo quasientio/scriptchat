@@ -18,6 +18,10 @@ Types of changes:
 
 ### Changed
 - Browser-opening tests are now skipped by default; run with `pytest --browser` to include them
+- Tab key behavior: now switches focus between input and conversation panes when no completions are available
+  - In input pane: Tab completes commands/paths if available, otherwise switches to conversation pane
+  - In conversation pane: Tab always returns to input pane
+  - Maintains existing autocomplete behavior when completions are available
 
 ### Fixed
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)

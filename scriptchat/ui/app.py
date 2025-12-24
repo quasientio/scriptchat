@@ -442,14 +442,17 @@ class ScriptChatUI:
             """Handle Tab key for completion or focus switch."""
             buff = event.current_buffer
 
-            # If in input buffer, handle completion
+            # If in input buffer, handle completion or focus switch
             if buff == self.input_buffer:
                 # If there are completions available, cycle through them
                 if buff.complete_state:
                     buff.complete_next()
                 else:
-                    # Start completion - show menu
-                    buff.start_completion(select_first=True)
+                    # Try to start completion
+                    buff.start_completion(select_first=False)
+                    # If no completions appeared, switch focus to conversation pane
+                    if not buff.complete_state:
+                        event.app.layout.focus(self.conversation_window)
             # If in conversation buffer, switch to input
             else:
                 event.app.layout.focus(self.input_window)

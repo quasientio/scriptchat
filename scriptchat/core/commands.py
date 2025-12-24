@@ -470,15 +470,16 @@ Keyboard Shortcuts:
     Ctrl+Home        Jump to start of conversation
     Ctrl+End         Jump to end of conversation
     Escape           Clear input (if in input pane), or return focus to input
-    Tab              Return to input (when in conversation pane)
+    Tab              Complete command/path, or switch focus between panes
 
   In conversation pane:
     Up/Down          Scroll line by line
+    Tab              Return to input pane
 
   In input pane (single line):
     Up/Down          Navigate command history
     Left/Right       Move cursor normally
-    Tab              Command completion
+    Tab              Complete commands/paths (bash-like), or focus conversation
     Shift+Tab        Reverse completion cycling
 
   In input pane (multiline):

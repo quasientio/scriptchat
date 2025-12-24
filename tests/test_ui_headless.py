@@ -633,5 +633,101 @@ class HeadlessAssertionTests(unittest.TestCase):
                 harness.assert_event_occurred(UIEventType.CONVERSATION_UPDATED)
 
 
+class TabKeyFocusTests(unittest.TestCase):
+    """Tests for Tab key focus switching and completion behavior."""
+
+    def test_tab_switches_focus_when_no_completions(self):
+        """Test that Tab switches to conversation pane when no completions available."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Type some text that won't trigger completions
+                harness.send_text("hello world")
+                harness.wait_for_idle(timeout=1)
+
+                # Initially focused on input
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+
+                # Press Tab - should switch to conversation pane
+                harness.send_key('tab')
+                harness.wait_for_idle(timeout=1)
+
+                # Should now be focused on conversation buffer
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.conversation_buffer))
+
+    def test_tab_from_conversation_returns_to_input(self):
+        """Test that Tab returns to input when in conversation pane."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # First, focus on conversation pane using Ctrl+Up
+                harness.send_key('ctrl-up')
+                harness.wait_for_idle(timeout=1)
+
+                # Should be focused on conversation
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.conversation_buffer))
+
+                # Press Tab - should return to input
+                harness.send_key('tab')
+                harness.wait_for_idle(timeout=1)
+
+                # Should now be focused on input
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+
+    def test_tab_completes_command_when_available(self):
+        """Test that Tab triggers completion for commands."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Type a partial command that has completions
+                harness.send_text("/ec")
+                harness.wait_for_idle(timeout=1)
+
+                # Press Tab - should trigger completion
+                harness.send_key('tab')
+                harness.wait_for_idle(timeout=1)
+
+                # Should still be in input window (not switched to conversation)
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+
+                # Input should be updated with completion
+                input_text = harness.get_input_text()
+                self.assertTrue(input_text.startswith("/echo"))
+
+    def test_tab_focus_round_trip(self):
+        """Test that Tab can switch focus back and forth."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Add some conversation content first
+                harness.type_command("/echo test message")
+                harness.wait_for_idle(timeout=1)
+
+                # Initially in input
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+
+                # Tab to conversation
+                harness.send_key('tab')
+                harness.wait_for_idle(timeout=1)
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.conversation_buffer))
+
+                # Tab back to input
+                harness.send_key('tab')
+                harness.wait_for_idle(timeout=1)
+                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+
+
 if __name__ == "__main__":
     unittest.main()
