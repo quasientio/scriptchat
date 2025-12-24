@@ -509,6 +509,73 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers.handle_open("samename")
             self.assertIn("multiple", app.messages[-1].lower())
 
+    def test_unarchive_current_conversation_without_args(self):
+        """Test that /unarchive without args unarchives the currently open archived conversation."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            # Create and save a conversation
+            convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test message")],
+            )
+            state.current_conversation = convo
+            handlers.handle_save("test-conv")
+            conv_id = state.current_conversation.id
+
+            # Archive the conversation
+            archive_conversation(root, conv_id)
+
+            # Verify it's archived
+            from scriptchat.core.conversations import ARCHIVE_DIR
+            archive_path = root / ARCHIVE_DIR / conv_id
+            self.assertTrue(archive_path.exists())
+            self.assertFalse((root / conv_id).exists())
+
+            # Open the archived conversation
+            handlers.handle_open(f"--archived {conv_id}")
+
+            # Unarchive without args
+            app.messages.clear()
+            handlers.handle_unarchive("")
+
+            # Verify it was unarchived
+            self.assertFalse(archive_path.exists())
+            self.assertTrue((root / conv_id).exists())
+            self.assertIn("Unarchived", app.messages[-1])
+
+    def test_unarchive_without_args_on_active_conversation(self):
+        """Test that /unarchive without args on active conversation shows usage message."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            # Create and save a conversation (not archived)
+            convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test message")],
+            )
+            state.current_conversation = convo
+            handlers.handle_save("test-conv")
+
+            # Try to unarchive without args
+            app.messages.clear()
+            handlers.handle_unarchive("")
+
+            # Should show usage message
+            self.assertIn("Usage:", app.messages[-1])
+
 
 if __name__ == "__main__":
     unittest.main()

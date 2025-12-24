@@ -653,7 +653,27 @@ class CommandHandlers:
         self._handle_archive_operation(args, is_archive=True)
 
     def handle_unarchive(self, args: str):
-        """Unarchive conversations by index, name, range, or tag filter."""
+        """Unarchive conversations by index, name, range, or tag filter.
+
+        If no args provided and current conversation is archived, unarchive it.
+        """
+        args = args.strip()
+
+        # If no args and current conversation is archived, unarchive it
+        if not args:
+            current = self.app.state.current_conversation
+            if current.id:
+                # Check if current conversation is in archive
+                archive_path = self.app.state.conversations_root / ARCHIVE_DIR / current.id
+                if archive_path.exists():
+                    try:
+                        unarchive_conversation(self.app.state.conversations_root, current.id)
+                        self.app.add_system_message(f"Unarchived current conversation")
+                        return
+                    except Exception as e:
+                        self.app.add_system_message(f"Error unarchiving: {e}")
+                        return
+
         self._handle_archive_operation(args, is_archive=False)
 
     def _handle_archive_operation(self, args: str, is_archive: bool):

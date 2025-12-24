@@ -42,6 +42,7 @@ Types of changes:
   - `/assert-json $.field="value"` supports JSONPath-like syntax to check specific field values
   - Supports nested fields (e.g., `$.data.user.name="Alice"`), array indexing (e.g., `$.items.0="first"`), and different value types (strings, numbers, booleans)
   - Works in both interactive and batch modes, exits with error code 1 on assertion failure in batch mode
+- `/unarchive` without arguments now unarchives the currently open conversation (when opened from archive via `/open --archived`)
 - `/bookmark` and `/goto` commands for navigating long conversations
   - `/bookmark <name>` creates a named bookmark at the current message position
   - `/bookmark` without args lists all bookmarks
