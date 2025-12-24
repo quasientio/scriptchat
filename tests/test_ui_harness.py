@@ -594,6 +594,141 @@ class SelectionMenuScrollingTests(unittest.TestCase):
             # Should be at last item
             self.assertEqual(harness.ui.selection_menu.selected_index, 4)
 
+    def test_page_down_jumps_to_last_visible(self):
+        """Test that page down jumps to last visible item."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+            harness = UITestHarness(state)
+            harness.setup_component_mode()
+
+            # Create more items than max_visible (default 10)
+            items = [(str(i), f"Item {i}") for i in range(20)]
+            harness.show_selection_menu(items)
+
+            # Initially at index 0, viewport_start 0
+            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
+            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
+
+            # Page down should jump to last visible (index 9)
+            harness.navigate_menu_page_down()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 9)
+            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
+
+    def test_page_down_scrolls_down_when_at_bottom(self):
+        """Test that page down scrolls down by a page when at last visible."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+            harness = UITestHarness(state)
+            harness.setup_component_mode()
+
+            items = [(str(i), f"Item {i}") for i in range(20)]
+            harness.show_selection_menu(items)
+
+            # Jump to last visible item first
+            harness.navigate_menu_page_down()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 9)
+
+            # Page down again should scroll down by 10
+            harness.navigate_menu_page_down()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 19)
+            self.assertEqual(harness.ui.selection_menu.viewport_start, 10)
+
+    def test_page_up_jumps_to_first_visible(self):
+        """Test that page up jumps to first visible item."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+            harness = UITestHarness(state)
+            harness.setup_component_mode()
+
+            items = [(str(i), f"Item {i}") for i in range(20)]
+            harness.show_selection_menu(items)
+
+            # Navigate down to item 5
+            for _ in range(5):
+                harness.navigate_menu_down()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 5)
+
+            # Page up should jump to first visible (index 0)
+            harness.navigate_menu_page_up()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
+            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
+
+    def test_page_up_scrolls_up_when_at_top(self):
+        """Test that page up scrolls up by a page when at first visible."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+            harness = UITestHarness(state)
+            harness.setup_component_mode()
+
+            items = [(str(i), f"Item {i}") for i in range(20)]
+            harness.show_selection_menu(items, initial_index=15)
+
+            # Should start at index 15
+            self.assertEqual(harness.ui.selection_menu.selected_index, 15)
+            self.assertEqual(harness.ui.selection_menu.viewport_start, 6)
+
+            # Page up should jump to first visible (index 6)
+            harness.navigate_menu_page_up()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 6)
+            self.assertEqual(harness.ui.selection_menu.viewport_start, 6)
+
+            # Page up again should scroll up by 10
+            harness.navigate_menu_page_up()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
+            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
+
+    def test_page_down_at_end(self):
+        """Test that page down at end doesn't go past bounds."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+            harness = UITestHarness(state)
+            harness.setup_component_mode()
+
+            items = [(str(i), f"Item {i}") for i in range(20)]
+            harness.show_selection_menu(items, initial_index=19)
+
+            # Already at end
+            self.assertEqual(harness.ui.selection_menu.selected_index, 19)
+
+            # Page down should not move
+            harness.navigate_menu_page_down()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 19)
+
+    def test_page_up_at_start(self):
+        """Test that page up at start doesn't go past bounds."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+            harness = UITestHarness(state)
+            harness.setup_component_mode()
+
+            items = [(str(i), f"Item {i}") for i in range(20)]
+            harness.show_selection_menu(items)
+
+            # Already at start
+            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
+
+            # Page up should not move
+            harness.navigate_menu_page_up()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
+
+    def test_page_navigation_with_small_list(self):
+        """Test that page navigation works with lists smaller than max_visible."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+            harness = UITestHarness(state)
+            harness.setup_component_mode()
+
+            items = [(str(i), f"Item {i}") for i in range(5)]
+            harness.show_selection_menu(items)
+
+            # Page down should jump to last item
+            harness.navigate_menu_page_down()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 4)
+
+            # Page up should jump to first item
+            harness.navigate_menu_page_up()
+            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
+
     def test_menu_item_styling_classes(self):
         """Test that menu items have correct style classes for highlighting."""
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -22,6 +22,10 @@ Types of changes:
   - In input pane: Tab completes commands/paths if available, otherwise switches to conversation pane
   - In conversation pane: Tab always returns to input pane
   - Maintains existing autocomplete behavior when completions are available
+- Selection menu navigation: Page Up/Page Down keys now supported for faster navigation
+  - Page Down: Jump to last visible item, then scroll down by one page
+  - Page Up: Jump to first visible item, then scroll up by one page
+  - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
 
 ### Fixed
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)

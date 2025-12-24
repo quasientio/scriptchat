@@ -728,6 +728,14 @@ class UITestHarness:
         """Navigate selection menu up (component mode)."""
         self.ui.selection_menu.move_up()
 
+    def navigate_menu_page_down(self):
+        """Navigate selection menu page down (component mode)."""
+        self.ui.selection_menu.page_down()
+
+    def navigate_menu_page_up(self):
+        """Navigate selection menu page up (component mode)."""
+        self.ui.selection_menu.page_up()
+
     def cancel_menu(self):
         """Cancel selection menu (component mode)."""
         self.ui.selection_menu.cancel()

@@ -145,6 +145,64 @@ class SelectionMenu:
                     index=self.selected_index
                 )
 
+    def page_up(self):
+        """Move selection to first visible item, or scroll up by one page."""
+        if not self.items:
+            return
+
+        # If not at first visible item, jump to it
+        if self.selected_index > self.viewport_start:
+            self.selected_index = self.viewport_start
+        # Otherwise, scroll up by one page
+        elif self.viewport_start > 0:
+            self.viewport_start = max(0, self.viewport_start - self.max_visible)
+            self.selected_index = self.viewport_start
+
+        self.app.app.invalidate()
+
+        # Emit event
+        if hasattr(self.app, 'events'):
+            self.app.events.emit(
+                UIEventType.SELECTION_MENU_NAVIGATED,
+                direction='page_up',
+                index=self.selected_index
+            )
+
+    def page_down(self):
+        """Move selection to last visible item, or scroll down by one page."""
+        if not self.items:
+            return
+
+        # Calculate last visible index
+        last_visible = min(self.viewport_start + self.max_visible - 1, len(self.items) - 1)
+
+        # If not at last visible item, jump to it
+        if self.selected_index < last_visible:
+            self.selected_index = last_visible
+        # Otherwise, scroll down by one page
+        elif self.selected_index < len(self.items) - 1:
+            self.viewport_start = min(
+                len(self.items) - self.max_visible,
+                self.viewport_start + self.max_visible
+            )
+            # Ensure viewport_start is never negative
+            self.viewport_start = max(0, self.viewport_start)
+            # Select last visible item
+            self.selected_index = min(
+                self.viewport_start + self.max_visible - 1,
+                len(self.items) - 1
+            )
+
+        self.app.app.invalidate()
+
+        # Emit event
+        if hasattr(self.app, 'events'):
+            self.app.events.emit(
+                UIEventType.SELECTION_MENU_NAVIGATED,
+                direction='page_down',
+                index=self.selected_index
+            )
+
     def select_current(self):
         """Confirm current selection and invoke callback."""
         if self.items and self._on_select:
@@ -212,7 +270,7 @@ class SelectionMenu:
         lines.append(('class:menu-border', '\u2514' + '\u2500' * menu_width + '\u2518\n'))
 
         # Hint line
-        lines.append(('class:menu-hint', 'j/k or Up/Down: Navigate | Enter/Tab: Select | Esc: Cancel'))
+        lines.append(('class:menu-hint', 'j/k or Up/Down: Navigate | PgUp/PgDn: Page | Enter/Tab: Select | Esc: Cancel'))
 
         return lines
 
@@ -238,6 +296,14 @@ class SelectionMenu:
         @kb.add('j', filter=menu_visible)
         def handle_down(event):
             self.move_down()
+
+        @kb.add('pageup', filter=menu_visible)
+        def handle_page_up(event):
+            self.page_up()
+
+        @kb.add('pagedown', filter=menu_visible)
+        def handle_page_down(event):
+            self.page_down()
 
         @kb.add('enter', filter=menu_visible)
         def handle_enter(event):
