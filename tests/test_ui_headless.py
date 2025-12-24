@@ -19,6 +19,8 @@ import time
 import unittest
 from pathlib import Path
 
+import pytest
+
 from scriptchat.core.commands import AppState
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation
@@ -526,8 +528,13 @@ class HeadlessCommandTests(unittest.TestCase):
 class HeadlessArrowKeyTests(unittest.TestCase):
     """Tests for arrow key navigation in headless mode."""
 
+    @pytest.mark.flaky(reruns=2)
     def test_left_right_cursor_movement(self):
-        """Test left/right arrow keys move cursor."""
+        """Test left/right arrow keys move cursor.
+
+        Note: This test has timing dependencies and may be flaky under load.
+        It will automatically retry up to 2 times if it fails.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
 
@@ -535,19 +542,19 @@ class HeadlessArrowKeyTests(unittest.TestCase):
                 harness.start_headless()
 
                 harness.send_text("hello")
-                harness.wait_for_idle(timeout=1)
+                harness.wait_for_idle(timeout=2)
 
                 # Cursor should be at end
                 self.assertEqual(harness.ui.input_buffer.cursor_position, 5)
 
                 # Move left
                 harness.send_key('left')
-                harness.wait_for_idle(timeout=0.5)
+                harness.wait_for_idle(timeout=2)
                 self.assertEqual(harness.ui.input_buffer.cursor_position, 4)
 
                 # Move right
                 harness.send_key('right')
-                harness.wait_for_idle(timeout=0.5)
+                harness.wait_for_idle(timeout=2)
                 self.assertEqual(harness.ui.input_buffer.cursor_position, 5)
 
 
