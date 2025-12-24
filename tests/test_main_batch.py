@@ -271,6 +271,151 @@ class MainBatchTests(unittest.TestCase):
             self.assertIn("[User]: hello", output)
             self.assertIn("ACK", output)
 
+    def test_include_command_basic(self):
+        """Test that /include executes another script file inline."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create an included script
+            included = root / "setup.sc"
+            included.write_text("/temp 0.5\n/echo Setup complete\n", encoding="utf-8")
+
+            # Create main script that includes the setup script
+            main_script = root / "main.sc"
+            main_script.write_text(f"/include {included}\nhello\n/exit\n", encoding="utf-8")
+
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(main_script), state)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 0)
+            self.assertIn("Including script:", output)
+            self.assertIn("Setup complete", output)
+            self.assertIn("Included script completed successfully", output)
+            self.assertEqual(state.current_conversation.temperature, 0.5)
+            self.assertIn("[User]: hello", output)
+
+    def test_include_command_nested(self):
+        """Test that /include can be nested (one included script includes another)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create a deeply nested script
+            level2 = root / "level2.sc"
+            level2.write_text("/echo Level 2 executed\n", encoding="utf-8")
+
+            # Create a mid-level script that includes level2
+            level1 = root / "level1.sc"
+            level1.write_text(f"/echo Level 1 executed\n/include {level2}\n", encoding="utf-8")
+
+            # Create main script that includes level1
+            main_script = root / "main.sc"
+            main_script.write_text(f"/include {level1}\n/exit\n", encoding="utf-8")
+
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(main_script), state)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 0)
+            self.assertIn("Level 1 executed", output)
+            self.assertIn("Level 2 executed", output)
+
+    def test_include_command_file_not_found(self):
+        """Test that /include handles missing files gracefully."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create main script that includes a non-existent file
+            main_script = root / "main.sc"
+            main_script.write_text("/include nonexistent.sc\n/exit\n", encoding="utf-8")
+
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(main_script), state)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 0)  # Should continue despite error
+            self.assertIn("File not found", output)
+
+    def test_include_command_with_variables(self):
+        """Test that /include works with variable expansion."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create an included script that uses variables
+            included = root / "config.sc"
+            included.write_text("/temp ${temp_value}\n/echo Configured for ${temp_value}\n", encoding="utf-8")
+
+            # Create main script that sets a variable and includes config
+            main_script = root / "main.sc"
+            main_script.write_text(f"/set temp_value=0.9\n/include {included}\n/exit\n", encoding="utf-8")
+
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(main_script), state)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(state.current_conversation.temperature, 0.9)
+            self.assertIn("Configured for 0.9", output)
+
+    def test_include_command_assertion_failure(self):
+        """Test that /include propagates assertion failures correctly."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create an included script with a failing assertion
+            included = root / "test.sc"
+            included.write_text("hello\n/assert fail_pattern\n", encoding="utf-8")
+
+            # Create main script that includes the failing script
+            main_script = root / "main.sc"
+            main_script.write_text(f"/include {included}\n/exit\n", encoding="utf-8")
+
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(main_script), state)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 1)  # Should fail due to assertion
+            self.assertIn("FAILED", output)
+
+    def test_include_command_continue_on_error(self):
+        """Test that /include respects continue_on_error flag."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create an included script with a failing assertion
+            included = root / "test.sc"
+            included.write_text("hello\n/assert fail_pattern\n", encoding="utf-8")
+
+            # Create main script that includes the failing script
+            main_script = root / "main.sc"
+            main_script.write_text(f"/include {included}\n/echo After include\n/exit\n", encoding="utf-8")
+
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(main_script), state, continue_on_error=True)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 1)  # Overall exit code should still be 1
+            self.assertIn("FAILED", output)
+            self.assertIn("After include", output)  # Should continue despite failure
+
 
 if __name__ == "__main__":
     unittest.main()

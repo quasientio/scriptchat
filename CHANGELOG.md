@@ -23,6 +23,12 @@ Types of changes:
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 
 ### Added
+- `/include` command for executing scripts inline (batch mode only)
+  - Execute another script file inline with `/include <path>`
+  - Useful for modular scripts and reusable components
+  - Variables set before `/include` are available in the included script
+  - Supports nested includes (included scripts can include other scripts)
+  - Assertion failures in included scripts propagate to the parent script
 - `/role` command for quick switching between predefined system prompts
   - Define named roles in `config.toml` under `[roles]` section
   - Use `/role <name>` to switch to a role (e.g., `/role dev`, `/role teacher`)

@@ -154,6 +154,22 @@ Use `--continue-on-error` to run all assertions even if some fail (exit code is 
 scriptchat --run tests/prompt-tests.sc --continue-on-error
 ```
 
+**Modular Scripts with `/include`**
+
+Use `/include` to create reusable script components:
+
+```bash
+# setup.sc - reusable setup script
+/temp 0.5
+/model ollama/llama3.2
+/echo Environment configured
+
+# main.sc - uses setup
+/include setup.sc
+What is the capital of France?
+/assert Paris
+```
+
 ### CLI Flags
 
 | Flag | Description |
@@ -231,6 +247,7 @@ All commands start with `/`:
 
 **Scripting**
 - `/run <path>` - Execute a script file (one command/message per line; lines starting with `#` are comments)
+- `/include <path>` - Execute another script file inline (batch mode only, useful for modular scripts and reusable components)
 - `/sleep <seconds>` - Pause execution for the specified duration (scripts/batch mode only)
 - `/set <name>=<value>` - Define a script variable for use with `${name}` syntax. Omit value (`/set var=`) to unset.
 - `/unset <name>` - Remove a variable

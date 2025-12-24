@@ -306,6 +306,12 @@ COMMAND_REGISTRY = {
         "description": "Run commands from a script file.",
         "examples": ["/run tests/scenario.txt"],
     },
+    "include": {
+        "category": "Scripting",
+        "usage": "/include <path>",
+        "description": "Execute another script file inline (batch mode only).",
+        "examples": ["/include setup.sc"],
+    },
     "sleep": {
         "category": "Scripting",
         "usage": "/sleep <seconds>",
@@ -977,6 +983,10 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             needs_ui_interaction=True,
             command_type='run'
         )
+
+    elif command == 'include':
+        # Include is only useful in batch/script mode
+        return CommandResult(message="/include is only available in scripts (/run) or batch mode.")
 
     elif command == 'sleep':
         # Sleep is only useful in batch/script mode - direct users there

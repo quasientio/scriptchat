@@ -1821,6 +1821,22 @@ class RoleCommandTests(unittest.TestCase):
             # Verify the truncated preview is not the full length
             self.assertLess(len(result.message), len(long_prompt) + 50)
 
+    def test_include_command_not_available_in_ui(self):
+        """Test that /include command returns batch-mode-only message in UI."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            result = handle_command("/include setup.sc", state)
+            self.assertIn("only available in scripts", result.message)
+            self.assertIn("batch mode", result.message)
+
+    def test_sleep_command_not_available_in_ui(self):
+        """Test that /sleep command returns batch-mode-only message in UI."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            result = handle_command("/sleep 1", state)
+            self.assertIn("only available in scripts", result.message)
+            self.assertIn("batch mode", result.message)
+
 
 if __name__ == "__main__":
     unittest.main()

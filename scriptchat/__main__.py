@@ -398,6 +398,30 @@ def handle_batch_command(
             print(f"[{line_num}] Variables:\n" + "\n".join(lines_out))
         return True, None, None
 
+    if command == 'include':
+        if not args:
+            print(f"[{line_num}] Error: /include requires a script path")
+            return True, None, None
+        # Execute another script file inline
+        try:
+            script_path = Path(args.strip()).expanduser()
+            with open(script_path, 'r', encoding='utf-8') as f:
+                lines = f.readlines()
+            print(f"[{line_num}] Including script: {script_path}")
+            # Run the included script inline
+            exit_code = run_batch_lines(lines, state, continue_on_error=continue_on_error, source_label=str(script_path))
+            if exit_code != 0:
+                print(f"[{line_num}] Error: Included script failed with exit code {exit_code}")
+                return (True, None, exit_code) if continue_on_error else (False, None, exit_code)
+            print(f"[{line_num}] Included script completed successfully")
+        except FileNotFoundError:
+            print(f"[{line_num}] Error: File not found: {args}")
+            return True, None, None
+        except Exception as e:
+            print(f"[{line_num}] Error reading {args}: {e}")
+            return True, None, None
+        return True, None, None
+
     if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias', 'chats'):
         result = handle_command(line, state)
         if result.message:
@@ -405,7 +429,7 @@ def handle_batch_command(
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /include")
     return True, None, None
 
 
