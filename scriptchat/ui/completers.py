@@ -63,7 +63,7 @@ class ScriptChatCompleter(Completer):
              '/profile', '/log-level', '/files', '/clear', '/del', '/file', '/unfile', '/folder',
              '/unfolder', '/echo', '/note', '/tag', '/untag', '/tags', '/set', '/vars',
              '/assert', '/assert-not', '/undo', '/retry', '/help', '/keys', '/exit', '/search', '/unset',
-             '/append'],
+             '/append', '/alias'],
             ignore_case=True,
             sentence=True
         )
