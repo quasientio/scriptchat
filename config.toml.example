@@ -17,6 +17,9 @@ conversations_dir = "~/.scriptchat/conversations"
 # Directory for exports (optional). If not set, exports go to the current working directory.
 # exports_dir = "~/.scriptchat/exports"
 
+# Directory for storing prompt templates (optional). Defaults to ~/.scriptchat/templates
+# templates_dir = "~/.scriptchat/templates"
+
 # Streaming (optional; default false)
 # enable_streaming = true
 

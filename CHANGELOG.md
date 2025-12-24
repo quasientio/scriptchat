@@ -27,6 +27,12 @@ Types of changes:
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 
 ### Added
+- `/template` command for managing reusable prompt templates
+  - `/template save <name>` - Save last user message as a template
+  - `/template insert <name>` - Insert template into input buffer (TUI mode)
+  - `/template list` - List all saved templates with previews
+  - `/template rm <name>` - Remove a template
+  - Templates stored in `~/.scriptchat/templates/` by default (configurable via `templates_dir` in config)
 - `/assert-json` command for testing structured output
   - `/assert-json` validates that the last assistant response is valid JSON
   - `/assert-json $.field="value"` supports JSONPath-like syntax to check specific field values

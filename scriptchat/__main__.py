@@ -431,6 +431,19 @@ def handle_batch_command(
             return True, None, None
         return True, None, None
 
+    if command == 'template':
+        result = handle_command(line, state)
+        if result.file_content:
+            # template insert - print message but don't send (insert is UI-only in batch mode)
+            print(f"[{line_num}] {result.message or 'Template content:'}")
+            print(f"{result.file_content}")
+            return True, None, None
+        else:
+            # Other template subcommands (save, list, rm)
+            if result.message:
+                print(f"[{line_num}] {result.message}")
+            return True, None, None
+
     if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto'):
         result = handle_command(line, state)
         if result.message:
@@ -438,7 +451,7 @@ def handle_batch_command(
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template")
     return True, None, None
 
 

@@ -78,6 +78,7 @@ class Config:
     include_thinking_in_history: bool = False  # Include thinking content in messages sent to API
     command_aliases: dict[str, str] = field(default_factory=dict)  # Command aliases (short -> full command)
     roles: dict[str, str] = field(default_factory=dict)  # Named system prompts (role name -> prompt text)
+    templates_dir: Optional[Path] = None  # Directory for storing prompt templates
 
     def get_provider(self, provider_id: str) -> ProviderConfig:
         """Get provider configuration by id."""
@@ -266,6 +267,18 @@ def load_config(config_path: Path | str | None = None) -> Config:
         exports_dir = None
     if exports_dir:
         exports_dir.mkdir(parents=True, exist_ok=True)
+
+    # Parse templates directory
+    templates_dir_str = general_section.get('templates_dir')
+    if templates_dir_str:
+        templates_dir = Path(templates_dir_str).expanduser()
+        if not templates_dir.is_absolute():
+            templates_dir = config_dir / templates_dir
+    else:
+        # Default to config directory
+        templates_dir = config_dir / 'templates'
+    # Ensure templates directory exists
+    templates_dir.mkdir(parents=True, exist_ok=True)
 
     # Get Ollama configuration values with defaults
     api_url = ollama_section.get('api_url', 'http://localhost:11434/api')
@@ -526,6 +539,7 @@ def load_config(config_path: Path | str | None = None) -> Config:
         include_thinking_in_history=include_thinking_in_history,
         command_aliases=command_aliases,
         roles=roles,
+        templates_dir=templates_dir,
     )
 
     # Configure logging based on settings

@@ -36,6 +36,8 @@ def make_config(tmp_path: Path, system_prompt: str | None = "system says", roles
         headers={},
         default_model="llama3",
     )
+    templates_dir = tmp_path / "templates"
+    templates_dir.mkdir(parents=True, exist_ok=True)
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
@@ -52,6 +54,7 @@ def make_config(tmp_path: Path, system_prompt: str | None = "system says", roles
         log_file=None,
         providers=[provider],
         roles=roles or {},
+        templates_dir=templates_dir,
     )
 
 
@@ -2143,6 +2146,136 @@ class BookmarkCommandTests(unittest.TestCase):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             self.assertIn("bookmarks", meta)
             self.assertEqual(meta["bookmarks"]["test"], 1)
+
+
+class TemplateCommandTests(unittest.TestCase):
+    def test_template_save(self):
+        """Test saving the last user message as a template"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="This is a test prompt"),
+                Message(role="assistant", content="Response"),
+            ]
+
+            result = handle_command("/template save test-prompt", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("saved", result.message.lower())
+
+            # Verify the template file was created
+            template_path = state.config.templates_dir / "test-prompt.txt"
+            self.assertTrue(template_path.exists())
+            self.assertEqual(template_path.read_text(encoding="utf-8"), "This is a test prompt")
+
+    def test_template_save_no_user_message(self):
+        """Test saving when there's no user message"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = []
+
+            result = handle_command("/template save test-prompt", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("no user message", result.message.lower())
+
+    def test_template_save_invalid_name(self):
+        """Test saving with invalid template name"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="Test"),
+            ]
+
+            result = handle_command("/template save test/invalid", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("alphanumeric", result.message.lower())
+
+    def test_template_list_empty(self):
+        """Test listing templates when none exist"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            result = handle_command("/template list", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("no templates", result.message.lower())
+
+    def test_template_list(self):
+        """Test listing templates"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Create some template files
+            (state.config.templates_dir / "prompt1.txt").write_text("First prompt", encoding="utf-8")
+            (state.config.templates_dir / "prompt2.txt").write_text("Second prompt with a much longer text that should be truncated", encoding="utf-8")
+
+            result = handle_command("/template list", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("prompt1", result.message)
+            self.assertIn("prompt2", result.message)
+            self.assertIn("First prompt", result.message)
+
+    def test_template_insert(self):
+        """Test inserting a template"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Create a template file
+            template_content = "This is my template content"
+            (state.config.templates_dir / "my-template.txt").write_text(template_content, encoding="utf-8")
+
+            result = handle_command("/template insert my-template", state)
+            self.assertTrue(result.needs_ui_interaction)
+            self.assertEqual(result.command_type, "template_insert")
+            self.assertEqual(result.file_content, template_content)
+
+    def test_template_insert_not_found(self):
+        """Test inserting a non-existent template"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            result = handle_command("/template insert nonexistent", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("not found", result.message.lower())
+
+    def test_template_rm(self):
+        """Test removing a template"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Create a template file
+            template_path = state.config.templates_dir / "to-delete.txt"
+            template_path.write_text("Delete me", encoding="utf-8")
+
+            result = handle_command("/template rm to-delete", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("removed", result.message.lower())
+            self.assertFalse(template_path.exists())
+
+    def test_template_rm_not_found(self):
+        """Test removing a non-existent template"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            result = handle_command("/template rm nonexistent", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("not found", result.message.lower())
+
+    def test_template_no_subcommand(self):
+        """Test template command without subcommand"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            result = handle_command("/template", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("usage", result.message.lower())
+
+    def test_template_invalid_subcommand(self):
+        """Test template command with invalid subcommand"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            result = handle_command("/template invalid", state)
+            self.assertIsNotNone(result.message)
+            self.assertIn("unknown", result.message.lower())
 
 
 if __name__ == "__main__":

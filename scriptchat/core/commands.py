@@ -361,6 +361,12 @@ COMMAND_REGISTRY = {
         "description": "Set a command alias (1-2 chars). Not persisted. Use /alias to list aliases.",
         "examples": ["/alias", "/alias s=save", "/alias m=model"],
     },
+    "template": {
+        "category": "Templates",
+        "usage": "/template <save|insert|list|rm> [name]",
+        "description": "Manage reusable prompt templates. Save last user message, insert into input, list all, or remove.",
+        "examples": ["/template save code-review", "/template insert code-review", "/template list", "/template rm code-review"],
+    },
     # System
     "help": {
         "category": "System",
@@ -1244,6 +1250,111 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         # Set runtime alias
         state.runtime_aliases[short] = full
         return CommandResult(message=f"Alias set: /{short} -> /{full} (runtime, not persisted)")
+
+    elif command == 'template':
+        # Template management: save, insert, list, rm
+        if len(parts) < 2 or not parts[1].strip():
+            return CommandResult(message="Usage: /template <save|insert|list|rm> [name]")
+
+        subparts = parts[1].split(maxsplit=1)
+        subcommand = subparts[0].lower()
+
+        if subcommand == 'save':
+            # Save last user message as template
+            import re
+            if len(subparts) < 2 or not subparts[1].strip():
+                return CommandResult(message="Usage: /template save <name>")
+
+            template_name = subparts[1].strip()
+            # Validate template name (alphanumeric, underscore, dash only)
+            if not re.match(r'^[a-zA-Z0-9_\-]+$', template_name):
+                return CommandResult(message="Template name must contain only alphanumeric characters, underscores, and dashes.")
+
+            # Find last user message
+            last_user_msg = None
+            for msg in reversed(state.current_conversation.messages):
+                if msg.role == 'user':
+                    last_user_msg = msg.content
+                    break
+
+            if not last_user_msg:
+                return CommandResult(message="No user message found to save as template.")
+
+            # Save to templates directory
+            template_path = state.config.templates_dir / f"{template_name}.txt"
+            try:
+                template_path.write_text(last_user_msg, encoding='utf-8')
+                return CommandResult(message=f"Template '{template_name}' saved to {template_path}")
+            except Exception as e:
+                return CommandResult(message=f"Error saving template: {e}")
+
+        elif subcommand == 'insert':
+            # Insert template into input buffer (requires UI interaction)
+            if len(subparts) < 2 or not subparts[1].strip():
+                return CommandResult(message="Usage: /template insert <name>")
+
+            template_name = subparts[1].strip()
+            template_path = state.config.templates_dir / f"{template_name}.txt"
+
+            if not template_path.exists():
+                return CommandResult(message=f"Template '{template_name}' not found at {template_path}")
+
+            try:
+                template_content = template_path.read_text(encoding='utf-8')
+                return CommandResult(
+                    needs_ui_interaction=True,
+                    command_type='template_insert',
+                    file_content=template_content
+                )
+            except Exception as e:
+                return CommandResult(message=f"Error reading template: {e}")
+
+        elif subcommand == 'list':
+            # List all templates
+            if not state.config.templates_dir.exists():
+                return CommandResult(message=f"Templates directory not found: {state.config.templates_dir}")
+
+            try:
+                template_files = sorted(state.config.templates_dir.glob('*.txt'))
+                if not template_files:
+                    return CommandResult(message=f"No templates found in {state.config.templates_dir}")
+
+                lines = [f"Templates in {state.config.templates_dir}:"]
+                for tpl in template_files:
+                    name = tpl.stem
+                    # Show preview of first line
+                    try:
+                        content = tpl.read_text(encoding='utf-8')
+                        first_line = content.split('\n')[0].strip()
+                        if len(first_line) > 60:
+                            first_line = first_line[:57] + "..."
+                        lines.append(f"  {name}: {first_line}")
+                    except Exception:
+                        lines.append(f"  {name}")
+
+                return CommandResult(message="\n".join(lines))
+            except Exception as e:
+                return CommandResult(message=f"Error listing templates: {e}")
+
+        elif subcommand == 'rm':
+            # Remove a template
+            if len(subparts) < 2 or not subparts[1].strip():
+                return CommandResult(message="Usage: /template rm <name>")
+
+            template_name = subparts[1].strip()
+            template_path = state.config.templates_dir / f"{template_name}.txt"
+
+            if not template_path.exists():
+                return CommandResult(message=f"Template '{template_name}' not found at {template_path}")
+
+            try:
+                template_path.unlink()
+                return CommandResult(message=f"Template '{template_name}' removed.")
+            except Exception as e:
+                return CommandResult(message=f"Error removing template: {e}")
+
+        else:
+            return CommandResult(message=f"Unknown template subcommand: {subcommand}\nUsage: /template <save|insert|list|rm> [name]")
 
     elif command == 'temp':
         return CommandResult(

@@ -248,6 +248,12 @@ All commands start with `/`:
 - `/log-level <level>` - Adjust logging verbosity (debug/info/warn/error/critical)
 - `/profile [--full]` - Show current settings and registered files
 
+**Templates**
+- `/template save <name>` - Save the last user message as a reusable template
+- `/template insert <name>` - Insert a template into the input buffer (TUI mode only)
+- `/template list` - Show all saved templates with previews
+- `/template rm <name>` - Remove a template
+
 **Scripting**
 - `/run <path>` - Execute a script file (one command/message per line; lines starting with `#` are comments)
 - `/include <path>` - Execute another script file inline (batch mode only, useful for modular scripts and reusable components)
