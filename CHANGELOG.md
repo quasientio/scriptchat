@@ -27,6 +27,10 @@ Types of changes:
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 
 ### Added
+- `/append <filepath>` command to append the last assistant response to a file
+  - Creates parent directories automatically if they don't exist
+  - Useful for collecting specific responses, logging answers, or building output files incrementally
+  - Example: `/append results.txt`
 - `/template` command for managing reusable prompt templates
   - `/template save <name>` - Save last user message as a template
   - `/template insert <name>` - Insert template into input buffer (TUI mode)

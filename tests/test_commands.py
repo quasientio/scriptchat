@@ -2277,6 +2277,127 @@ class TemplateCommandTests(unittest.TestCase):
             self.assertIsNotNone(result.message)
             self.assertIn("unknown", result.message.lower())
 
+    def test_append_command_success(self):
+        """Test /append command successfully appends last response to file"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Add some messages to the conversation
+            state.current_conversation.messages.append(Message(role='user', content='Hello'))
+            state.current_conversation.messages.append(Message(role='assistant', content='Hi there!'))
+
+            output_file = Path(tmpdir) / "output.txt"
+            result = handle_command(f"/append {output_file}", state)
+
+            self.assertIsNotNone(result.message)
+            self.assertIn("Appended", result.message)
+            self.assertTrue(output_file.exists())
+
+            content = output_file.read_text(encoding='utf-8')
+            self.assertEqual(content, "Hi there!\n")
+
+    def test_append_command_multiple_appends(self):
+        """Test /append command appends multiple times to same file"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Add first response
+            state.current_conversation.messages.append(Message(role='user', content='First'))
+            state.current_conversation.messages.append(Message(role='assistant', content='Response 1'))
+
+            output_file = Path(tmpdir) / "output.txt"
+            result1 = handle_command(f"/append {output_file}", state)
+            self.assertIn("Appended", result1.message)
+
+            # Add second response
+            state.current_conversation.messages.append(Message(role='user', content='Second'))
+            state.current_conversation.messages.append(Message(role='assistant', content='Response 2'))
+
+            result2 = handle_command(f"/append {output_file}", state)
+            self.assertIn("Appended", result2.message)
+
+            # Verify both responses are in the file
+            content = output_file.read_text(encoding='utf-8')
+            self.assertIn("Response 1", content)
+            self.assertIn("Response 2", content)
+
+    def test_append_command_no_response(self):
+        """Test /append command fails when no assistant response exists"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Only user messages, no assistant response
+            state.current_conversation.messages.append(Message(role='user', content='Hello'))
+
+            output_file = Path(tmpdir) / "output.txt"
+            result = handle_command(f"/append {output_file}", state)
+
+            self.assertIsNotNone(result.message)
+            self.assertIn("No assistant response", result.message)
+            self.assertFalse(output_file.exists())
+
+    def test_append_command_no_filepath(self):
+        """Test /append command requires filepath argument"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            result = handle_command("/append", state)
+
+            self.assertIsNotNone(result.message)
+            self.assertIn("Usage", result.message)
+
+    def test_append_command_creates_directory(self):
+        """Test /append command creates parent directories if needed"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            state.current_conversation.messages.append(Message(role='assistant', content='Test content'))
+
+            # Use a path with non-existent parent directories
+            output_file = Path(tmpdir) / "subdir" / "nested" / "output.txt"
+            result = handle_command(f"/append {output_file}", state)
+
+            self.assertIn("Appended", result.message)
+            self.assertTrue(output_file.exists())
+            self.assertTrue(output_file.parent.exists())
+
+            content = output_file.read_text(encoding='utf-8')
+            self.assertEqual(content, "Test content\n")
+
+    def test_append_command_with_newline_at_end(self):
+        """Test /append command with content that already ends with newline"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Content already ends with newline
+            state.current_conversation.messages.append(Message(role='assistant', content='Content with newline\n'))
+
+            output_file = Path(tmpdir) / "output.txt"
+            result = handle_command(f"/append {output_file}", state)
+
+            self.assertIn("Appended", result.message)
+            content = output_file.read_text(encoding='utf-8')
+            # Should not add extra newline
+            self.assertEqual(content, "Content with newline\n")
+
+    def test_append_command_gets_latest_response(self):
+        """Test /append command gets the most recent assistant response"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Add multiple assistant responses
+            state.current_conversation.messages.append(Message(role='assistant', content='First response'))
+            state.current_conversation.messages.append(Message(role='user', content='Question'))
+            state.current_conversation.messages.append(Message(role='assistant', content='Second response'))
+
+            output_file = Path(tmpdir) / "output.txt"
+            result = handle_command(f"/append {output_file}", state)
+
+            self.assertIn("Appended", result.message)
+            content = output_file.read_text(encoding='utf-8')
+            # Should contain the latest (second) response
+            self.assertEqual(content, "Second response\n")
+
 
 if __name__ == "__main__":
     unittest.main()

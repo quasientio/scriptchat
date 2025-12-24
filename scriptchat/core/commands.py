@@ -213,6 +213,12 @@ COMMAND_REGISTRY = {
         "description": "Unregister a folder and all its files.",
         "examples": ["/unfolder src/components", "/unfolder data"],
     },
+    "append": {
+        "category": "Files",
+        "usage": "/append <filepath>",
+        "description": "Append the last assistant response to a file.",
+        "examples": ["/append results.txt", "/append ~/output/notes.md"],
+    },
     # Tags
     "tag": {
         "category": "Tags",
@@ -1825,6 +1831,38 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         # Echo command - print message without sending to LLM
         message = parts[1] if len(parts) > 1 else ""
         return CommandResult(message=message)
+
+    elif command == 'append':
+        # Append last assistant response to a file
+        if len(parts) < 2 or not parts[1].strip():
+            return CommandResult(message="Usage: /append <filepath>")
+
+        filepath = Path(parts[1].strip()).expanduser()
+
+        # Find the last assistant message
+        last_response = None
+        for msg in reversed(state.current_conversation.messages):
+            if msg.role == 'assistant':
+                last_response = msg.content
+                break
+
+        if last_response is None:
+            return CommandResult(message="Error: No assistant response found in conversation")
+
+        try:
+            # Create parent directory if it doesn't exist
+            filepath.parent.mkdir(parents=True, exist_ok=True)
+
+            # Append the content to the file
+            with open(filepath, 'a', encoding='utf-8') as f:
+                f.write(last_response)
+                # Add a newline if the content doesn't end with one
+                if not last_response.endswith('\n'):
+                    f.write('\n')
+
+            return CommandResult(message=f"Appended last response to {filepath}")
+        except Exception as e:
+            return CommandResult(message=f"Error writing to {filepath}: {e}")
 
     elif command == 'note':
         # Note command - add a note to conversation (saved, visible, not sent to model)

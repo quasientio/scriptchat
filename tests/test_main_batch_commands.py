@@ -355,6 +355,41 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
         self.assertIn("Invalid date format", output)
 
+    def test_append_command_batch_mode(self):
+        """Test /append command in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with io.StringIO() as buf, redirect_stdout(buf):
+                state = make_state(Path(tmpdir))
+
+                # Add an assistant response to the conversation
+                state.current_conversation.messages.append(Message(role='user', content='Test question'))
+                state.current_conversation.messages.append(Message(role='assistant', content='Test response'))
+
+                output_file = Path(tmpdir) / "batch_output.txt"
+                handle_batch_command(f"/append {output_file}", state, 1)
+                output = buf.getvalue()
+
+            # Verify the command reported success
+            self.assertIn("Appended", output)
+
+            # Verify the file was created with correct content
+            self.assertTrue(output_file.exists())
+            content = output_file.read_text(encoding='utf-8')
+            self.assertEqual(content, "Test response\n")
+
+    def test_append_command_no_response_batch(self):
+        """Test /append command fails gracefully when no response exists in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+            # No assistant messages in conversation
+
+            output_file = Path(tmpdir) / "output.txt"
+            handle_batch_command(f"/append {output_file}", state, 1)
+            output = buf.getvalue()
+
+        # Should report error
+        self.assertIn("No assistant response", output)
+
 
 if __name__ == "__main__":
     unittest.main()
