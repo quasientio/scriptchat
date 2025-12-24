@@ -71,6 +71,13 @@ u = "undo"
 l = "log-level"
 v = "vars"
 
+# Named roles - predefined system prompts for quick switching with /role command
+# Use /role <name> to switch, or /role to list available roles
+[roles]
+dev = "You are an expert software engineer. Provide clear, concise, and technically accurate responses with code examples when appropriate."
+teacher = "You are a patient teacher. Explain concepts clearly with examples suitable for beginners."
+critic = "You are a constructive critic. Provide thoughtful feedback and suggest improvements while being respectful."
+
 # Provider definitions. Add as many as you need.
 #
 # API keys can be set in config or via environment variables.

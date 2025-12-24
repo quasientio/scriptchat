@@ -86,6 +86,7 @@ Key options:
 - `default_temperature` - Temperature for new conversations (0.0-2.0)
 - `system_prompt` - Default system prompt (override with `/prompt`)
 - `[[providers]]` - Provider configs with `id`, `type`, `api_url`, `models`
+- `[roles]` - Named system prompts for quick switching (use with `/role` command)
 
 **Model aliases:** Models can have an optional `alias` for shorter `/model` commands. Useful for providers with long model names:
 ```toml
@@ -102,6 +103,15 @@ models = [
 ]
 ```
 Streaming is auto-enabled when `max_tokens > 4096` (required by some providers).
+
+**Roles:** Define named system prompts in `config.toml` for quick switching via `/role`:
+```toml
+[roles]
+dev = "You are an expert software engineer. Provide clear, concise, and technically accurate responses."
+teacher = "You are a patient teacher. Explain concepts clearly with examples."
+critic = "You are a constructive critic. Provide thoughtful feedback and suggest improvements."
+```
+Use `/role dev`, `/role teacher`, etc. to switch between roles instantly. Great for managing different conversation contexts!
 
 **Prompt caching (Fireworks):** Set `prompt_cache = false` at provider level to disable prompt caching for privacy. Some models (like Kimi) don't support the `prompt_cache_max_len` parameter - use `skip_prompt_cache_param = true` for those:
 ```toml
@@ -193,6 +203,7 @@ All commands start with `/`:
 - `/timeout <seconds|0|off>` - Set the request timeout in seconds, or disable with `0` or `off`
 - `/stream [on|off]` - Toggle or set streaming of assistant responses
 - `/prompt [text|clear]` - Set or clear the system prompt for this conversation (prompts if omitted)
+- `/role [name]` - Switch to a named role (predefined system prompt). Without args, shows available roles.
 
 **Files**
 - `/file [--force] <path>` - Register a file for use as `@path` in messages (content is expanded when sending, message stores `@path`). Use `--force` for large files above `file_confirm_threshold_bytes`.

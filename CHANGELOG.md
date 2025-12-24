@@ -23,6 +23,11 @@ Types of changes:
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 
 ### Added
+- `/role` command for quick switching between predefined system prompts
+  - Define named roles in `config.toml` under `[roles]` section
+  - Use `/role <name>` to switch to a role (e.g., `/role dev`, `/role teacher`)
+  - `/role` without arguments lists all available roles with previews
+  - Roles provide a convenient UX wrapper around frequently used system prompts
 - HTML export index now has improved navigation for large conversation collections:
   - Sticky navigation bar with links to Active, Archived, and Tags sections
   - Tags dropdown menu for quick navigation to tag sections

@@ -25,7 +25,7 @@ from scriptchat.core.conversations import Conversation, Message
 from scriptchat.core.provider_dispatcher import ProviderDispatcher
 
 
-def make_config(tmp_path: Path, system_prompt: str | None = "system says"):
+def make_config(tmp_path: Path, system_prompt: str | None = "system says", roles: dict[str, str] | None = None):
     provider = ProviderConfig(
         id="ollama",
         type="ollama",
@@ -51,6 +51,7 @@ def make_config(tmp_path: Path, system_prompt: str | None = "system says"):
         log_level="INFO",
         log_file=None,
         providers=[provider],
+        roles=roles or {},
     )
 
 
@@ -1682,6 +1683,143 @@ class ScriptVariablesTests(unittest.TestCase):
             self.assertEqual(result, "explicit-value")
         finally:
             del os.environ["OPENAI_API_KEY"]
+
+
+class RoleCommandTests(unittest.TestCase):
+    """Tests for the /role command."""
+
+    def test_role_command_no_roles_defined(self):
+        """When no roles are defined, show helpful message."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            # state.config.roles is already empty dict from make_config
+            result = handle_command("/role", state)
+            self.assertIn("No roles defined", result.message)
+            self.assertIn("config.toml", result.message)
+
+    def test_role_command_list_roles(self):
+        """Without args, /role lists available roles."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            roles = {
+                "dev": "You are an expert software engineer.",
+                "teacher": "You are a patient teacher who explains concepts clearly.",
+                "critic": "You are a constructive critic.",
+            }
+            cfg = make_config(Path(tmpdir), roles=roles)
+            convo = Conversation(
+                id="test",
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt="default",
+                messages=[],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+
+            result = handle_command("/role", state)
+            self.assertIn("Available roles:", result.message)
+            self.assertIn("dev:", result.message)
+            self.assertIn("teacher:", result.message)
+            self.assertIn("critic:", result.message)
+            self.assertIn("Usage: /role <name>", result.message)
+
+    def test_role_command_switch_to_role(self):
+        """Switching to a role updates the system prompt."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            roles = {
+                "dev": "You are an expert software engineer.",
+                "teacher": "You are a patient teacher.",
+            }
+            cfg = make_config(Path(tmpdir), roles=roles)
+            convo = Conversation(
+                id="test",
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt="original prompt",
+                messages=[Message(role="system", content="original prompt")],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+
+            result = handle_command("/role dev", state)
+            self.assertIn("Switched to role: dev", result.message)
+            self.assertEqual(state.current_conversation.system_prompt, "You are an expert software engineer.")
+            # Check that system message was updated
+            self.assertEqual(len(state.current_conversation.messages), 1)
+            self.assertEqual(state.current_conversation.messages[0].role, "system")
+            self.assertEqual(state.current_conversation.messages[0].content, "You are an expert software engineer.")
+
+    def test_role_command_adds_system_message_if_missing(self):
+        """If no system message exists, /role adds one."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            roles = {"dev": "You are an expert software engineer."}
+            cfg = make_config(Path(tmpdir), roles=roles)
+            convo = Conversation(
+                id="test",
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt=None,
+                messages=[],  # No system message
+                tokens_in=0,
+                tokens_out=0,
+            )
+            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+
+            result = handle_command("/role dev", state)
+            self.assertIn("Switched to role: dev", result.message)
+            # Check that system message was added at the beginning
+            self.assertEqual(len(state.current_conversation.messages), 1)
+            self.assertEqual(state.current_conversation.messages[0].role, "system")
+            self.assertEqual(state.current_conversation.messages[0].content, "You are an expert software engineer.")
+
+    def test_role_command_unknown_role(self):
+        """Trying to switch to an unknown role shows error."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            roles = {"dev": "You are an expert software engineer."}
+            cfg = make_config(Path(tmpdir), roles=roles)
+            convo = Conversation(
+                id="test",
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt="default",
+                messages=[],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+
+            result = handle_command("/role unknown", state)
+            self.assertIn("not found", result.message)
+            self.assertIn("Available roles: dev", result.message)
+
+    def test_role_command_truncates_long_preview(self):
+        """Long role prompts are truncated in the list view."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            long_prompt = "You are " + "a" * 100  # Very long prompt
+            roles = {"dev": long_prompt}
+            cfg = make_config(Path(tmpdir), roles=roles)
+            convo = Conversation(
+                id="test",
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt="default",
+                messages=[],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+
+            result = handle_command("/role", state)
+            self.assertIn("...", result.message)  # Should be truncated
+            # Verify the truncated preview is not the full length
+            self.assertLess(len(result.message), len(long_prompt) + 50)
 
 
 if __name__ == "__main__":
