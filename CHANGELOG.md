@@ -23,6 +23,13 @@ Types of changes:
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 
 ### Added
+- `/bookmark` and `/goto` commands for navigating long conversations
+  - `/bookmark <name>` creates a named bookmark at the current message position
+  - `/bookmark` without args lists all bookmarks
+  - `/goto <name>` jumps to a named bookmark
+  - `/goto <index>` jumps to a message by its index (e.g., `/goto 15`)
+  - Bookmarks are persisted in conversation metadata
+  - Useful for marking checkpoints when branching and iterating in long conversations
 - `/include` command for executing scripts inline (batch mode only)
   - Execute another script file inline with `/include <path>`
   - Useful for modular scripts and reusable components

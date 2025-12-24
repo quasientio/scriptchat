@@ -250,6 +250,18 @@ COMMAND_REGISTRY = {
         "description": "Search the current conversation for text/regex matches. Shows results in a selection menu to navigate.",
         "examples": ["/search error", "/search function.*def", "/search important"],
     },
+    "bookmark": {
+        "category": "Messaging",
+        "usage": "/bookmark [name]",
+        "description": "Create a named bookmark at the current message position. Without args, lists bookmarks.",
+        "examples": ["/bookmark intro", "/bookmark checkpoint-1", "/bookmark"],
+    },
+    "goto": {
+        "category": "Messaging",
+        "usage": "/goto <name|index>",
+        "description": "Navigate to a bookmark by name or message by index.",
+        "examples": ["/goto intro", "/goto 15", "/goto checkpoint-1"],
+    },
     "undo": {
         "category": "Messaging",
         "usage": "/undo [n]",
@@ -912,6 +924,77 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             needs_ui_interaction=True,
             command_type='search'
         )
+
+    elif command == 'bookmark':
+        # /bookmark [name] - add bookmark at current position
+        # /bookmark (no args) - list bookmarks
+        import re
+        arg = parts[1].strip() if len(parts) > 1 else ""
+
+        if not arg:
+            # List bookmarks
+            if not state.current_conversation.bookmarks:
+                return CommandResult(message="No bookmarks set. Usage: /bookmark <name>")
+            lines = ["Bookmarks:"]
+            for name, idx in sorted(state.current_conversation.bookmarks.items(), key=lambda x: x[1]):
+                lines.append(f"  {name} -> message #{idx}")
+            return CommandResult(message="\n".join(lines))
+
+        # Validate bookmark name (alphanumeric, underscore, dash)
+        if not re.match(r'^[a-zA-Z0-9_-]+$', arg):
+            return CommandResult(message="Bookmark name must contain only letters, numbers, underscores, and dashes")
+
+        # Set bookmark at last message index
+        current_index = len(state.current_conversation.messages) - 1
+        if current_index < 0:
+            return CommandResult(message="No messages in conversation to bookmark")
+
+        state.current_conversation.bookmarks[arg] = current_index
+
+        # Auto-save if conversation has an ID
+        if state.current_conversation.id:
+            try:
+                save_conversation(
+                    state.conversations_root,
+                    state.current_conversation,
+                    system_prompt=state.current_conversation.system_prompt
+                )
+            except Exception:
+                pass
+
+        return CommandResult(message=f"Bookmark '{arg}' set at message #{current_index}")
+
+    elif command == 'goto':
+        # /goto <name|index> - navigate to bookmark or message index
+        if len(parts) < 2 or not parts[1].strip():
+            return CommandResult(message="Usage: /goto <name|index>")
+
+        arg = parts[1].strip()
+
+        # Try to parse as integer index first
+        try:
+            msg_idx = int(arg)
+            # Validate index
+            if msg_idx < 0 or msg_idx >= len(state.current_conversation.messages):
+                return CommandResult(
+                    message=f"Message index out of range (0-{len(state.current_conversation.messages)-1})"
+                )
+            # In TUI mode, delegate to UI handler for scrolling
+            return CommandResult(
+                needs_ui_interaction=True,
+                command_type='goto'
+            )
+        except ValueError:
+            # Not an integer - treat as bookmark name
+            if arg not in state.current_conversation.bookmarks:
+                available = ", ".join(sorted(state.current_conversation.bookmarks.keys())) if state.current_conversation.bookmarks else "none"
+                return CommandResult(message=f"Bookmark '{arg}' not found. Available: {available}")
+
+            # In TUI mode, delegate to UI handler for scrolling
+            return CommandResult(
+                needs_ui_interaction=True,
+                command_type='goto'
+            )
 
     elif command == 'export':
         return CommandResult(

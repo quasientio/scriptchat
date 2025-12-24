@@ -159,6 +159,8 @@ class CommandHandlers:
                 self.handle_log_level(args)
             elif result.command_type == 'search':
                 self.handle_search(args)
+            elif result.command_type == 'goto':
+                self.handle_goto(args)
 
     def handle_model(self, args: str = ""):
         # If name provided directly, apply it (for scripting)
@@ -1122,8 +1124,36 @@ class CommandHandlers:
 
     def _on_search_result_selected(self, msg_idx: int):
         """Handle search result selection - scroll to message in conversation."""
-        # Scroll conversation to the selected message
-        # We need to calculate the position in the conversation buffer text
+        self._scroll_to_message(msg_idx)
+
+    def handle_goto(self, args: str):
+        """Handle /goto command - navigate to bookmark or message index."""
+        arg = args.strip()
+        if not arg:
+            self.app.add_system_message("Usage: /goto <name|index>")
+            return
+
+        # Try to parse as integer index first
+        try:
+            msg_idx = int(arg)
+        except ValueError:
+            # Not an integer - treat as bookmark name
+            if arg not in self.app.state.current_conversation.bookmarks:
+                available = ", ".join(sorted(self.app.state.current_conversation.bookmarks.keys())) if self.app.state.current_conversation.bookmarks else "none"
+                self.app.add_system_message(f"Bookmark '{arg}' not found. Available: {available}")
+                return
+            msg_idx = self.app.state.current_conversation.bookmarks[arg]
+
+        # Scroll to message (reuse logic from search handler)
+        self._scroll_to_message(msg_idx, label=arg if not arg.isdigit() else None)
+
+    def _scroll_to_message(self, msg_idx: int, label: Optional[str] = None):
+        """Scroll conversation view to a specific message index.
+
+        Args:
+            msg_idx: Index of message to scroll to
+            label: Optional label for the message (bookmark name)
+        """
         messages = self.app.state.current_conversation.messages
 
         # Validate index
@@ -1170,7 +1200,11 @@ class CommandHandlers:
         position = max(0, min(position, max_pos))
         self.app.conversation_buffer.cursor_position = position
 
-        self.app.add_system_message(f"Jumped to message #{msg_idx}")
+        # Show message with appropriate label
+        if label:
+            self.app.add_system_message(f"Jumped to bookmark '{label}' (message #{msg_idx})")
+        else:
+            self.app.add_system_message(f"Jumped to message #{msg_idx}")
 
 
 def format_conversation_list(summaries: list[ConversationSummary]) -> list[str]:

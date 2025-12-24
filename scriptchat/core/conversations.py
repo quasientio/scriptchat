@@ -98,6 +98,7 @@ class Conversation:
     file_references: dict[str, dict] = field(default_factory=dict)  # key -> {"path": str, "sha256": str}
     parent_id: Optional[str] = None  # ID of parent conversation if this is a branch
     branched_at: Optional[str] = None  # ISO timestamp when branch was created
+    bookmarks: dict[str, int] = field(default_factory=dict)  # name -> message_index
 
 
 @dataclass
@@ -340,6 +341,7 @@ def load_conversation(root: Path, dir_name: str) -> Conversation:
         file_references = meta.get('file_references', {}) or {}
         parent_id = meta.get('parent_id')
         branched_at = meta.get('branched_at')
+        bookmarks = meta.get('bookmarks', {}) or {}
     else:
         # Try to infer from directory name
         parts = dir_name.split('_', 2)
@@ -358,6 +360,7 @@ def load_conversation(root: Path, dir_name: str) -> Conversation:
         file_references = {}
         parent_id = None
         branched_at = None
+        bookmarks = {}
 
     # Load message files
     messages = []
@@ -417,7 +420,8 @@ def load_conversation(root: Path, dir_name: str) -> Conversation:
         tags=tags,
         file_references=file_references,
         parent_id=parent_id,
-        branched_at=branched_at
+        branched_at=branched_at,
+        bookmarks=bookmarks
     )
 
     # Rehydrate file registry strictly from meta file references
@@ -526,6 +530,8 @@ def save_conversation(
         meta['parent_id'] = convo.parent_id
     if convo.branched_at:
         meta['branched_at'] = convo.branched_at
+    if convo.bookmarks:
+        meta['bookmarks'] = convo.bookmarks
 
     meta_path = conv_dir / 'meta.json'
     with open(meta_path, 'w') as f:

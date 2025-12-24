@@ -1838,5 +1838,179 @@ class RoleCommandTests(unittest.TestCase):
             self.assertIn("batch mode", result.message)
 
 
+class BookmarkCommandTests(unittest.TestCase):
+    """Tests for /bookmark and /goto commands."""
+
+    def test_bookmark_creates_named_bookmark(self):
+        """Test that /bookmark <name> creates a bookmark at current position."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi there"),
+                Message(role="user", content="How are you?"),
+            ]
+
+            result = handle_command("/bookmark intro", state)
+            self.assertIn("Bookmark 'intro' set", result.message)
+            self.assertIn("message #2", result.message)
+            self.assertEqual(state.current_conversation.bookmarks["intro"], 2)
+
+    def test_bookmark_without_args_lists_bookmarks(self):
+        """Test that /bookmark without args lists all bookmarks."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m1")]
+            state.current_conversation.bookmarks = {"intro": 0, "checkpoint": 5, "outro": 10}
+
+            result = handle_command("/bookmark", state)
+            self.assertIn("Bookmarks:", result.message)
+            self.assertIn("intro -> message #0", result.message)
+            self.assertIn("checkpoint -> message #5", result.message)
+            self.assertIn("outro -> message #10", result.message)
+
+    def test_bookmark_without_args_empty_list(self):
+        """Test that /bookmark without args on empty bookmarks shows usage."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m1")]
+
+            result = handle_command("/bookmark", state)
+            self.assertIn("No bookmarks set", result.message)
+            self.assertIn("Usage:", result.message)
+
+    def test_bookmark_validates_name_format(self):
+        """Test that bookmark names must be alphanumeric/underscore/dash."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m1")]
+
+            # Valid names
+            for name in ["intro", "checkpoint-1", "test_mark", "mark123"]:
+                result = handle_command(f"/bookmark {name}", state)
+                self.assertIn("Bookmark", result.message)
+                self.assertIn("set", result.message)
+
+            # Invalid names
+            for name in ["intro space", "mark@special", "mark!", "mark.dot"]:
+                result = handle_command(f"/bookmark {name}", state)
+                self.assertIn("must contain only", result.message)
+
+    def test_bookmark_requires_messages(self):
+        """Test that bookmark fails if conversation has no messages."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = []
+
+            result = handle_command("/bookmark test", state)
+            self.assertIn("No messages in conversation", result.message)
+
+    def test_bookmark_overwrites_existing(self):
+        """Test that setting a bookmark with existing name overwrites it."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m1"),
+                Message(role="user", content="m2"),
+                Message(role="user", content="m3"),
+            ]
+
+            # Set bookmark at position 0
+            state.current_conversation.bookmarks["test"] = 0
+
+            # Now set it at position 2
+            result = handle_command("/bookmark test", state)
+            self.assertIn("Bookmark 'test' set", result.message)
+            self.assertEqual(state.current_conversation.bookmarks["test"], 2)
+
+    def test_goto_by_index(self):
+        """Test /goto with numeric index delegates to UI handler."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="user", content="m1"),
+                Message(role="user", content="m2"),
+            ]
+
+            result = handle_command("/goto 1", state)
+            self.assertTrue(result.needs_ui_interaction)
+            self.assertEqual(result.command_type, "goto")
+
+    def test_goto_by_index_validates_range(self):
+        """Test /goto with index out of range shows error."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="user", content="m1"),
+            ]
+
+            # Out of range (too high)
+            result = handle_command("/goto 5", state)
+            self.assertIn("out of range", result.message)
+            self.assertIn("0-1", result.message)
+
+            # Out of range (negative)
+            result = handle_command("/goto -1", state)
+            self.assertIn("out of range", result.message)
+
+    def test_goto_by_bookmark_name(self):
+        """Test /goto with bookmark name delegates to UI handler."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m1")]
+            state.current_conversation.bookmarks = {"intro": 0}
+
+            result = handle_command("/goto intro", state)
+            self.assertTrue(result.needs_ui_interaction)
+            self.assertEqual(result.command_type, "goto")
+
+    def test_goto_by_nonexistent_bookmark(self):
+        """Test /goto with unknown bookmark name shows error."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m1")]
+            state.current_conversation.bookmarks = {"intro": 0}
+
+            result = handle_command("/goto nonexistent", state)
+            self.assertIn("Bookmark 'nonexistent' not found", result.message)
+            self.assertIn("Available: intro", result.message)
+
+    def test_goto_requires_argument(self):
+        """Test /goto without args shows usage."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m1")]
+
+            result = handle_command("/goto", state)
+            self.assertIn("Usage:", result.message)
+            self.assertIn("/goto <name|index>", result.message)
+
+    def test_bookmark_persists_in_saved_conversation(self):
+        """Test that bookmarks are saved with conversation metadata."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            state.current_conversation.messages = [
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi"),
+            ]
+
+            # Set a bookmark
+            handle_command("/bookmark test", state)
+
+            # Save the conversation
+            from scriptchat.core.conversations import save_conversation
+            saved = save_conversation(root, state.current_conversation, save_name="test", system_prompt=None)
+
+            # Load metadata and verify bookmark is present
+            import json
+            meta_path = root / saved.id / "meta.json"
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            self.assertIn("bookmarks", meta)
+            self.assertEqual(meta["bookmarks"]["test"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
