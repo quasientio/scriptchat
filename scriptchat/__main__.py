@@ -343,6 +343,12 @@ def handle_batch_command(
             print(args)
         return True, None, None
 
+    if command == 'tail':
+        result = handle_command(line, state)
+        if result.message:
+            print(result.message)
+        return True, None, None
+
     if command == 'sleep':
         if not args:
             print(f"[{line_num}] Error: /sleep requires duration in seconds")
@@ -451,7 +457,7 @@ def handle_batch_command(
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail")
     return True, None, None
 
 

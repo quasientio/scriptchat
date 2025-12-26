@@ -257,6 +257,7 @@ All commands start with `/`:
 - `/assert <pattern>`, `/assert-not <pattern>` - Assert the last response contains (or doesn't contain) a text/regex pattern. Case-insensitive. Exits with error in batch mode if assertion fails.
 - `/assert-json [$.path="value"]` - Assert the last response is valid JSON. Optionally check a field value with JSONPath-like syntax (e.g., `$.status="success"`, `$.count=42`, `$.data.items.0="first"`).
 - `/echo <text>` - Print a message without sending to model
+- `/tail [-n NUM] [--idx N] [--archived] [--all|--system|--notes|--only ROLES] [--thinking] [--format FORMAT] [--numbers] [name]` - Display last N messages from a conversation after filtering by role. Default: last 10 user+assistant messages from current conversation. Note: `-n 5 --notes` shows the last 5 notes (not notes from the last 5 total messages). Specify conversation by save name (e.g., `my-chat`), `--idx` for index selection, or omit to use current. Use `--only` for specific roles (comma-separated), `--format json` for JSON output, `--numbers` to show message indices. Examples: `/tail`, `/tail -n 20`, `/tail my-chat --notes`, `/tail --idx 0 --format json`
 - `/log-level <level>` - Adjust logging verbosity (debug/info/warn/error/critical)
 - `/profile [--full]` - Show current settings and registered files
 

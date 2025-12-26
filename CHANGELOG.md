@@ -38,6 +38,14 @@ Types of changes:
 - `/alias` command now appears in autocomplete
 
 ### Added
+- `/tail` command to display last N messages from a conversation
+  - Default: shows last 10 messages (user+assistant only) from current conversation
+  - Select conversation: by save name (`/tail my-chat`), by index (`--idx N`), or use current (default)
+  - Flags: `-n NUM` (count), `--archived` (from archive)
+  - Role filters: `--all` (all types), `--system`, `--notes`, `--only ROLES` (comma-separated)
+  - Output options: `--thinking` (show thinking content), `--format json|text`, `--numbers` (show indices)
+  - Examples: `/tail`, `/tail -n 20 my-chat`, `/tail --idx 0`, `/tail --only assistant --format json`
+  - Useful for batch scripts to inspect conversation content without opening
 - `/chats --untagged` flag to list only conversations without any tags
   - Useful for finding unorganized conversations
   - Can be combined with other filters like `--archived`, `--model`, `--since`, `--before`

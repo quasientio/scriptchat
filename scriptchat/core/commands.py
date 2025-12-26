@@ -313,6 +313,25 @@ COMMAND_REGISTRY = {
         "description": "Display a message without sending to the model (not saved).",
         "examples": ["/echo Step 1 complete"],
     },
+    "tail": {
+        "category": "Testing & Debug",
+        "usage": "/tail [-n NUM] [--idx N] [--archived] [--all|--system|--notes|--only ROLES] [--thinking] [--format FORMAT] [--numbers] [conversation]",
+        "description": "Show last N messages after filtering by role. Default: current conversation, last 10 user+assistant messages. Note: -n 5 --notes shows the last 5 notes (not notes from last 5 total). Use --idx to select by index from /chats. Use --thinking to show thinking content. Use --format json for JSON output. Use --numbers to show message indices.",
+        "examples": [
+            "/tail",
+            "/tail -n 20",
+            "/tail myconvo",
+            "/tail -n 5 myconvo",
+            "/tail --system myconvo",
+            "/tail --all myconvo",
+            "/tail --only assistant myconvo",
+            "/tail --only user,assistant",
+            "/tail --idx 0",
+            "/tail --thinking -n 5",
+            "/tail --format json myconvo",
+            "/tail --numbers myconvo",
+        ],
+    },
     "note": {
         "category": "Messaging",
         "usage": "/note <text>",
@@ -1845,6 +1864,181 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         # Echo command - print message without sending to LLM
         message = parts[1] if len(parts) > 1 else ""
         return CommandResult(message=message)
+
+    elif command == 'tail':
+        # Tail command - show last N messages from a conversation
+        from .conversations import load_conversation, list_conversations
+
+        args = parts[1] if len(parts) > 1 else ""
+
+        # Parse arguments
+        n = 10  # default count
+        include_system = False
+        include_notes = False
+        show_all = False
+        only_roles = None
+        show_thinking = False
+        format_type = 'text'  # 'text' or 'json'
+        show_numbers = False
+        convo_name = None
+        convo_idx = None
+        from_archive = False
+
+        tokens = args.split()
+        i = 0
+        while i < len(tokens):
+            token = tokens[i]
+
+            if token == '-n' and i + 1 < len(tokens):
+                try:
+                    n = int(tokens[i + 1])
+                    i += 2
+                    continue
+                except ValueError:
+                    return CommandResult(message=f"Error: Invalid count: {tokens[i + 1]}")
+
+            elif token == '--all':
+                show_all = True
+                i += 1
+
+            elif token == '--system':
+                include_system = True
+                i += 1
+
+            elif token == '--notes':
+                include_notes = True
+                i += 1
+
+            elif token == '--thinking':
+                show_thinking = True
+                i += 1
+
+            elif token == '--numbers':
+                show_numbers = True
+                i += 1
+
+            elif token == '--archived':
+                from_archive = True
+                i += 1
+
+            elif token == '--only' and i + 1 < len(tokens):
+                only_roles = tokens[i + 1].split(',')
+                i += 2
+
+            elif token == '--format' and i + 1 < len(tokens):
+                format_type = tokens[i + 1]
+                if format_type not in ('text', 'json'):
+                    return CommandResult(message=f"Error: Invalid format: {format_type}. Use 'text' or 'json'")
+                i += 2
+
+            elif token == '--idx' and i + 1 < len(tokens):
+                try:
+                    convo_idx = int(tokens[i + 1])
+                    i += 2
+                except ValueError:
+                    return CommandResult(message=f"Error: Invalid index: {tokens[i + 1]}")
+
+            elif not token.startswith('-'):
+                # Assume it's the conversation name
+                convo_name = token
+                i += 1
+
+            else:
+                return CommandResult(message=f"Error: Unknown flag: {token}")
+
+        # Determine which conversation to use
+        if convo_idx is not None:
+            # Load by index
+            try:
+                filter_type = "archived" if from_archive else "active"
+                convos = list_conversations(state.conversations_root, filter=filter_type)
+                if convo_idx < 0 or convo_idx >= len(convos):
+                    return CommandResult(message=f"Error: Index {convo_idx} out of range (0-{len(convos)-1})")
+                convo_info = convos[convo_idx]
+                convo = load_conversation(state.conversations_root, convo_info.dir_name, from_archive=from_archive)
+            except Exception as e:
+                return CommandResult(message=f"Error loading conversation at index {convo_idx}: {e}")
+
+        elif convo_name:
+            # Load conversation by name (supports both full dir name and save name)
+            try:
+                # First try exact directory name match
+                convo = load_conversation(state.conversations_root, convo_name, from_archive=from_archive)
+            except FileNotFoundError:
+                # Try to find by save name (last component after underscores)
+                filter_type = "archived" if from_archive else "active"
+                convos = list_conversations(state.conversations_root, filter=filter_type)
+                matches = [c for c in convos if c.display_name == convo_name or c.dir_name.endswith(f"_{convo_name}")]
+
+                if not matches:
+                    return CommandResult(message=f"Error: Conversation not found: {convo_name}")
+                elif len(matches) > 1:
+                    return CommandResult(message=f"Error: Multiple conversations match '{convo_name}'. Use --idx or full directory name.")
+                else:
+                    try:
+                        convo = load_conversation(state.conversations_root, matches[0].dir_name, from_archive=from_archive)
+                    except Exception as e:
+                        return CommandResult(message=f"Error loading conversation '{convo_name}': {e}")
+            except Exception as e:
+                return CommandResult(message=f"Error loading conversation '{convo_name}': {e}")
+
+        else:
+            # Use current conversation
+            convo = state.current_conversation
+            if not convo.messages and not convo.system_prompt:
+                return CommandResult(message="No messages in current conversation")
+
+        # Determine which roles to include
+        if only_roles:
+            roles_to_show = only_roles
+        elif show_all:
+            roles_to_show = ['system', 'user', 'assistant', 'note']
+        else:
+            roles_to_show = ['user', 'assistant']
+            if include_system:
+                roles_to_show.append('system')
+            if include_notes:
+                roles_to_show.append('note')
+
+        # Filter messages by role
+        filtered = [m for m in convo.messages if m.role in roles_to_show]
+
+        # Take last N messages
+        tail_messages = filtered[-n:] if n > 0 else filtered
+
+        if not tail_messages:
+            return CommandResult(message="No messages found matching criteria")
+
+        # Format output
+        if format_type == 'json':
+            import json
+            messages_data = []
+            for idx, msg in enumerate(tail_messages, start=1):
+                msg_dict = {
+                    'index': idx,
+                    'role': msg.role,
+                    'content': msg.content,
+                }
+                if msg.thinking and show_thinking:
+                    msg_dict['thinking'] = msg.thinking
+                messages_data.append(msg_dict)
+
+            output = json.dumps(messages_data, indent=2)
+
+        else:  # text format
+            lines = []
+            for idx, msg in enumerate(tail_messages, start=1):
+                # Format: [N] [role] content
+                prefix = f"[{idx}] " if show_numbers else ""
+                lines.append(f"{prefix}[{msg.role}] {msg.content}")
+
+                # Show thinking content if requested
+                if msg.thinking and show_thinking and msg.role == 'assistant':
+                    lines.append(f"{prefix}[thinking] {msg.thinking}")
+
+            output = '\n\n'.join(lines)
+
+        return CommandResult(message=output)
 
     elif command == 'append':
         # Append last assistant response to a file
