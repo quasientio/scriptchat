@@ -79,6 +79,8 @@ class Config:
     command_aliases: dict[str, str] = field(default_factory=dict)  # Command aliases (short -> full command)
     roles: dict[str, str] = field(default_factory=dict)  # Named system prompts (role name -> prompt text)
     templates_dir: Optional[Path] = None  # Directory for storing prompt templates
+    summarize_max_tokens_short: int = 100  # Max tokens for short summary strategy
+    summarize_max_tokens_detailed: int = 300  # Max tokens for detailed summary strategy
 
     def get_provider(self, provider_id: str) -> ProviderConfig:
         """Get provider configuration by id."""
@@ -345,6 +347,10 @@ def load_config(config_path: Path | str | None = None) -> Config:
                 raise ValueError(f"Role '{name}' must have a prompt text")
             roles[name] = prompt
 
+    # Summarize command configuration
+    summarize_max_tokens_short = int(general_section.get('summarize_max_tokens_short', 100))
+    summarize_max_tokens_detailed = int(general_section.get('summarize_max_tokens_detailed', 300))
+
     providers: list[ProviderConfig] = []
 
     def parse_models_field(value) -> list[ModelConfig]:
@@ -540,6 +546,8 @@ def load_config(config_path: Path | str | None = None) -> Config:
         command_aliases=command_aliases,
         roles=roles,
         templates_dir=templates_dir,
+        summarize_max_tokens_short=summarize_max_tokens_short,
+        summarize_max_tokens_detailed=summarize_max_tokens_detailed,
     )
 
     # Configure logging based on settings

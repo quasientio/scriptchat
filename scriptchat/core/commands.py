@@ -282,6 +282,12 @@ COMMAND_REGISTRY = {
         "description": "Remove last response and re-send the user message.",
         "examples": ["/retry"],
     },
+    "summarize": {
+        "category": "Messaging",
+        "usage": "/summarize [n|range|all] [--strategy=short|detailed]",
+        "description": "Generate a summary of conversation messages. Use 'n' for last N messages, 'range' (e.g., 1-20), 'all' for entire conversation, or no args for all messages. Strategy: short (bullet points) or detailed (narrative).",
+        "examples": ["/summarize", "/summarize all", "/summarize 20", "/summarize 1-20", "/summarize --strategy=detailed", "/summarize all --strategy=short"],
+    },
     # Testing & Debug
     "assert": {
         "category": "Testing & Debug",
@@ -1961,6 +1967,148 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         if msg_to_resend is None:
             return CommandResult(message=info)
         return CommandResult(message=info, resend_message=msg_to_resend)
+
+    elif command == 'summarize':
+        # Parse arguments
+        args_str = parts[1] if len(parts) > 1 else ""
+        strategy = "short"  # default
+        range_spec = "all"  # default
+
+        # Parse --strategy flag
+        if "--strategy=" in args_str:
+            import re
+            match = re.search(r'--strategy=(short|detailed)', args_str)
+            if match:
+                strategy = match.group(1)
+                args_str = re.sub(r'\s*--strategy=(short|detailed)\s*', ' ', args_str).strip()
+
+        # Parse range specification
+        if args_str:
+            args_str = args_str.strip()
+            if args_str == "all":
+                range_spec = "all"
+            elif '-' in args_str and args_str[0].isdigit():
+                # Range like "1-20"
+                range_spec = args_str
+            elif args_str.isdigit():
+                # Last N messages
+                range_spec = args_str
+            else:
+                return CommandResult(message="Usage: /summarize [n|range|all] [--strategy=short|detailed]")
+
+        # Get messages to summarize (exclude system, status, echo, and note messages)
+        messages_to_summarize = [
+            msg for msg in state.current_conversation.messages
+            if msg.role in ('user', 'assistant')
+        ]
+
+        if not messages_to_summarize:
+            return CommandResult(message="No messages to summarize.")
+
+        # Apply range filtering
+        if range_spec == "all":
+            selected_messages = messages_to_summarize
+        elif '-' in range_spec:
+            # Range specification (1-indexed)
+            try:
+                start_str, end_str = range_spec.split('-', 1)
+                start_idx = int(start_str) - 1  # Convert to 0-indexed
+                end_idx = int(end_str)
+                if start_idx < 0 or end_idx <= start_idx or end_idx > len(messages_to_summarize):
+                    return CommandResult(message=f"Invalid range. Valid: 1-{len(messages_to_summarize)}")
+                selected_messages = messages_to_summarize[start_idx:end_idx]
+            except (ValueError, IndexError):
+                return CommandResult(message="Invalid range format. Use: N-M (e.g., 1-20)")
+        else:
+            # Last N messages
+            try:
+                n = int(range_spec)
+                if n <= 0:
+                    return CommandResult(message="Number must be positive")
+                selected_messages = messages_to_summarize[-n:]
+            except ValueError:
+                return CommandResult(message="Invalid number")
+
+        if not selected_messages:
+            return CommandResult(message="No messages in specified range.")
+
+        # Build summary prompt
+        max_tokens = state.config.summarize_max_tokens_short if strategy == "short" else state.config.summarize_max_tokens_detailed
+
+        strategy_instructions = {
+            "short": "Provide an extremely concise summary with bullet points. Focus only on key facts, decisions, and action items. Maximum brevity.",
+            "detailed": "Provide a comprehensive narrative summary that preserves technical details, reasoning, and important context. Include specific examples and quotes where relevant."
+        }
+
+        # Format messages for summarization
+        history_lines = []
+        for msg in selected_messages:
+            role_label = "User" if msg.role == "user" else "Assistant"
+            # Truncate very long messages for the summary prompt
+            content = msg.content
+            if len(content) > 2000:
+                content = content[:2000] + "... [truncated]"
+            history_lines.append(f"{role_label}: {content}")
+
+        history_text = "\n\n".join(history_lines)
+
+        summary_prompt = f"""{strategy_instructions[strategy]}
+
+CONVERSATION TO SUMMARIZE:
+{history_text}
+
+SUMMARY:"""
+
+        # Generate summary using the current model
+        try:
+            # Create a temporary conversation for the summary request
+            summary_convo = Conversation(
+                id=None,
+                provider_id=state.current_conversation.provider_id,
+                model_name=state.current_conversation.model_name,
+                temperature=0.3,  # Lower temperature for more focused summaries
+                messages=[],
+                system_prompt="You are a helpful assistant that generates concise, accurate summaries.",
+            )
+
+            # Use the dispatcher to generate the summary
+            dispatcher = ProviderDispatcher({"temp": state.client})
+            summary_convo.provider_id = "temp"
+
+            # For summary generation, we need to use the actual client
+            client = state.client
+            if not client:
+                return CommandResult(message="No client available for summary generation.")
+
+            # Use the client's chat method directly
+            if hasattr(client, 'chat'):
+                # Build messages for API call
+                api_messages = [{"role": "system", "content": "You are a helpful assistant that generates concise, accurate summaries."}]
+                api_messages.append({"role": "user", "content": summary_prompt})
+
+                # Call the client with custom max_tokens
+                original_max_tokens = None
+                if hasattr(client, 'max_tokens'):
+                    original_max_tokens = client.max_tokens
+                    client.max_tokens = max_tokens
+
+                summary_text = client.chat(summary_convo, summary_prompt, streaming=False)
+
+                # Restore original max_tokens
+                if original_max_tokens is not None:
+                    client.max_tokens = original_max_tokens
+
+                # Display the summary
+                msg_count = len(selected_messages)
+                result_msg = f"[SUMMARY - {strategy} strategy, {msg_count} messages]\n\n{summary_text}"
+                return CommandResult(message=result_msg)
+            else:
+                return CommandResult(message="Client does not support chat interface.")
+
+        except Exception as e:
+            import logging
+            logging.error(f"Error generating summary: {e}")
+            return CommandResult(message=f"Error generating summary: {e}")
 
     elif command == 'log-level':
         if len(parts) < 2 or not parts[1].strip():

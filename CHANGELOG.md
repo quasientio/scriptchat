@@ -42,6 +42,12 @@ Types of changes:
   - Useful for finding unorganized conversations
   - Can be combined with other filters like `--archived`, `--model`, `--since`, `--before`
   - Example: `/chats --untagged`
+- `/summarize [n|range|all] [--strategy=short|detailed]` command to generate conversation summaries
+  - Summarizes user and assistant messages (excludes system prompts, notes, and status messages)
+  - Range options: `n` (last N messages), `1-20` (specific range), `all` (entire conversation), or no args (defaults to all)
+  - Strategy options: `short` (bullet points, max 100 tokens by default) or `detailed` (narrative, max 300 tokens by default)
+  - Configuration: `summarize_max_tokens_short` and `summarize_max_tokens_detailed` in `config.toml`
+  - Examples: `/summarize`, `/summarize 20`, `/summarize 1-20 --strategy=detailed`
 - `/append <filepath>` command to append the last assistant response to a file
   - Creates parent directories automatically if they don't exist
   - Useful for collecting specific responses, logging answers, or building output files incrementally
