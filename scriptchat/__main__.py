@@ -349,6 +349,12 @@ def handle_batch_command(
             print(result.message)
         return True, None, None
 
+    if command == 'cat':
+        result = handle_command(line, state)
+        if result.message:
+            print(result.message)
+        return True, None, None
+
     if command == 'sleep':
         if not args:
             print(f"[{line_num}] Error: /sleep requires duration in seconds")

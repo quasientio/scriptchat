@@ -46,6 +46,15 @@ Types of changes:
   - Output options: `--thinking` (show thinking content), `--format json|text`, `--numbers` (show indices)
   - Examples: `/tail`, `/tail -n 20 my-chat`, `/tail --idx 0`, `/tail --only assistant --format json`
   - Useful for batch scripts to inspect conversation content without opening
+- `/cat` command to display all messages from a conversation
+  - Similar to `/tail` but shows all messages instead of limiting to last N
+  - Default: shows all user+assistant messages from current conversation
+  - Select conversation: by save name (`/cat my-chat`), by index (`--idx N`), or use current (default)
+  - Flags: `--archived` (from archive)
+  - Role filters: `--all` (all types), `--system`, `--notes`, `--only ROLES` (comma-separated)
+  - Output options: `--thinking` (show thinking content), `--format json|text`, `--numbers` (show indices)
+  - Examples: `/cat`, `/cat my-chat --notes`, `/cat --idx 0 --format json`
+  - Useful for batch scripts to view complete conversation history
 - `/chats --untagged` flag to list only conversations without any tags
   - Useful for finding unorganized conversations
   - Can be combined with other filters like `--archived`, `--model`, `--since`, `--before`
