@@ -43,9 +43,9 @@ COMMAND_REGISTRY = {
     },
     "open": {
         "category": "Conversation",
-        "usage": "/open [--archived] [name]",
-        "description": "Open a saved conversation. Without args, shows interactive selection menu. Use --archived to open from archive.",
-        "examples": ["/open", "/open my-chat", "/open --archived my-chat"],
+        "usage": "/open [--archived] [--idx N] [name]",
+        "description": "Open a saved conversation. Without args, shows interactive selection menu. Use --archived to open from archive. Use --idx N to open by index from /chats listing.",
+        "examples": ["/open", "/open my-chat", "/open --idx 0", "/open --archived --idx 2"],
     },
     "branch": {
         "category": "Conversation",

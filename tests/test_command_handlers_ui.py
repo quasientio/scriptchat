@@ -509,6 +509,98 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers.handle_open("samename")
             self.assertIn("multiple", app.messages[-1].lower())
 
+    def test_open_by_idx(self):
+        """Open a conversation by its index from /chats listing."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            # Create and save multiple conversations
+            handlers.handle_save("first-chat")
+            first_id = state.current_conversation.id
+
+            state.current_conversation = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.5, system_prompt=None, messages=[],
+                tokens_in=0, tokens_out=0,
+            )
+            handlers.handle_save("second-chat")
+            second_id = state.current_conversation.id
+
+            state.current_conversation = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.5, system_prompt=None, messages=[],
+                tokens_in=0, tokens_out=0,
+            )
+            handlers.handle_save("third-chat")
+
+            # Open by index 1 (second-chat)
+            handlers.handle_open("--idx 1")
+            self.assertEqual(state.current_conversation.id, second_id)
+            self.assertIn("opened", app.messages[-1].lower())
+
+    def test_open_by_idx_out_of_range(self):
+        """Error when opening by index that's out of range."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            handlers.handle_save("only-chat")
+
+            # Try to open index 5 when only 1 conversation exists
+            handlers.handle_open("--idx 5")
+            self.assertIn("out of range", app.messages[-1].lower())
+
+    def test_open_by_idx_invalid_number(self):
+        """Error when providing non-integer index."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            handlers.handle_save("test-chat")
+
+            # Try to open with invalid index
+            handlers.handle_open("--idx abc")
+            self.assertIn("invalid index", app.messages[-1].lower())
+
+    def test_open_by_idx_missing_argument(self):
+        """Error when --idx is provided without a number."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            handlers.handle_save("test-chat")
+
+            # Try to use --idx without argument
+            handlers.handle_open("--idx")
+            self.assertIn("requires an index", app.messages[-1].lower())
+
+    def test_open_by_idx_with_archived(self):
+        """Open an archived conversation by index."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            app = FakeApp(state)
+            handlers = CommandHandlers(app)
+
+            # Create and archive a conversation
+            handlers.handle_save("archived-chat")
+            archived_id = state.current_conversation.id
+            archive_conversation(root, archived_id)
+
+            # Open archived conversation by index
+            handlers.handle_open("--archived --idx 0")
+            self.assertEqual(state.current_conversation.id, archived_id)
+            self.assertIn("opened", app.messages[-1].lower())
+
     def test_unarchive_current_conversation_without_args(self):
         """Test that /unarchive without args unarchives the currently open archived conversation."""
         with tempfile.TemporaryDirectory() as tmpdir:

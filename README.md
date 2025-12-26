@@ -204,7 +204,7 @@ All commands start with `/`:
 **Conversation**
 - `/new` - Start a new conversation
 - `/save` - Save the current conversation
-- `/open [--archived] [name]` - Open a saved conversation. Use `--archived` to open from archive. Without args, shows interactive selection menu.
+- `/open [--archived] [--idx N] [name]` - Open a saved conversation. Use `--archived` to open from archive. Use `--idx N` to open by index from `/chats` listing. Without args, shows interactive selection menu.
 - `/branch` - Create a branch (copy) of the current conversation
 - `/rename` - Rename a saved conversation (renames its directory)
 - `/chats [--archived|--all] [--tag key=value] [--model name] [--since date] [--before date]` - List saved conversations with optional filters. Use `--archived` for archived only, `--all` for both. Filter by tag, model name, or date range. Date formats: `YYYY-MM-DD`, `today`, `yesterday`, or `Nd` (N days ago, e.g., `7d`)

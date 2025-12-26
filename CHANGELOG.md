@@ -42,6 +42,10 @@ Types of changes:
   - Creates parent directories automatically if they don't exist
   - Useful for collecting specific responses, logging answers, or building output files incrementally
   - Example: `/append results.txt`
+- `/open` command now supports `--idx N` parameter to open conversations by index from `/chats` listing
+  - Useful when multiple conversations have the same name
+  - Works with `--archived` flag: `/open --archived --idx 2`
+  - Example: `/open --idx 0`
 - `/template` command for managing reusable prompt templates
   - `/template save <name>` - Save last user message as a template
   - `/template insert <name>` - Insert template into input buffer (TUI mode)

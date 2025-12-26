@@ -271,12 +271,36 @@ class CommandHandlers:
             self.app.add_system_message(f"Error saving: {str(e)}")
 
     def handle_open(self, args: str = ""):
-        # Parse --archived flag
+        # Parse --archived and --idx flags
         args = args.strip()
         from_archived = False
-        if args.startswith("--archived"):
-            from_archived = True
-            args = args[10:].strip()  # Remove --archived prefix
+        idx = None
+
+        # Parse flags
+        arg_parts = args.split()
+        remaining_args = []
+        i = 0
+        while i < len(arg_parts):
+            arg = arg_parts[i]
+            if arg == "--archived":
+                from_archived = True
+                i += 1
+            elif arg == "--idx":
+                if i + 1 >= len(arg_parts):
+                    self.app.add_system_message("Error: --idx requires an index argument")
+                    return
+                try:
+                    idx = int(arg_parts[i + 1])
+                except ValueError:
+                    self.app.add_system_message(f"Error: Invalid index '{arg_parts[i + 1]}' (must be an integer)")
+                    return
+                i += 2
+            else:
+                remaining_args.append(arg)
+                i += 1
+
+        # Reconstruct remaining args (conversation name if provided)
+        name_arg = " ".join(remaining_args) if remaining_args else ""
 
         filter_mode = "archived" if from_archived else "active"
         summaries = list_conversations(self.app.state.conversations_root, filter=filter_mode)
@@ -285,8 +309,30 @@ class CommandHandlers:
         if not summaries:
             self.app.add_system_message(f"No {label} conversations found")
             return
-        if args:
-            self._open_by_name(args, from_archived=from_archived)
+
+        # If --idx is provided, open by index
+        if idx is not None:
+            if idx < 0 or idx >= len(summaries):
+                self.app.add_system_message(f"Error: Index {idx} out of range (0-{len(summaries)-1})")
+                return
+            target = summaries[idx].dir_name
+            display = summaries[idx].display_name
+
+            # Load conversation (from archive if needed)
+            conversation = load_conversation(
+                self.app.state.conversations_root,
+                target,
+                from_archive=from_archived
+            )
+            self.app.state.current_conversation = conversation
+            # Rehydrate file registry for placeholder expansion
+            self.app.state.file_registry = getattr(conversation, "file_registry", {})
+            self.app.add_system_message(f"Opened: {display}")
+            return
+
+        # If name is provided, open by name
+        if name_arg:
+            self._open_by_name(name_arg, from_archived=from_archived)
             return
 
         # Build options for selection menu
