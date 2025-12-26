@@ -326,6 +326,44 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
         self.assertNotIn("demo-gpt", output)
         self.assertNotIn("other-llama", output)
 
+    def test_chats_filter_untagged(self):
+        """Test /chats --untagged shows only conversations without tags."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            root = Path(tmpdir)
+            state = make_state(root)
+
+            # Create conversation with tags
+            convo1 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")],
+                tags={"project": "demo"}
+            )
+            save_conversation(root, convo1, "tagged-chat")
+
+            # Create conversation without tags
+            convo2 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")],
+                tags={}
+            )
+            save_conversation(root, convo2, "untagged-chat")
+
+            # Create another conversation without tags
+            convo3 = Conversation(
+                id=None, provider_id="ollama", model_name="llama3",
+                temperature=0.7, messages=[Message(role="user", content="test")]
+            )
+            save_conversation(root, convo3, "another-untagged")
+
+            handle_batch_command("/chats --untagged", state, 1)
+            output = buf.getvalue()
+
+        # Check that tagged conversation is not listed
+        # Use display name pattern to avoid substring matches (e.g., "tagged-chat" within "untagged-chat")
+        self.assertNotIn("] tagged-chat ", output)
+        self.assertIn("untagged-chat", output)
+        self.assertIn("another-untagged", output)
+
     def test_chats_invalid_arguments(self):
         """Test /chats with invalid arguments."""
         with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):

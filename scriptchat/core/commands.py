@@ -61,11 +61,12 @@ COMMAND_REGISTRY = {
     },
     "chats": {
         "category": "Conversation",
-        "usage": "/chats [--archived|--all] [--tag key=value] [--model name] [--since date] [--before date]",
-        "description": "List saved conversations with optional filters. Use --archived for archived only, --all for both active and archived. Filter by tag (key=value), model name, or date range (YYYY-MM-DD, today, yesterday, Nd for N days ago).",
+        "usage": "/chats [--archived|--all] [--untagged] [--tag key=value] [--model name] [--since date] [--before date]",
+        "description": "List saved conversations with optional filters. Use --archived for archived only, --all for both active and archived. Use --untagged to show only conversations without any tags. Filter by tag (key=value), model name, or date range (YYYY-MM-DD, today, yesterday, Nd for N days ago).",
         "examples": [
             "/chats",
             "/chats --archived",
+            "/chats --untagged",
             "/chats --all --tag project=demo",
             "/chats --model llama3",
             "/chats --since 2024-12-20 --before 2024-12-23",
@@ -877,6 +878,7 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         model_filter = None
         since = None
         before = None
+        untagged_only = False
 
         # Parse arguments
         arg_parts = args.split()
@@ -889,6 +891,9 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 i += 1
             elif arg == "--all":
                 filter_mode = "all"
+                i += 1
+            elif arg == "--untagged":
+                untagged_only = True
                 i += 1
             elif arg == "--tag":
                 if i + 1 >= len(arg_parts):
@@ -920,7 +925,7 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 i += 2
             else:
                 return CommandResult(
-                    message="Usage: /chats [--archived|--all] [--tag key=value] [--model name] [--since date] [--before date]\n"
+                    message="Usage: /chats [--archived|--all] [--untagged] [--tag key=value] [--model name] [--since date] [--before date]\n"
                             "Date formats: YYYY-MM-DD, today, yesterday, Nd (N days ago)"
                 )
 
@@ -933,6 +938,8 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         else:
             filter_desc.append("saved")
 
+        if untagged_only:
+            filter_desc.append("untagged")
         if tag_filter:
             filter_desc.append(f"tag {tag_filter[0]}={tag_filter[1]}")
         if model_filter:
@@ -951,7 +958,8 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             tag_filter=tag_filter,
             model_filter=model_filter,
             since=since,
-            before=before
+            before=before,
+            untagged_only=untagged_only
         )
 
         if not summaries:

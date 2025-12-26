@@ -175,7 +175,8 @@ def list_conversations(
     tag_filter: Optional[tuple[str, str]] = None,
     model_filter: Optional[str] = None,
     since: Optional[datetime] = None,
-    before: Optional[datetime] = None
+    before: Optional[datetime] = None,
+    untagged_only: bool = False
 ) -> list[ConversationSummary]:
     """List saved conversations in the conversations directory.
 
@@ -189,6 +190,7 @@ def list_conversations(
         model_filter: Optional model name to filter by
         since: Optional datetime to filter conversations created/modified on or after this date
         before: Optional datetime to filter conversations created/modified before this date
+        untagged_only: If True, only show conversations without any tags
 
     Returns:
         List of ConversationSummary objects, sorted by last modified (most recent first)
@@ -238,6 +240,11 @@ def list_conversations(
     # Apply filters to all summaries
     filtered_summaries = []
     for summary in summaries:
+        if untagged_only:
+            # Skip conversations that have any tags
+            if summary.tags:
+                continue
+
         if tag_filter:
             key, value = tag_filter
             if summary.tags.get(key) != value:

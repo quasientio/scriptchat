@@ -38,6 +38,10 @@ Types of changes:
 - `/alias` command now appears in autocomplete
 
 ### Added
+- `/chats --untagged` flag to list only conversations without any tags
+  - Useful for finding unorganized conversations
+  - Can be combined with other filters like `--archived`, `--model`, `--since`, `--before`
+  - Example: `/chats --untagged`
 - `/append <filepath>` command to append the last assistant response to a file
   - Creates parent directories automatically if they don't exist
   - Useful for collecting specific responses, logging answers, or building output files incrementally

@@ -826,6 +826,24 @@ class ArchiveTests(unittest.TestCase):
             self.assertNotIn(convo2.id, dir_names)
             self.assertNotIn(convo3.id, dir_names)
 
+    def test_list_conversations_filter_untagged(self):
+        """Test list_conversations with untagged_only filter."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            convo1 = self._create_test_convo(root, "convo1", tags={"project": "demo"})
+            convo2 = self._create_test_convo(root, "convo2", tags={"status": "done"})
+            convo3 = self._create_test_convo(root, "convo3", tags={})  # No tags
+            convo4 = self._create_test_convo(root, "convo4")  # No tags (default)
+
+            summaries = list_conversations(root, untagged_only=True)
+            dir_names = [s.dir_name for s in summaries]
+
+            self.assertEqual(len(summaries), 2)
+            self.assertNotIn(convo1.id, dir_names)
+            self.assertNotIn(convo2.id, dir_names)
+            self.assertIn(convo3.id, dir_names)
+            self.assertIn(convo4.id, dir_names)
+
     def test_list_conversations_filter_by_model(self):
         """Test list_conversations with model filter."""
         with tempfile.TemporaryDirectory() as tmpdir:
