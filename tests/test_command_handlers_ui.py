@@ -533,9 +533,12 @@ class CommandHandlersUiTests(unittest.TestCase):
             archive_conversation(root, conv_id)
 
             # Verify it's archived
-            from scriptchat.core.conversations import ARCHIVE_DIR
-            archive_path = root / ARCHIVE_DIR / conv_id
+            from scriptchat.core.conversations import ARCHIVE_ZIP
+            import zipfile
+            archive_path = root / ARCHIVE_ZIP
             self.assertTrue(archive_path.exists())
+            with zipfile.ZipFile(archive_path, 'r') as zf:
+                self.assertTrue(any(name.startswith(f"{conv_id}/") for name in zf.namelist()))
             self.assertFalse((root / conv_id).exists())
 
             # Open the archived conversation
@@ -546,8 +549,9 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers.handle_unarchive("")
 
             # Verify it was unarchived
-            self.assertFalse(archive_path.exists())
             self.assertTrue((root / conv_id).exists())
+            with zipfile.ZipFile(archive_path, 'r') as zf:
+                self.assertFalse(any(name.startswith(f"{conv_id}/") for name in zf.namelist()))
             self.assertIn("Unarchived", app.messages[-1])
 
     def test_unarchive_without_args_on_active_conversation(self):

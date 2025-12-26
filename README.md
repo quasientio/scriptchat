@@ -56,6 +56,16 @@ This installs the `scriptchat` command (and the shorter `sc` alias) globally.
    pip install -e ".[dev,deepseek]"
    ```
 
+## Migration from Earlier Versions
+
+If you have archived conversations from an earlier version (stored in `.archive/` directory), run the migration script to convert them to the new `archive.zip` format:
+
+```bash
+python migrate_archive.py ~/.scriptchat/conversations
+```
+
+The script will guide you through the migration process and optionally remove the old `.archive/` directory.
+
 ## Quickstart
 
 **Step 1**: Run interactive setup (one-time)

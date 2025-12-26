@@ -28,7 +28,7 @@ from scriptchat.core.exports import (
     generate_html_index,
     open_html_in_browser,
 )
-from scriptchat.core.conversations import save_conversation, branch_conversation, archive_conversation, ARCHIVE_DIR
+from scriptchat.core.conversations import save_conversation, branch_conversation, archive_conversation
 
 
 class ExportImportTests(unittest.TestCase):
@@ -420,8 +420,8 @@ class HtmlIndexTests(unittest.TestCase):
             # Export active conversation from main directory
             export_conversation_html(active, export_dir)
 
-            # Export archived conversation from archive directory (simulating export-all behavior)
-            archived_conv = load_conversation(convos_dir / ARCHIVE_DIR, archived_id)
+            # Export archived conversation from archive zip (simulating export-all behavior)
+            archived_conv = load_conversation(convos_dir, archived_id, from_archive=True)
             export_conversation_html(archived_conv, export_dir)
 
             # Generate index

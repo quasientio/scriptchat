@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 from scriptchat.core.conversations import (
-    ARCHIVE_DIR,
+    ARCHIVE_ZIP,
     Conversation,
     Message,
     archive_conversation,
@@ -661,7 +661,7 @@ class ArchiveTests(unittest.TestCase):
         return save_conversation(root, convo, name)
 
     def test_archive_conversation_moves_to_archive_dir(self):
-        """Test archiving moves conversation to .archive directory."""
+        """Test archiving moves conversation to archive.zip."""
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             convo = self._create_test_convo(root, "test-convo")
@@ -674,7 +674,12 @@ class ArchiveTests(unittest.TestCase):
 
             # Verify moved to archive
             self.assertFalse((root / convo.id).exists())
-            self.assertTrue((root / ARCHIVE_DIR / convo.id).exists())
+            self.assertTrue((root / ARCHIVE_ZIP).exists())
+
+            # Verify conversation is in the zip
+            import zipfile
+            with zipfile.ZipFile(root / ARCHIVE_ZIP, 'r') as zf:
+                self.assertTrue(any(name.startswith(f"{convo.id}/") for name in zf.namelist()))
 
     def test_archive_conversation_not_found_raises(self):
         """Test archiving non-existent conversation raises FileNotFoundError."""
@@ -706,7 +711,11 @@ class ArchiveTests(unittest.TestCase):
 
             unarchive_conversation(root, dir_name)
             self.assertTrue((root / dir_name).exists())
-            self.assertFalse((root / ARCHIVE_DIR / dir_name).exists())
+
+            # Verify conversation is removed from zip
+            import zipfile
+            with zipfile.ZipFile(root / ARCHIVE_ZIP, 'r') as zf:
+                self.assertFalse(any(name.startswith(f"{dir_name}/") for name in zf.namelist()))
 
     def test_unarchive_not_found_raises(self):
         """Test unarchiving non-existent conversation raises FileNotFoundError."""
@@ -794,9 +803,8 @@ class ArchiveTests(unittest.TestCase):
 
             archive_conversation(root, dir_name)
 
-            # Load from archive location
-            archive_dir = root / ARCHIVE_DIR
-            loaded = load_conversation(archive_dir, dir_name)
+            # Load from archive zip
+            loaded = load_conversation(root, dir_name, from_archive=True)
 
             self.assertEqual(loaded.model_name, "test-model")
             self.assertEqual(len(loaded.messages), 2)

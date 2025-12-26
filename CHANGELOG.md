@@ -17,6 +17,10 @@ Types of changes:
 ## [Unreleased]
 
 ### Changed
+- **BREAKING**: Archived conversations now stored in `archive.zip` instead of `.archive/` directory
+  - Reduces filesystem clutter and makes archives more portable
+  - Migration script provided: `python migrate_archive.py [conversations_dir]`
+  - Existing functionality unchanged: `/archive`, `/unarchive`, `/open --archived`, and `/chats --archived` work as before
 - Browser-opening tests are now skipped by default; run with `pytest --browser` to include them
 - Tab key behavior: now switches focus between input and conversation panes when no completions are available
   - In input pane: Tab completes commands/paths if available, otherwise switches to conversation pane

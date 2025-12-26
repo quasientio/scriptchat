@@ -24,7 +24,7 @@ from ..core.conversations import (
     list_conversations, load_conversation, save_conversation,
     branch_conversation, delete_conversation, rename_conversation, ConversationSummary,
     archive_conversation, unarchive_conversation, clear_conversation_messages,
-    parse_date_filter, ARCHIVE_DIR
+    parse_date_filter
 )
 from ..core.exports import (
     export_conversation_md,
@@ -314,8 +314,6 @@ class CommandHandlers:
         self._open_by_name(dir_name, from_archived=from_archived)
 
     def _open_by_name(self, name: str, from_archived: bool = False):
-        from ..core.conversations import ARCHIVE_DIR
-
         filter_mode = "archived" if from_archived else "active"
         summaries = list_conversations(self.app.state.conversations_root, filter=filter_mode)
 
@@ -343,13 +341,12 @@ class CommandHandlers:
         target = matches[0].dir_name
         display = matches[0].display_name
 
-        # Determine open directory
-        if from_archived:
-            open_root = self.app.state.conversations_root / ARCHIVE_DIR
-        else:
-            open_root = self.app.state.conversations_root
-
-        conversation = load_conversation(open_root, target)
+        # Load conversation (from archive if needed)
+        conversation = load_conversation(
+            self.app.state.conversations_root,
+            target,
+            from_archive=from_archived
+        )
         self.app.state.current_conversation = conversation
         # Rehydrate file registry for placeholder expansion
         self.app.state.file_registry = getattr(conversation, "file_registry", {})
@@ -663,9 +660,12 @@ class CommandHandlers:
         if not args:
             current = self.app.state.current_conversation
             if current.id:
-                # Check if current conversation is in archive
-                archive_path = self.app.state.conversations_root / ARCHIVE_DIR / current.id
-                if archive_path.exists():
+                # Check if current conversation is in archive by listing archived conversations
+                from ..core.conversations import list_conversations
+                archived_summaries = list_conversations(self.app.state.conversations_root, filter="archived")
+                is_archived = any(s.dir_name == current.id for s in archived_summaries)
+
+                if is_archived:
                     try:
                         unarchive_conversation(self.app.state.conversations_root, current.id)
                         self.app.add_system_message(f"Unarchived current conversation")
@@ -886,12 +886,12 @@ class CommandHandlers:
         errors = 0
         for summary in conversations:
             try:
-                # Use correct root path for archived conversations
-                if summary.is_archived:
-                    load_root = self.app.state.conversations_root / ARCHIVE_DIR
-                else:
-                    load_root = self.app.state.conversations_root
-                conv = load_conversation(load_root, summary.dir_name)
+                # Load conversation (from archive if needed)
+                conv = load_conversation(
+                    self.app.state.conversations_root,
+                    summary.dir_name,
+                    from_archive=summary.is_archived
+                )
                 if fmt == 'md':
                     export_conversation_md(conv, target_dir)
                 elif fmt == 'json':

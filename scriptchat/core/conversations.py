@@ -17,13 +17,14 @@
 import json
 import re
 import shutil
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-# Archive subdirectory name (hidden directory)
-ARCHIVE_DIR = ".archive"
+# Archive file name (zip file)
+ARCHIVE_ZIP = "archive.zip"
 
 
 def parse_date_filter(date_str: str) -> Optional[datetime]:
@@ -196,50 +197,73 @@ def list_conversations(
         return []
 
     summaries = []
-    dirs_to_scan = []
 
+    # Scan active conversations from root directory
     if filter in ("active", "all"):
-        dirs_to_scan.append((root, False))
+        if root.exists():
+            for conv_dir in root.iterdir():
+                if not conv_dir.is_dir():
+                    continue
+                # Skip hidden directories (e.g., .git, .archive)
+                if conv_dir.name.startswith('.'):
+                    continue
+
+                summary = _load_conversation_summary(conv_dir, is_archived=False)
+                if summary:
+                    summaries.append(summary)
+
+    # Scan archived conversations from zip file
     if filter in ("archived", "all"):
-        archive_dir = root / ARCHIVE_DIR
-        if archive_dir.exists():
-            dirs_to_scan.append((archive_dir, True))
+        archive_path = root / ARCHIVE_ZIP
+        if archive_path.exists():
+            try:
+                with zipfile.ZipFile(archive_path, 'r') as zf:
+                    # Get all directories in the zip (conversation folders)
+                    dirs_in_zip = set()
+                    for name in zf.namelist():
+                        # Extract dir name (first path component)
+                        parts = name.split('/')
+                        if len(parts) > 1:
+                            dirs_in_zip.add(parts[0])
 
-    for scan_dir, is_archived in dirs_to_scan:
-        for conv_dir in scan_dir.iterdir():
-            if not conv_dir.is_dir():
+                    # Load summary for each conversation in zip
+                    for dir_name in dirs_in_zip:
+                        summary = _load_conversation_summary_from_zip(zf, dir_name)
+                        if summary:
+                            summaries.append(summary)
+            except Exception:
+                # If zip is corrupted or can't be read, skip archived conversations
+                pass
+
+    # Apply filters to all summaries
+    filtered_summaries = []
+    for summary in summaries:
+        if tag_filter:
+            key, value = tag_filter
+            if summary.tags.get(key) != value:
                 continue
-            # Skip hidden directories (e.g., .git, .archive)
-            if conv_dir.name.startswith('.'):
+
+        if model_filter:
+            if summary.model_name != model_filter:
                 continue
 
-            summary = _load_conversation_summary(conv_dir, is_archived)
-            if summary:
-                # Apply filters
-                if tag_filter:
-                    key, value = tag_filter
-                    if summary.tags.get(key) != value:
+        if since or before:
+            # Use last_modified if available, otherwise created_at
+            date_str = summary.last_modified or summary.created_at
+            if date_str:
+                try:
+                    conv_date = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+                    if since and conv_date < since:
                         continue
-
-                if model_filter:
-                    if summary.model_name != model_filter:
+                    if before and conv_date >= before:
                         continue
+                except (ValueError, AttributeError):
+                    # Skip if date parsing fails
+                    continue
 
-                if since or before:
-                    # Use last_modified if available, otherwise created_at
-                    date_str = summary.last_modified or summary.created_at
-                    if date_str:
-                        try:
-                            conv_date = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
-                            if since and conv_date < since:
-                                continue
-                            if before and conv_date >= before:
-                                continue
-                        except (ValueError, AttributeError):
-                            # Skip if date parsing fails
-                            continue
+        filtered_summaries.append(summary)
 
-                summaries.append(summary)
+    summaries = filtered_summaries
 
     # Sort by last modified (or created_at, or dir_name as fallback) in reverse
     summaries.sort(key=lambda s: s.last_modified or s.created_at or s.dir_name, reverse=True)
@@ -306,12 +330,62 @@ def _load_conversation_summary(conv_dir: Path, is_archived: bool = False) -> Opt
     )
 
 
-def load_conversation(root: Path, dir_name: str) -> Conversation:
-    """Load a conversation from disk.
+def _load_conversation_summary_from_zip(zf: zipfile.ZipFile, dir_name: str) -> Optional[ConversationSummary]:
+    """Load summary information from a conversation inside a zip file.
+
+    Args:
+        zf: ZipFile object (already opened)
+        dir_name: Directory name of the conversation inside the zip
+
+    Returns:
+        ConversationSummary or None if invalid
+    """
+    # Try to load meta.json from zip
+    meta_path_in_zip = f"{dir_name}/meta.json"
+    try:
+        with zf.open(meta_path_in_zip) as f:
+            meta = json.load(f)
+        created_at = meta.get('created_at', '')
+        model_name = meta.get('model', 'unknown')
+        tags = meta.get('tags', {}) or {}
+        last_modified = meta.get('last_modified', '')
+        parent_id = meta.get('parent_id')
+    except (KeyError, json.JSONDecodeError, IOError):
+        created_at = ''
+        model_name = 'unknown'
+        tags = {}
+        last_modified = ''
+        parent_id = None
+
+    # Parse directory name for display
+    parts = dir_name.split('_', 2)
+    if len(parts) >= 3:
+        display_name = parts[2]
+    else:
+        display_name = dir_name
+
+    # Prefix archived conversations for clarity
+    display_name = f"[archived] {display_name}"
+
+    return ConversationSummary(
+        dir_name=dir_name,
+        created_at=created_at,
+        model_name=model_name,
+        display_name=display_name,
+        last_modified=last_modified,
+        tags=tags,
+        parent_id=parent_id,
+        is_archived=True
+    )
+
+
+def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> Conversation:
+    """Load a conversation from disk or archive.
 
     Args:
         root: Conversations root directory
         dir_name: Directory name of the conversation
+        from_archive: If True, load from archive.zip instead of root directory
 
     Returns:
         Loaded Conversation object
@@ -319,6 +393,10 @@ def load_conversation(root: Path, dir_name: str) -> Conversation:
     Raises:
         FileNotFoundError: If conversation directory doesn't exist
     """
+    if from_archive:
+        # Load from zip file
+        return _load_conversation_from_zip(root, dir_name)
+
     conv_dir = root / dir_name
 
     if not conv_dir.exists():
@@ -688,8 +766,136 @@ def clear_conversation_messages(root: Path, dir_name: str) -> None:
             file.unlink()
 
 
+def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
+    """Load a conversation from the archive zip file.
+
+    Args:
+        root: Conversations root directory
+        dir_name: Directory name of the conversation in the zip
+
+    Returns:
+        Loaded Conversation object
+
+    Raises:
+        FileNotFoundError: If archive doesn't exist or conversation not in archive
+    """
+    archive_path = root / ARCHIVE_ZIP
+    if not archive_path.exists():
+        raise FileNotFoundError(f"Archive not found: {archive_path}")
+
+    with zipfile.ZipFile(archive_path, 'r') as zf:
+        # Check if conversation exists in zip
+        meta_path_in_zip = f"{dir_name}/meta.json"
+        if meta_path_in_zip not in zf.namelist():
+            raise FileNotFoundError(f"Conversation not found in archive: {dir_name}")
+
+        # Load meta.json
+        with zf.open(meta_path_in_zip) as f:
+            meta = json.load(f)
+
+        model_name = meta.get('model', 'unknown')
+        provider_id = meta.get('provider_id', 'ollama')
+        temperature = meta.get('temperature', 0.7)
+        context_length_configured = meta.get('context_length_configured', None)
+        context_length_used = meta.get('context_length_used', None)
+        system_prompt = meta.get('system_prompt') or meta.get('system_prompt_snapshot')
+        tags = meta.get('tags', {}) or {}
+        reasoning_level = meta.get('reasoning_level')
+        file_references = meta.get('file_references', {}) or {}
+        parent_id = meta.get('parent_id')
+        branched_at = meta.get('branched_at')
+        bookmarks = meta.get('bookmarks', {}) or {}
+
+        # Load message files
+        messages = []
+        message_files = []
+
+        # Find all message files in the conversation directory
+        prefix = f"{dir_name}/"
+        for name in zf.namelist():
+            if name.startswith(prefix) and re.match(r'^[^/]+/\d+_(user|llm|note)\.txt$', name):
+                message_files.append(name)
+
+        # Sort lexicographically
+        message_files.sort()
+
+        # Load each message
+        for file_name in message_files:
+            basename = file_name.split('/')[-1]
+            # Extract role from filename
+            if basename.endswith('_user.txt'):
+                role = 'user'
+            elif basename.endswith('_llm.txt'):
+                role = 'assistant'
+            elif basename.endswith('_note.txt'):
+                role = 'note'
+            else:
+                continue
+
+            with zf.open(file_name) as f:
+                content = f.read().decode('utf-8')
+
+            # Check for corresponding thinking file
+            thinking = None
+            if role == 'assistant':
+                msg_num = basename.split('_')[0]
+                thinking_name = f"{dir_name}/{msg_num}_llm_thinking.txt"
+                if thinking_name in zf.namelist():
+                    with zf.open(thinking_name) as f:
+                        thinking = f.read().decode('utf-8')
+
+            messages.append(Message(role=role, content=content, thinking=thinking))
+
+    # Prepend system prompt if present
+    if system_prompt:
+        messages.insert(0, Message(role='system', content=system_prompt))
+
+    convo = Conversation(
+        id=dir_name,
+        provider_id=provider_id,
+        model_name=model_name,
+        temperature=temperature,
+        system_prompt=system_prompt,
+        messages=messages,
+        tokens_in=0,
+        tokens_out=0,
+        reasoning_level=reasoning_level,
+        context_length_configured=context_length_configured,
+        context_length_used=context_length_used,
+        tags=tags,
+        file_references=file_references,
+        parent_id=parent_id,
+        branched_at=branched_at,
+        bookmarks=bookmarks
+    )
+
+    # Rehydrate file registry
+    file_registry: dict = {}
+    for key, ref_value in file_references.items():
+        if isinstance(ref_value, str):
+            path_str = ref_value
+        else:
+            path_str = ref_value.get("path", "")
+        p = Path(path_str).expanduser()
+        if p.exists() and p.is_file():
+            try:
+                content = p.read_text(encoding='utf-8')
+                full_path = str(p.resolve())
+                file_registry[key] = {"content": content, "full_path": full_path}
+                basename = Path(full_path).name
+                if basename not in file_registry:
+                    file_registry[basename] = {"content": content, "full_path": full_path}
+            except Exception:
+                file_registry[key] = {"content": "", "full_path": str(p), "missing": True}
+        else:
+            file_registry[key] = {"content": "", "full_path": str(p), "missing": True}
+
+    convo.file_registry = file_registry  # type: ignore[attr-defined]
+    return convo
+
+
 def archive_conversation(root: Path, dir_name: str) -> None:
-    """Move a conversation to the archive.
+    """Move a conversation to the archive zip file.
 
     Args:
         root: Conversations root directory
@@ -703,18 +909,62 @@ def archive_conversation(root: Path, dir_name: str) -> None:
     if not conv_dir.exists():
         raise FileNotFoundError(f"Conversation not found: {dir_name}")
 
-    archive_dir = root / ARCHIVE_DIR
-    archive_dir.mkdir(exist_ok=True)
+    archive_path = root / ARCHIVE_ZIP
 
-    dest = archive_dir / dir_name
-    if dest.exists():
-        raise FileExistsError(f"Conversation already archived: {dir_name}")
+    # Check if already archived
+    if archive_path.exists():
+        with zipfile.ZipFile(archive_path, 'r') as zf:
+            # Check if conversation already exists in archive
+            if any(name.startswith(f"{dir_name}/") for name in zf.namelist()):
+                raise FileExistsError(f"Conversation already archived: {dir_name}")
 
-    shutil.move(str(conv_dir), str(dest))
+    # Add conversation to zip archive
+    with zipfile.ZipFile(archive_path, 'a', zipfile.ZIP_DEFLATED) as zf:
+        # Add all files in the conversation directory
+        for file_path in conv_dir.rglob('*'):
+            if file_path.is_file():
+                arcname = f"{dir_name}/{file_path.relative_to(conv_dir)}"
+                zf.write(file_path, arcname)
+
+    # Remove the original directory
+    shutil.rmtree(conv_dir)
+
+
+def _remove_from_archive(root: Path, dir_name: str) -> None:
+    """Remove a conversation from the archive zip by rebuilding the zip without it.
+
+    Args:
+        root: Conversations root directory
+        dir_name: Directory name to remove from archive
+    """
+    archive_path = root / ARCHIVE_ZIP
+    if not archive_path.exists():
+        return
+
+    # Create a temporary zip file without the conversation
+    import tempfile
+    temp_fd, temp_path = tempfile.mkstemp(suffix='.zip')
+    try:
+        with zipfile.ZipFile(archive_path, 'r') as zf_old:
+            with zipfile.ZipFile(temp_path, 'w', zipfile.ZIP_DEFLATED) as zf_new:
+                prefix = f"{dir_name}/"
+                for item in zf_old.namelist():
+                    if not item.startswith(prefix):
+                        data = zf_old.read(item)
+                        zf_new.writestr(item, data)
+
+        # Replace the old archive with the new one
+        shutil.move(temp_path, str(archive_path))
+    finally:
+        try:
+            import os
+            os.close(temp_fd)
+        except Exception:
+            pass
 
 
 def unarchive_conversation(root: Path, dir_name: str) -> None:
-    """Restore a conversation from the archive.
+    """Restore a conversation from the archive zip file.
 
     Args:
         root: Conversations root directory
@@ -724,17 +974,37 @@ def unarchive_conversation(root: Path, dir_name: str) -> None:
         FileNotFoundError: If archived conversation doesn't exist
         FileExistsError: If an active conversation with that name exists
     """
-    archive_dir = root / ARCHIVE_DIR
-    archived_conv = archive_dir / dir_name
-
-    if not archived_conv.exists():
-        raise FileNotFoundError(f"Archived conversation not found: {dir_name}")
+    archive_path = root / ARCHIVE_ZIP
+    if not archive_path.exists():
+        raise FileNotFoundError(f"Archive not found: {archive_path}")
 
     dest = root / dir_name
     if dest.exists():
         raise FileExistsError(f"Active conversation already exists: {dir_name}")
 
-    shutil.move(str(archived_conv), str(dest))
+    # Check if conversation exists in archive
+    found = False
+    with zipfile.ZipFile(archive_path, 'r') as zf:
+        prefix = f"{dir_name}/"
+        files_to_extract = [name for name in zf.namelist() if name.startswith(prefix)]
+        if not files_to_extract:
+            raise FileNotFoundError(f"Archived conversation not found: {dir_name}")
+        found = True
+
+        # Extract the conversation directory
+        dest.mkdir(parents=True, exist_ok=True)
+        for file_name in files_to_extract:
+            # Remove the dir_name prefix to get the relative path within the conversation
+            relative_path = file_name[len(prefix):]
+            if relative_path:  # Skip the directory entry itself
+                target_path = dest / relative_path
+                target_path.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(file_name) as source, open(target_path, 'wb') as target:
+                    target.write(source.read())
+
+    # Remove conversation from archive by rebuilding the zip without it
+    if found:
+        _remove_from_archive(root, dir_name)
 
 
 def rename_conversation(root: Path, convo: Conversation, new_save_name: str) -> Conversation:
