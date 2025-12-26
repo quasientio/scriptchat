@@ -74,6 +74,7 @@ python_files = ["test_*.py"]
 python_functions = ["test_*"]
 markers = [
     "browser: mark test as requiring browser (skipped unless --browser is passed)",
+    "flaky: mark test as flaky (will be retried on failure using pytest-rerunfailures)",
 ]
 
 [tool.coverage.run]
