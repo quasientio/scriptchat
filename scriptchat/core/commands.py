@@ -457,6 +457,67 @@ CATEGORY_ORDER = [
 ]
 
 
+def _wrap_description(usage: str, description: str, max_width: int = 100) -> list[str]:
+    """Wrap a command description to fit within max_width, with proper indentation.
+
+    Args:
+        usage: The command usage string (e.g., "/model [name]")
+        description: The command description text
+        max_width: Maximum line width (default 100)
+
+    Returns:
+        List of formatted lines
+    """
+    # Fixed column width for usage
+    usage_width = 32
+    desc_indent = 32  # Fixed indentation for description continuation
+
+    # If usage is too long (would leave < 40 chars for description), put it on separate line
+    if len(usage) > usage_width - 4:
+        # Usage on its own line, description below with fixed indent
+        lines = [f"    {usage}"]
+        desc_width = max_width - 4 - desc_indent
+    else:
+        # Usage and description on same line
+        lines = []
+        desc_width = max_width - 4 - desc_indent
+
+    # Wrap description
+    words = description.split()
+    current_line = []
+    current_length = 0
+
+    for word in words:
+        word_len = len(word) + (1 if current_line else 0)  # +1 for space
+
+        if current_length + word_len <= desc_width:
+            current_line.append(word)
+            current_length += word_len
+        else:
+            # Finish current line
+            if not lines:
+                # First line: usage + description
+                usage_formatted = f"{usage:<{usage_width}}"
+                lines.append(f"    {usage_formatted}{' '.join(current_line)}")
+            else:
+                # Continuation line: indent + description
+                lines.append(f"    {' ' * desc_indent}{' '.join(current_line)}")
+            current_line = [word]
+            current_length = len(word)
+
+    # Add remaining words
+    if current_line:
+        if not lines:
+            # First line: usage + description
+            usage_formatted = f"{usage:<{usage_width}}"
+            lines.append(f"    {usage_formatted}{' '.join(current_line)}")
+        else:
+            # Continuation line: indent + description
+            lines.append(f"    {' ' * desc_indent}{' '.join(current_line)}")
+
+    return lines
+
+
 def format_help_all() -> str:
     """Format help for all commands, organized by category."""
     lines = ["", "Commands:"]
@@ -475,7 +536,9 @@ def format_help_all() -> str:
             continue
         lines.append(f"\n  {cat}:")
         for cmd, info in sorted(by_category[cat], key=lambda x: x[0]):
-            lines.append(f"    {info['usage']:<24} {info['description']}")
+            # Wrap long descriptions
+            wrapped_lines = _wrap_description(info['usage'], info['description'])
+            lines.extend(wrapped_lines)
 
     lines.append("\nUse /help <command> for details, or /help <keyword> to search.")
     return "\n".join(lines)

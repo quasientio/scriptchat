@@ -17,6 +17,10 @@ Types of changes:
 ## [Unreleased]
 
 ### Changed
+- **Improved `/help` command formatting**
+  - Descriptions now wrap at 100 characters with proper indentation
+  - Long command usage strings appear on separate line from description
+  - Consistent indentation for wrapped text improves readability
 - **Autocomplete list now automatically derived from `COMMAND_REGISTRY`**
   - Eliminates duplicate command list maintenance
   - New commands added to `COMMAND_REGISTRY` automatically appear in autocomplete
