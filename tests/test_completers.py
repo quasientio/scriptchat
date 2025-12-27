@@ -264,3 +264,37 @@ class TestScriptChatCompleter:
             for completion in completions:
                 # The start_position should be 0 for appending
                 assert completion.start_position == 0
+
+    def test_autocomplete_matches_command_registry(self, completer):
+        """Test that autocomplete list is derived from COMMAND_REGISTRY.
+
+        This ensures we maintain a single source of truth - when a command
+        is added to COMMAND_REGISTRY, it automatically appears in autocomplete.
+        Batch-only commands (marked with "batch mode only") should be excluded.
+        """
+        from scriptchat.core.commands import COMMAND_REGISTRY
+
+        # Get commands from autocomplete
+        autocomplete_commands = set(completer.command_completer.words)
+
+        # Get non-batch-only commands from registry
+        expected_commands = set()
+        batch_only_commands = set()
+        for cmd, info in COMMAND_REGISTRY.items():
+            desc = info.get('description', '').lower()
+            if 'batch mode only' in desc or 'batch/script mode only' in desc or 'scripts/batch mode only' in desc:
+                batch_only_commands.add('/' + cmd)
+            else:
+                expected_commands.add('/' + cmd)
+
+        # Autocomplete should contain all non-batch-only commands
+        assert autocomplete_commands == expected_commands, (
+            f"Autocomplete and COMMAND_REGISTRY mismatch!\n"
+            f"Expected but not in autocomplete: {expected_commands - autocomplete_commands}\n"
+            f"In autocomplete but not expected: {autocomplete_commands - expected_commands}"
+        )
+
+        # Verify batch-only commands are excluded
+        assert not autocomplete_commands & batch_only_commands, (
+            f"Batch-only commands found in autocomplete: {autocomplete_commands & batch_only_commands}"
+        )

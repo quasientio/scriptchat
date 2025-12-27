@@ -19,6 +19,8 @@ from typing import Iterable, TYPE_CHECKING
 from prompt_toolkit.completion import Completer, Completion, PathCompleter, WordCompleter
 from prompt_toolkit.document import Document
 
+from ..core.commands import COMMAND_REGISTRY
+
 if TYPE_CHECKING:
     from prompt_toolkit.completion import CompleteEvent
 
@@ -42,6 +44,8 @@ class ScriptChatCompleter(Completer):
     - Completes file paths when inside path-taking commands (e.g., /file ~/doc -> ~/documents/)
     - Supports bash-like TAB behavior: stops at common prefix, double-TAB shows options
     - Completes registered file/folder keys for /unfile and /unfolder
+
+    Command list is automatically derived from COMMAND_REGISTRY to maintain single source of truth.
     """
 
     def __init__(self, file_registry: dict = None, folder_registry: dict = None):
@@ -54,16 +58,17 @@ class ScriptChatCompleter(Completer):
         self.file_registry = file_registry or {}
         self.folder_registry = folder_registry or {}
 
-        # Command name completer
+        # Command name completer - automatically derived from COMMAND_REGISTRY
+        # Exclude batch-only commands (marked with "batch mode only" in description)
+        command_list = []
+        for cmd, info in COMMAND_REGISTRY.items():
+            desc = info.get('description', '').lower()
+            # Skip commands marked as batch-only
+            if 'batch mode only' not in desc and 'batch/script mode only' not in desc and 'scripts/batch mode only' not in desc:
+                command_list.append('/' + cmd)
+
         self.command_completer = WordCompleter(
-            ['/new', '/save', '/open', '/branch', '/rename', '/chats', '/archive',
-             '/unarchive', '/send', '/history', '/export', '/export-all', '/import',
-             '/import-chatgpt', '/stream', '/prompt', '/run', '/sleep', '/model',
-             '/models', '/temp', '/reason', '/thinking', '/think-history', '/timeout',
-             '/profile', '/log-level', '/files', '/clear', '/del', '/file', '/unfile', '/folder',
-             '/unfolder', '/echo', '/note', '/tag', '/untag', '/tags', '/set', '/vars',
-             '/assert', '/assert-not', '/undo', '/retry', '/help', '/keys', '/exit', '/search', '/unset',
-             '/append', '/alias', '/summarize', '/bookmark', '/goto', '/template', '/assert-json', '/role', '/tail', '/cat'],
+            command_list,
             ignore_case=True,
             sentence=True
         )

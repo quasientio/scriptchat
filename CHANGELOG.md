@@ -17,6 +17,12 @@ Types of changes:
 ## [Unreleased]
 
 ### Changed
+- **Autocomplete list now automatically derived from `COMMAND_REGISTRY`**
+  - Eliminates duplicate command list maintenance
+  - New commands added to `COMMAND_REGISTRY` automatically appear in autocomplete
+  - Batch-only commands (e.g., `/include`, `/sleep`) excluded from TUI autocomplete
+  - Use `/help` to discover all commands including batch-only ones
+  - Test added to ensure autocomplete stays synchronized with command registry
 - Status bar now displays conversation name using the same format as `/chats` output
   - Shows the trimmed display name (without datetime and model prefix)
   - Includes the conversation index in square brackets (e.g., `[3] my-chat`)
