@@ -36,6 +36,7 @@ Types of changes:
   - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
 
 ### Fixed
+- `/export html` now opens the exported conversation file in browser instead of the index.html
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 - Conversations now sorted by last modified date instead of creation date in `/export-all` and selection menus
 - `/append` command now appears in autocomplete and supports path completion

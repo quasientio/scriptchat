@@ -485,6 +485,37 @@ class HtmlIndexTests(unittest.TestCase):
             self.assertNotIn('href="#archived"', content)
 
 
+class ExportHtmlBehaviorTests(unittest.TestCase):
+    def test_export_single_conversation_returns_conversation_path(self):
+        """Test that exporting a single conversation returns the conversation HTML path, not index."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            export_dir = Path(tmpdir) / "exports"
+            convos_dir = Path(tmpdir) / "conversations"
+            export_dir.mkdir()
+            convos_dir.mkdir()
+
+            # Create and save a conversation
+            convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt=None,
+                messages=[Message(role="user", content="hello")],
+                tokens_in=0,
+                tokens_out=0,
+            )
+            saved = save_conversation(convos_dir, convo, save_name="test-convo")
+
+            # Export the conversation
+            export_path = export_conversation_html(saved, export_dir)
+
+            # The export path should be the conversation HTML file, not index.html
+            self.assertEqual(export_path.name, f"{saved.id}.html")
+            self.assertNotEqual(export_path.name, "index.html")
+            self.assertTrue(export_path.exists())
+
+
 @pytest.mark.browser
 class BrowserOpenTests(unittest.TestCase):
     def test_open_html_in_browser_with_valid_file(self):

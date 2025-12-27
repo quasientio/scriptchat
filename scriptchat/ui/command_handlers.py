@@ -903,10 +903,10 @@ class CommandHandlers:
         target_dir = self.app.state.config.exports_dir or Path.cwd()
         try:
             path = export_conversation_html(self.app.state.current_conversation, target_dir)
-            # Regenerate index.html
-            index_path = generate_html_index(target_dir, self.app.state.conversations_root)
-            # Open the index in browser
-            if open_html_in_browser(index_path):
+            # Regenerate index.html (but don't open it for single export)
+            generate_html_index(target_dir, self.app.state.conversations_root)
+            # Open the conversation HTML in browser (not the index)
+            if open_html_in_browser(path):
                 self.app.add_system_message(f"Exported to: {path} (opened in browser)")
             else:
                 self.app.add_system_message(f"Exported to: {path}")
