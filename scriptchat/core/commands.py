@@ -570,6 +570,8 @@ class AppState:
     folder_registry: dict = field(default_factory=dict)  # folder_key -> {"path": str, "files": [str]}
     variables: dict = field(default_factory=dict)  # script variables: name -> value
     runtime_aliases: dict = field(default_factory=dict)  # runtime command aliases: short -> full command
+    conversation_display_name: Optional[str] = None  # Display name of current conversation (trimmed)
+    conversation_index: Optional[int] = None  # Index of current conversation in /chats listing
 
 
 @dataclass
@@ -1067,6 +1069,9 @@ def handle_command(line: str, state: AppState) -> CommandResult:
     elif command == 'new':
         # Create new conversation
         state.current_conversation = create_new_conversation(state)
+        # Clear display name and index for new unsaved conversation
+        state.conversation_display_name = None
+        state.conversation_index = None
         return CommandResult(message="Started new conversation")
 
     # Commands that need UI interaction

@@ -17,6 +17,10 @@ Types of changes:
 ## [Unreleased]
 
 ### Changed
+- Status bar now displays conversation name using the same format as `/chats` output
+  - Shows the trimmed display name (without datetime and model prefix)
+  - Includes the conversation index in square brackets (e.g., `[3] my-chat`)
+  - Unsaved conversations still show `<unsaved>`
 - **BREAKING**: Archived conversations now stored in `archive.zip` instead of `.archive/` directory
   - Reduces filesystem clutter and makes archives more portable
   - Migration script provided: `python migrate_archive.py [conversations_dir]`

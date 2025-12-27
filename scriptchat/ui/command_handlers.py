@@ -266,6 +266,11 @@ class CommandHandlers:
                 save_name=save_name,
                 system_prompt=self.app.state.current_conversation.system_prompt
             )
+            # Update display name to match the saved name
+            self.app.state.conversation_display_name = save_name
+            # Index needs to be recalculated after save (conversation list changes)
+            # For now, clear it since we don't know the new index
+            self.app.state.conversation_index = None
             self.app.add_system_message(f"Conversation saved as: {save_name}")
         except Exception as e:
             self.app.add_system_message(f"Error saving: {str(e)}")
@@ -325,6 +330,9 @@ class CommandHandlers:
                 from_archive=from_archived
             )
             self.app.state.current_conversation = conversation
+            # Track display name and index for status bar
+            self.app.state.conversation_display_name = display
+            self.app.state.conversation_index = idx
             # Rehydrate file registry for placeholder expansion
             self.app.state.file_registry = getattr(conversation, "file_registry", {})
             self.app.add_system_message(f"Opened: {display}")
@@ -365,11 +373,12 @@ class CommandHandlers:
 
         # Match by name (display_name or dir_name)
         name = name.strip()
-        matches = [
-            s for s in summaries
-            if s.display_name == name or s.dir_name == name
-            or name in s.display_name or name in s.dir_name
-        ]
+        matches = []
+        match_indices = []
+        for idx, s in enumerate(summaries):
+            if s.display_name == name or s.dir_name == name or name in s.display_name or name in s.dir_name:
+                matches.append(s)
+                match_indices.append(idx)
 
         if len(matches) == 0:
             self.app.add_system_message(f"Conversation not found: {name}")
@@ -386,6 +395,7 @@ class CommandHandlers:
 
         target = matches[0].dir_name
         display = matches[0].display_name
+        idx = match_indices[0]
 
         # Load conversation (from archive if needed)
         conversation = load_conversation(
@@ -394,6 +404,9 @@ class CommandHandlers:
             from_archive=from_archived
         )
         self.app.state.current_conversation = conversation
+        # Track display name and index for status bar
+        self.app.state.conversation_display_name = display
+        self.app.state.conversation_index = idx
         # Rehydrate file registry for placeholder expansion
         self.app.state.file_registry = getattr(conversation, "file_registry", {})
         missing = [

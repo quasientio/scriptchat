@@ -578,7 +578,17 @@ class ScriptChatUI:
             Formatted status bar with gray styling
         """
         convo = self.state.current_conversation
-        conv_id = convo.id if convo.id else '<unsaved>'
+
+        # Format conversation display name with index (like /chats output)
+        if self.state.conversation_display_name:
+            # Use display name with optional index prefix
+            if self.state.conversation_index is not None:
+                conv_id = f"[{self.state.conversation_index}] {self.state.conversation_display_name}"
+            else:
+                conv_id = self.state.conversation_display_name
+        else:
+            # Fall back to conversation ID or <unsaved>
+            conv_id = convo.id if convo.id else '<unsaved>'
 
         # Add thinking indicator if LLM is processing
         thinking_indicator = ""

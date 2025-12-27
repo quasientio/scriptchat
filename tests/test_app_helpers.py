@@ -87,6 +87,69 @@ class AppHelperTests(unittest.TestCase):
         self.assertIn("Thinking", full_text)
         self.assertEqual(ui._get_prompt_prefix(), "Enter ")
 
+    def test_status_bar_with_display_name_and_index(self):
+        """Test that status bar shows display name with index like /chats output."""
+        state = make_state()
+        ui = object.__new__(ScriptChatUI)
+        ui.state = state
+        ui.thinking = False
+
+        # Test with display name and index
+        ui.state.conversation_display_name = "my-chat"
+        ui.state.conversation_index = 3
+
+        status = ui._get_status_bar()
+        full_text = ''.join(text for _, text in status)
+        self.assertIn("[3] my-chat", full_text)
+        self.assertNotIn("202401010101_llama3_chat", full_text)  # Should not show raw ID
+
+    def test_status_bar_with_display_name_only(self):
+        """Test that status bar shows display name without index when index is not set."""
+        state = make_state()
+        ui = object.__new__(ScriptChatUI)
+        ui.state = state
+        ui.thinking = False
+
+        # Test with display name but no index
+        ui.state.conversation_display_name = "my-chat"
+        ui.state.conversation_index = None
+
+        status = ui._get_status_bar()
+        full_text = ''.join(text for _, text in status)
+        self.assertIn("my-chat", full_text)
+        self.assertNotIn("[", full_text)  # No index bracket
+
+    def test_status_bar_without_display_name(self):
+        """Test that status bar falls back to conversation ID when display name is not set."""
+        state = make_state()
+        ui = object.__new__(ScriptChatUI)
+        ui.state = state
+        ui.thinking = False
+
+        # Test without display name (should fall back to convo.id)
+        ui.state.conversation_display_name = None
+        ui.state.conversation_index = None
+
+        status = ui._get_status_bar()
+        full_text = ''.join(text for _, text in status)
+        self.assertIn("202401010101_llama3_chat", full_text)
+
+    def test_status_bar_unsaved_conversation(self):
+        """Test that status bar shows <unsaved> for new conversations."""
+        state = make_state()
+        state.current_conversation.id = None
+        ui = object.__new__(ScriptChatUI)
+        ui.state = state
+        ui.thinking = False
+
+        # Test unsaved conversation
+        ui.state.conversation_display_name = None
+        ui.state.conversation_index = None
+
+        status = ui._get_status_bar()
+        full_text = ''.join(text for _, text in status)
+        self.assertIn("<unsaved>", full_text)
+
     def test_build_conversation_text_and_lexer(self):
         state = make_state()
         ui = object.__new__(ScriptChatUI)
