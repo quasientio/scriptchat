@@ -481,6 +481,40 @@ class MainBatchTests(unittest.TestCase):
             self.assertIn("FAILED", output)
             self.assertIn("After include", output)  # Should continue despite failure
 
+    def test_help_command_batch_mode(self):
+        """Test that /help command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Test /help with no arguments - should show all commands
+            script = root / "help_all.sc"
+            script.write_text("/help\n/exit\n", encoding="utf-8")
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script), state)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 0)
+            self.assertIn("Commands:", output)
+            self.assertIn("/help", output)
+            self.assertIn("/model", output)
+
+            # Test /help with specific command - should show command details
+            script = root / "help_model.sc"
+            script.write_text("/help model\n/exit\n", encoding="utf-8")
+            state = make_state(root)
+            state.client = FakeClient()
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script), state)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 0)
+            self.assertIn("/model", output)
+            self.assertIn("Switch model", output)
+
 
 if __name__ == "__main__":
     unittest.main()

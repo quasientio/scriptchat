@@ -43,6 +43,9 @@ Types of changes:
 - `/alias` command now appears in autocomplete
 
 ### Added
+- `/help` command now available in batch mode
+  - Can be used in scripts and piped input
+  - Supports all variations: `/help`, `/help <command>`, and `/help <search>`
 - `/tokens` command to show token usage breakdown and cost estimates
   - Shows total tokens (input/output), per-role breakdown, and per-message details with `--breakdown`
   - Displays both estimated tokens (using tiktoken/transformers) and API-reported tokens when available

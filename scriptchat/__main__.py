@@ -456,14 +456,14 @@ def handle_batch_command(
                 print(f"[{line_num}] {result.message}")
             return True, None, None
 
-    if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto', 'append', 'summarize', 'tokens'):
+    if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto', 'append', 'summarize', 'tokens', 'help'):
         result = handle_command(line, state)
         if result.message:
             print(f"[{line_num}] {result.message}")
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /tokens")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /tokens, /help")
     return True, None, None
 
 
