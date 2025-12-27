@@ -56,6 +56,9 @@ Types of changes:
 - `/help` command now available in batch mode
   - Can be used in scripts and piped input
   - Supports all variations: `/help`, `/help <command>`, and `/help <search>`
+- README command list updated
+  - Added missing commands: `/folder`, `/unfolder`, `/alias`
+  - Added note explaining batch-only commands (`/include`, `/sleep`)
 - `/tokens` command to show token usage breakdown and cost estimates
   - Shows total tokens (input/output), per-role breakdown, and per-message details with `--breakdown`
   - Displays both estimated tokens (using tiktoken/transformers) and API-reported tokens when available

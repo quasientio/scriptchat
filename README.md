@@ -233,7 +233,9 @@ All commands start with `/`:
 
 **Files**
 - `/file [--force] <path>` - Register a file for use as `@path` in messages (content is expanded when sending, message stores `@path`). Use `--force` for large files above `file_confirm_threshold_bytes`.
+- `/folder [--force] <path>` - Register all files in a folder for `@reference`. Use `--force` for large files.
 - `/unfile <key>` - Unregister a file (removes both the path and basename aliases)
+- `/unfolder <folder-key>` - Unregister a folder and all its files
 - `/files [--long]` - List registered files (with sizes and hashes when using `--long`)
 - `/append <filepath>` - Append the last assistant response to a file. Creates parent directories if needed. Useful for collecting specific responses or logging answers.
 
@@ -271,16 +273,23 @@ All commands start with `/`:
 
 **Scripting**
 - `/run <path>` - Execute a script file (one command/message per line; lines starting with `#` are comments)
-- `/include <path>` - Execute another script file inline (batch mode only, useful for modular scripts and reusable components)
-- `/sleep <seconds>` - Pause execution for the specified duration (scripts/batch mode only)
+- `/include <path>` - Execute another script file inline (batch mode only; useful for modular scripts and reusable components)
+- `/sleep <seconds>` - Pause execution for the specified duration (batch mode only)
 - `/set <name>=<value>` - Define a script variable for use with `${name}` syntax. Omit value (`/set var=`) to unset.
 - `/unset <name>` - Remove a variable
 - `/vars` - List all defined variables
+- `/alias <short>=<command>` - Set a command alias (1-2 chars). Not persisted. Use `/alias` to list aliases.
 
 **System**
 - `/help [command|keyword]` - Show help for all commands, a specific command, or search by keyword.
 - `/keys` - Show keyboard shortcuts
 - `/exit` - Exit ScriptChat
+
+> **Note:** Some commands are only available in batch mode:
+> - `/include` - Execute another script file inline
+> - `/sleep` - Pause execution for a duration
+>
+> These commands will show an error if used in interactive TUI mode, but are fully functional in batch mode (via `/run`, `--run`, or piping to stdin).
 
 ### Multi-line Messages
 
