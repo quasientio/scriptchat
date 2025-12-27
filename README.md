@@ -261,6 +261,7 @@ All commands start with `/`:
 - `/cat [--idx N] [--archived] [--all|--system|--notes|--only ROLES] [--thinking] [--format FORMAT] [--numbers] [name]` - Display all messages from a conversation after filtering by role. Similar to `/tail` but shows all messages instead of limiting to last N. Default: all user+assistant messages from current conversation. Note: `--notes` shows all notes (filter first, then display all). Specify conversation by save name (e.g., `my-chat`), `--idx` for index selection, or omit to use current. Use `--only` for specific roles (comma-separated), `--format json` for JSON output, `--numbers` to show message indices. Examples: `/cat`, `/cat my-chat --notes`, `/cat --idx 0 --format json`
 - `/log-level <level>` - Adjust logging verbosity (debug/info/warn/error/critical)
 - `/profile [--full]` - Show current settings and registered files
+- `/tokens [--breakdown]` - Show token breakdown per message, per role, and estimate cost for cloud providers. Use `--breakdown` for detailed per-message analysis.
 
 **Templates**
 - `/template save <name>` - Save the last user message as a reusable template

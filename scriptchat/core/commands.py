@@ -367,6 +367,12 @@ COMMAND_REGISTRY = {
         "description": "Show current session profile (model, tokens, settings). Use --full to show complete system prompt.",
         "examples": ["/profile", "/profile --full"],
     },
+    "tokens": {
+        "category": "Testing & Debug",
+        "usage": "/tokens [--breakdown]",
+        "description": "Show token breakdown per message, per role, and estimate cost for cloud providers. Use --breakdown for detailed per-message analysis.",
+        "examples": ["/tokens", "/tokens --breakdown"],
+    },
     # Scripting
     "run": {
         "category": "Scripting",
@@ -2538,6 +2544,122 @@ SUMMARY:"""
                 pass
             if child_count > 0:
                 lines.append(f"Branches: {child_count}")
+
+        return CommandResult(message="\n".join(lines))
+
+    elif command == 'tokens':
+        from .tokenizer import estimate_tokens
+        from .pricing import estimate_cost, format_cost, get_pricing
+
+        # Parse arguments
+        show_breakdown = False
+        if len(parts) > 1:
+            args = parts[1].strip()
+            if args in ("--breakdown", "-b"):
+                show_breakdown = True
+            elif args:
+                return CommandResult(message="Usage: /tokens [--breakdown]")
+
+        convo = state.current_conversation
+
+        # Count tokens per message and per role
+        role_tokens = {}  # role -> (input_tokens, output_tokens)
+        message_tokens = []  # List of (role, input_tokens, output_tokens) per message
+
+        for msg in convo.messages:
+            if msg.role in ('echo', 'status'):
+                continue  # Skip display-only messages
+
+            # Estimate tokens for this message
+            content_tokens, _ = estimate_tokens(
+                msg.content or "",
+                provider_id=convo.provider_id,
+                model_name=convo.model_name
+            )
+
+            # Also count thinking tokens if present
+            thinking_tokens = 0
+            if msg.thinking:
+                thinking_tokens, _ = estimate_tokens(
+                    msg.thinking,
+                    provider_id=convo.provider_id,
+                    model_name=convo.model_name
+                )
+
+            # Track by role
+            # For token accounting: user messages count as input, assistant as output
+            if msg.role in ('user', 'system', 'note'):
+                input_tok = content_tokens
+                output_tok = 0
+            elif msg.role == 'assistant':
+                input_tok = 0
+                output_tok = content_tokens + thinking_tokens
+            else:
+                input_tok = content_tokens
+                output_tok = 0
+
+            message_tokens.append((msg.role, input_tok, output_tok))
+
+            # Aggregate by role
+            if msg.role not in role_tokens:
+                role_tokens[msg.role] = (0, 0)
+            prev_in, prev_out = role_tokens[msg.role]
+            role_tokens[msg.role] = (prev_in + input_tok, prev_out + output_tok)
+
+        # Calculate totals
+        total_input = sum(in_tok for in_tok, _ in role_tokens.values())
+        total_output = sum(out_tok for _, out_tok in role_tokens.values())
+        total_tokens = total_input + total_output
+
+        # Build output
+        lines = ["", "Token Usage:"]
+
+        # Show totals
+        lines.append(f"  Total: {total_tokens:,} tokens ({total_input:,} in / {total_output:,} out)")
+
+        # Show API-reported tokens if available
+        if convo.tokens_in > 0 or convo.tokens_out > 0:
+            api_total = convo.tokens_in + convo.tokens_out
+            lines.append(f"  API-reported: {api_total:,} tokens ({convo.tokens_in:,} in / {convo.tokens_out:,} out)")
+
+        # Show per-role breakdown
+        lines.append("")
+        lines.append("Per-Role Breakdown:")
+        for role in sorted(role_tokens.keys()):
+            in_tok, out_tok = role_tokens[role]
+            total_role = in_tok + out_tok
+            lines.append(f"  {role}: {total_role:,} tokens ({in_tok:,} in / {out_tok:,} out)")
+
+        # Cost estimation
+        pricing = get_pricing(convo.model_name, convo.provider_id)
+        if pricing:
+            lines.append("")
+            lines.append("Cost Estimate:")
+
+            # Use API-reported tokens if available, otherwise use estimated
+            if convo.tokens_in > 0 or convo.tokens_out > 0:
+                cost = estimate_cost(convo.tokens_in, convo.tokens_out, convo.model_name, convo.provider_id)
+                cost_str = format_cost(cost)
+                lines.append(f"  Based on API-reported tokens: {cost_str}")
+            else:
+                cost = estimate_cost(total_input, total_output, convo.model_name, convo.provider_id)
+                cost_str = format_cost(cost)
+                lines.append(f"  Based on estimated tokens: {cost_str}")
+
+            # Show pricing info
+            input_price, output_price = pricing
+            lines.append(f"  Pricing: ${input_price:.2f}/1M input, ${output_price:.2f}/1M output")
+        else:
+            lines.append("")
+            lines.append("Cost Estimate: N/A (pricing not available for this model)")
+
+        # Show per-message breakdown if requested
+        if show_breakdown:
+            lines.append("")
+            lines.append("Per-Message Breakdown:")
+            for idx, (role, in_tok, out_tok) in enumerate(message_tokens):
+                total_msg = in_tok + out_tok
+                lines.append(f"  [{idx}] {role}: {total_msg:,} tokens ({in_tok:,} in / {out_tok:,} out)")
 
         return CommandResult(message="\n".join(lines))
 

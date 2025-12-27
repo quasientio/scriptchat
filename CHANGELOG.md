@@ -43,6 +43,11 @@ Types of changes:
 - `/alias` command now appears in autocomplete
 
 ### Added
+- `/tokens` command to show token usage breakdown and cost estimates
+  - Shows total tokens (input/output), per-role breakdown, and per-message details with `--breakdown`
+  - Displays both estimated tokens (using tiktoken/transformers) and API-reported tokens when available
+  - Estimates cost for cloud providers (OpenAI, Anthropic, DeepSeek, Google Gemini) with current pricing data
+  - Helps track conversation costs and optimize prompt engineering
 - `/tail` command to display last N messages from a conversation
   - Default: shows last 10 messages (user+assistant only) from current conversation
   - Select conversation: by save name (`/tail my-chat`), by index (`--idx N`), or use current (default)
