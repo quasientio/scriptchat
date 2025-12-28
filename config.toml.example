@@ -81,6 +81,47 @@ dev = "You are an expert software engineer. Provide clear, concise, and technica
 teacher = "You are a patient teacher. Explain concepts clearly with examples suitable for beginners."
 critic = "You are a constructive critic. Provide thoughtful feedback and suggest improvements while being respectful."
 
+# Preset configurations for quick switching of multiple settings at once
+# Define presets with [[presets]] sections to switch model, reasoning, timeout, streaming, and more
+# Use /preset <name> to apply all settings, or /preset to list available presets
+# Presets are validated at config load time to ensure model names, reasoning levels, and other parameters are valid
+
+# Example: High-performance preset for complex reasoning tasks
+[[presets]]
+name = "opus-high"
+model = "anthropic/claude-opus-4-5"  # Can use provider/model format or alias
+reason = "high"                       # Reasoning level (must match model's available levels)
+max_tokens = 8000                     # Max output tokens
+timeout = 300                         # Request timeout in seconds
+stream = true                         # Enable/disable streaming
+log_level = "DEBUG"                   # Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+prompt = "You are an expert AI assistant with advanced reasoning capabilities. Provide detailed, well-structured responses."
+temperature = 0.3                     # Temperature for sampling (0.0-2.0)
+
+[presets.vars]                        # Optional: script variables for this preset
+env = "production"
+debug = "false"
+
+# Example: Fast local preset for quick iterations
+[[presets]]
+name = "quick"
+model = "ollama/llama3.2"
+max_tokens = 2048
+timeout = 60
+stream = false
+log_level = "INFO"
+temperature = 0.7
+
+# Example: Reasoning model preset with custom system prompt
+[[presets]]
+name = "deepthink"
+model = "deepseek/deepseek-reasoner"
+max_tokens = 16384                    # High token limit for thinking models
+timeout = 600
+stream = true
+prompt = "You are a reasoning AI. Think step-by-step and explain your reasoning process clearly."
+temperature = 0.5
+
 # Provider definitions. Add as many as you need.
 #
 # API keys can be set in config or via environment variables.

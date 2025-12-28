@@ -19,11 +19,13 @@ Types of changes:
 ### Added
 - **Preset configurations** for quick switching of multiple settings at once
   - Define presets in `config.toml` with `[[presets]]` sections
-  - Each preset can specify: model, reasoning level, max_tokens, timeout, stream, log_level, and script variables
+  - Each preset can specify: model, reasoning level, max_tokens, timeout, stream, log_level, system prompt, temperature, and script variables
   - Use `/preset [name]` to apply all settings at once, or `/preset` to list available presets
   - Presets are validated at config load time to ensure model names, reasoning levels, and other parameters are valid
   - Model can be specified as `provider/model` or using an alias
-  - Example: `[[presets]]` with `name = "opus-high"`, `model = "anthropic/claude-opus-4-5"`, `reason = "high"`
+  - System prompt can be set with `prompt` field to override the default system prompt for a preset
+  - Temperature can be set with `temperature` field (0.0-2.0) to control response randomness
+  - Example: `[[presets]]` with `name = "opus-high"`, `model = "anthropic/claude-opus-4-5"`, `reason = "high"`, `prompt = "You are an expert AI assistant."`, `temperature = 0.3`
 
 ### Changed
 - **Improved `/help` command formatting**

@@ -133,6 +133,8 @@ max_tokens = 8000                     # Max output tokens
 timeout = 300                         # Request timeout in seconds
 stream = true                         # Enable/disable streaming
 log_level = "DEBUG"                   # Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+prompt = "You are an expert AI assistant."  # System prompt
+temperature = 0.3                     # Temperature for sampling (0.0-2.0)
 
 [presets.vars]                        # Script variables
 env = "production"

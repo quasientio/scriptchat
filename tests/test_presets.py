@@ -290,6 +290,36 @@ log_level = "INVALID"
                 load_config()
             self.assertIn("invalid log_level", str(ctx.exception))
 
+    def test_preset_validation_invalid_temperature(self):
+        """Test that preset validation fails for invalid temperature."""
+        toml_text = """
+[general]
+default_model = "ollama/llama3"
+conversations_dir = "{conv}"
+log_level = "INFO"
+
+[[providers]]
+id = "ollama"
+type = "ollama"
+api_url = "http://localhost:11434/api"
+models = [
+  {{ name = "llama3", context = 8192 }}
+]
+
+[[presets]]
+name = "bad-preset"
+model = "ollama/llama3"
+temperature = 3.0
+"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.environ["HOME"] = tmpdir
+            conv_dir = Path(tmpdir) / "conversations"
+            text = toml_text.format(conv=conv_dir.as_posix())
+            write_config(text, Path(tmpdir))
+            with self.assertRaises(ValueError) as ctx:
+                load_config()
+            self.assertIn("temperature must be between 0.0 and 2.0", str(ctx.exception))
+
     def test_preset_missing_required_fields(self):
         """Test that presets without name or model are rejected."""
         toml_text = """
@@ -562,6 +592,54 @@ debug = "false"
             self.assertIn("Preset 'dev' applied", result.message)
             self.assertEqual(state.variables["env"], "production")
             self.assertEqual(state.variables["debug"], "false")
+
+    def test_preset_command_apply_with_prompt_and_temperature(self):
+        """Test applying a preset with prompt and temperature."""
+        toml_text = """
+[general]
+default_model = "ollama/llama3"
+conversations_dir = "{conv}"
+log_level = "INFO"
+
+[[providers]]
+id = "ollama"
+type = "ollama"
+api_url = "http://localhost:11434/api"
+models = [
+  {{ name = "llama3", context = 8192 }}
+]
+
+[[presets]]
+name = "creative"
+model = "ollama/llama3"
+prompt = "You are a creative writing assistant."
+temperature = 0.9
+"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.environ["HOME"] = tmpdir
+            conv_dir = Path(tmpdir) / "conversations"
+            text = toml_text.format(conv=conv_dir.as_posix())
+            write_config(text, Path(tmpdir))
+            cfg = load_config()
+
+            convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[]
+            )
+            state = AppState(
+                config=cfg,
+                current_conversation=convo,
+                client=None,
+                conversations_root=conv_dir
+            )
+
+            result = handle_command("/preset creative", state)
+            self.assertIn("Preset 'creative' applied", result.message)
+            self.assertEqual(state.current_conversation.system_prompt, "You are a creative writing assistant.")
+            self.assertEqual(state.current_conversation.temperature, 0.9)
 
     def test_preset_command_nonexistent(self):
         """Test applying a nonexistent preset."""

@@ -50,6 +50,8 @@ class PresetConfig:
     timeout: int | None = None  # timeout in seconds
     stream: bool | None = None  # streaming enabled/disabled
     log_level: str | None = None  # log level
+    prompt: str | None = None  # system prompt
+    temperature: float | None = None  # temperature (0.0-2.0)
     vars: dict[str, str] = field(default_factory=dict)  # script variables
 
 
@@ -300,6 +302,11 @@ def validate_preset(preset: PresetConfig, config: Config) -> tuple[bool, str]:
     # Validate timeout if specified
     if preset.timeout is not None and preset.timeout < 0:
         return False, f"Preset '{preset.name}': timeout must be non-negative"
+
+    # Validate temperature if specified
+    if preset.temperature is not None:
+        if preset.temperature < 0.0 or preset.temperature > 2.0:
+            return False, f"Preset '{preset.name}': temperature must be between 0.0 and 2.0"
 
     return True, ""
 
@@ -651,6 +658,15 @@ def load_config(config_path: Path | str | None = None) -> Config:
 
             preset_log_level = entry.get('log_level')
 
+            prompt = entry.get('prompt')
+
+            temperature = entry.get('temperature')
+            if temperature is not None:
+                try:
+                    temperature = float(temperature)
+                except (ValueError, TypeError):
+                    raise ValueError(f"Preset '{name}': temperature must be a number")
+
             vars_raw = entry.get('vars', {})
             vars_dict = {}
             if isinstance(vars_raw, dict):
@@ -665,6 +681,8 @@ def load_config(config_path: Path | str | None = None) -> Config:
                 timeout=timeout,
                 stream=stream,
                 log_level=preset_log_level,
+                prompt=prompt,
+                temperature=temperature,
                 vars=vars_dict
             ))
 

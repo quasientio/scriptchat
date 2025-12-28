@@ -3130,6 +3130,18 @@ def apply_preset(state: AppState, preset_name: str) -> CommandResult:
             handler.setLevel(numeric_level)
         applied.append(f"log_level: {preset.log_level}")
 
+    # Apply prompt if specified
+    if preset.prompt is not None:
+        state.current_conversation.system_prompt = preset.prompt
+        # Truncate for display (show first 50 chars)
+        preview = preset.prompt[:50] + "..." if len(preset.prompt) > 50 else preset.prompt
+        applied.append(f"prompt: {preview}")
+
+    # Apply temperature if specified
+    if preset.temperature is not None:
+        state.current_conversation.temperature = preset.temperature
+        applied.append(f"temperature: {preset.temperature}")
+
     # Apply variables if specified
     if preset.vars:
         for key, value in preset.vars.items():
