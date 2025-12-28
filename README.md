@@ -123,6 +123,23 @@ critic = "You are a constructive critic. Provide thoughtful feedback and suggest
 ```
 Use `/role dev`, `/role teacher`, etc. to switch between roles instantly. Great for managing different conversation contexts!
 
+**Presets:** Define preset configurations for quick switching of multiple settings at once via `/preset`:
+```toml
+[[presets]]
+name = "opus-high"
+model = "anthropic/claude-opus-4-5"  # Can use provider/model or alias
+reason = "high"                       # Reasoning level (must match model's available levels)
+max_tokens = 8000                     # Max output tokens
+timeout = 300                         # Request timeout in seconds
+stream = true                         # Enable/disable streaming
+log_level = "DEBUG"                   # Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+
+[presets.vars]                        # Script variables
+env = "production"
+debug = "false"
+```
+Use `/preset opus-high` to apply all settings at once. Presets are validated at config load time to ensure model names, reasoning levels, and other parameters are valid. Run `/preset` without arguments to list available presets.
+
 **Prompt caching (Fireworks):** Set `prompt_cache = false` at provider level to disable prompt caching for privacy. Some models (like Kimi) don't support the `prompt_cache_max_len` parameter - use `skip_prompt_cache_param = true` for those:
 ```toml
 [[providers]]
@@ -230,6 +247,7 @@ All commands start with `/`:
 - `/stream [on|off]` - Toggle or set streaming of assistant responses
 - `/prompt [text|clear]` - Set or clear the system prompt for this conversation (prompts if omitted)
 - `/role [name]` - Switch to a named role (predefined system prompt). Without args, shows available roles.
+- `/preset [name]` - Apply a preset configuration (model, reasoning, timeout, stream, log_level, vars). Without args, lists available presets.
 
 **Files**
 - `/file [--force] <path>` - Register a file for use as `@path` in messages (content is expanded when sending, message stores `@path`). Use `--force` for large files above `file_confirm_threshold_bytes`.

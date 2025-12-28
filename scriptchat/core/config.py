@@ -41,6 +41,19 @@ class ModelConfig:
 
 
 @dataclass
+class PresetConfig:
+    """Configuration for a preset - a collection of settings."""
+    name: str
+    model: str  # provider/model or alias
+    reason: str | None = None  # reasoning level
+    max_tokens: int | None = None  # max output tokens
+    timeout: int | None = None  # timeout in seconds
+    stream: bool | None = None  # streaming enabled/disabled
+    log_level: str | None = None  # log level
+    vars: dict[str, str] = field(default_factory=dict)  # script variables
+
+
+@dataclass
 class ProviderConfig:
     """Configuration for a model provider."""
     id: str
@@ -81,6 +94,7 @@ class Config:
     templates_dir: Optional[Path] = None  # Directory for storing prompt templates
     summarize_max_tokens_short: int = 100  # Max tokens for short summary strategy
     summarize_max_tokens_detailed: int = 300  # Max tokens for detailed summary strategy
+    presets: list[PresetConfig] = field(default_factory=list)  # Presets (collections of settings)
 
     def get_provider(self, provider_id: str) -> ProviderConfig:
         """Get provider configuration by id."""
@@ -127,6 +141,20 @@ class Config:
             for model in provider.models or []:
                 if model.alias == alias:
                     return (provider.id, model.name)
+        return None
+
+    def get_preset(self, name: str) -> PresetConfig | None:
+        """Get preset configuration by name.
+
+        Args:
+            name: Preset name
+
+        Returns:
+            PresetConfig if found, None otherwise
+        """
+        for preset in self.presets:
+            if preset.name == name:
+                return preset
         return None
 
 
@@ -209,6 +237,71 @@ def reasoning_default_for_model(config: Config, provider_id: str, model_name: st
     if model_cfg.reasoning_default:
         return model_cfg.reasoning_default.lower()
     return None
+
+
+def validate_preset(preset: PresetConfig, config: Config) -> tuple[bool, str]:
+    """Validate a preset configuration.
+
+    Args:
+        preset: PresetConfig to validate
+        config: Config object with providers configured
+
+    Returns:
+        Tuple of (is_valid, error_message). error_message is empty if valid.
+    """
+    # Validate model - must be provider/model or a valid alias
+    model_spec = preset.model
+    provider_id = None
+    model_name = None
+
+    if '/' in model_spec:
+        # Format: provider/model
+        parts = model_spec.split('/', 1)
+        provider_id = parts[0]
+        model_name = parts[1]
+    else:
+        # Try to resolve as alias
+        resolved = config.resolve_alias(model_spec)
+        if resolved:
+            provider_id, model_name = resolved
+        else:
+            return False, f"Preset '{preset.name}': model '{model_spec}' is not a valid alias or provider/model"
+
+    # Validate provider exists
+    try:
+        config.get_provider(provider_id)
+    except ValueError:
+        return False, f"Preset '{preset.name}': provider '{provider_id}' not found"
+
+    # Validate model exists in provider
+    try:
+        model_cfg = config.get_model(provider_id, model_name)
+    except ValueError:
+        return False, f"Preset '{preset.name}': model '{model_name}' not found in provider '{provider_id}'"
+
+    # Validate reasoning level if specified
+    if preset.reason:
+        available_levels = reasoning_levels_for_model(config, provider_id, model_name)
+        if not available_levels:
+            return False, f"Preset '{preset.name}': model '{provider_id}/{model_name}' does not support reasoning levels"
+        if preset.reason.lower() not in available_levels:
+            return False, f"Preset '{preset.name}': reasoning level '{preset.reason}' not available for model '{model_name}'. Available: {', '.join(available_levels)}"
+
+    # Validate log_level if specified
+    if preset.log_level:
+        valid_levels = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+        if preset.log_level.upper() not in valid_levels:
+            return False, f"Preset '{preset.name}': invalid log_level '{preset.log_level}'. Valid: {', '.join(valid_levels)}"
+
+    # Validate max_tokens if specified
+    if preset.max_tokens is not None and preset.max_tokens <= 0:
+        return False, f"Preset '{preset.name}': max_tokens must be positive"
+
+    # Validate timeout if specified
+    if preset.timeout is not None and preset.timeout < 0:
+        return False, f"Preset '{preset.name}': timeout must be non-negative"
+
+    return True, ""
 
 
 def load_config(config_path: Path | str | None = None) -> Config:
@@ -525,6 +618,56 @@ def load_config(config_path: Path | str | None = None) -> Config:
                     )
                 seen_aliases[model.alias] = qualified_name
 
+    # Parse presets
+    presets_raw = data.get('presets', [])
+    presets: list[PresetConfig] = []
+    if isinstance(presets_raw, list):
+        for entry in presets_raw:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get('name')
+            model = entry.get('model')
+            if not name or not model:
+                raise ValueError("Each preset must have 'name' and 'model' fields")
+
+            reason = entry.get('reason')
+            max_tokens = entry.get('max_tokens')
+            if max_tokens is not None:
+                try:
+                    max_tokens = int(max_tokens)
+                except (ValueError, TypeError):
+                    raise ValueError(f"Preset '{name}': max_tokens must be an integer")
+
+            timeout = entry.get('timeout')
+            if timeout is not None:
+                try:
+                    timeout = int(timeout)
+                except (ValueError, TypeError):
+                    raise ValueError(f"Preset '{name}': timeout must be an integer")
+
+            stream = entry.get('stream')
+            if stream is not None:
+                stream = bool(stream)
+
+            preset_log_level = entry.get('log_level')
+
+            vars_raw = entry.get('vars', {})
+            vars_dict = {}
+            if isinstance(vars_raw, dict):
+                for k, v in vars_raw.items():
+                    vars_dict[str(k)] = str(v)
+
+            presets.append(PresetConfig(
+                name=name,
+                model=model,
+                reason=reason,
+                max_tokens=max_tokens,
+                timeout=timeout,
+                stream=stream,
+                log_level=preset_log_level,
+                vars=vars_dict
+            ))
+
     config = Config(
         api_url=api_url,
         api_key=api_key,
@@ -548,7 +691,14 @@ def load_config(config_path: Path | str | None = None) -> Config:
         templates_dir=templates_dir,
         summarize_max_tokens_short=summarize_max_tokens_short,
         summarize_max_tokens_detailed=summarize_max_tokens_detailed,
+        presets=presets,
     )
+
+    # Validate all presets
+    for preset in config.presets:
+        is_valid, error_msg = validate_preset(preset, config)
+        if not is_valid:
+            raise ValueError(error_msg)
 
     # Configure logging based on settings
     _setup_logging(config)

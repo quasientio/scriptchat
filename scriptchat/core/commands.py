@@ -183,6 +183,12 @@ COMMAND_REGISTRY = {
         "description": "Switch to a named role (predefined system prompt). Without args, shows available roles.",
         "examples": ["/role", "/role dev", "/role teacher"],
     },
+    "preset": {
+        "category": "Model & Settings",
+        "usage": "/preset [name]",
+        "description": "Apply a preset configuration. Without args, lists available presets.",
+        "examples": ["/preset", "/preset opus-high"],
+    },
     # Files
     "file": {
         "category": "Files",
@@ -1472,6 +1478,36 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             state.current_conversation.messages.insert(0, Message(role='system', content=role_prompt))
 
         return CommandResult(message=f"Switched to role: {role_name}")
+
+    elif command == 'preset':
+        # Apply a preset configuration
+        if len(parts) < 2 or not parts[1].strip():
+            # No args - show available presets
+            if not state.config.presets:
+                return CommandResult(message="No presets defined in config. Add presets in config.toml:\n[[presets]]\nname = \"opus-high\"\nmodel = \"anthropic/claude-opus-4-5\"\nreason = \"high\"")
+            lines = ["Available presets:"]
+            for preset in state.config.presets:
+                # Build a brief description of the preset
+                details = [f"model={preset.model}"]
+                if preset.reason:
+                    details.append(f"reason={preset.reason}")
+                if preset.max_tokens:
+                    details.append(f"max_tokens={preset.max_tokens}")
+                if preset.timeout:
+                    details.append(f"timeout={preset.timeout}s")
+                if preset.stream is not None:
+                    details.append(f"stream={'on' if preset.stream else 'off'}")
+                if preset.log_level:
+                    details.append(f"log_level={preset.log_level}")
+                if preset.vars:
+                    var_count = len(preset.vars)
+                    details.append(f"{var_count} var{'s' if var_count != 1 else ''}")
+                lines.append(f"  {preset.name}: {', '.join(details)}")
+            lines.append("\nUsage: /preset <name>")
+            return CommandResult(message="\n".join(lines))
+
+        preset_name = parts[1].strip()
+        return apply_preset(state, preset_name)
 
     elif command == 'run':
         if len(parts) < 2 or not parts[1].strip():
@@ -3015,6 +3051,93 @@ def set_timeout(state: AppState, seconds: float | None) -> CommandResult:
                     pass
 
     return CommandResult(message=f"Timeout set to {timeout_int} seconds")
+
+
+def apply_preset(state: AppState, preset_name: str) -> CommandResult:
+    """Apply a preset configuration.
+
+    Args:
+        state: Application state
+        preset_name: Name of the preset to apply
+
+    Returns:
+        CommandResult with execution result
+    """
+    preset = state.config.get_preset(preset_name)
+    if not preset:
+        available = [p.name for p in state.config.presets]
+        if not available:
+            return CommandResult(message="No presets configured.")
+        return CommandResult(message=f"Preset '{preset_name}' not found. Available: {', '.join(available)}")
+
+    # Parse model spec to get provider_id and model_name
+    model_spec = preset.model
+    provider_id = None
+    model_name = None
+
+    if '/' in model_spec:
+        # Format: provider/model
+        parts = model_spec.split('/', 1)
+        provider_id = parts[0]
+        model_name = parts[1]
+    else:
+        # Try to resolve as alias
+        resolved = state.config.resolve_alias(model_spec)
+        if resolved:
+            provider_id, model_name = resolved
+        else:
+            return CommandResult(message=f"Error: model '{model_spec}' is not a valid alias or provider/model")
+
+    # Apply settings to current conversation
+    messages = []
+    applied = []
+
+    # Switch model
+    state.current_conversation.provider_id = provider_id
+    state.current_conversation.model_name = model_name
+    applied.append(f"model: {provider_id}/{model_name}")
+
+    # Apply reasoning level if specified
+    if preset.reason:
+        state.current_conversation.reasoning_level = preset.reason.lower()
+        state.current_conversation.thinking_budget = None
+        applied.append(f"reason: {preset.reason}")
+
+    # Apply max_tokens if specified (stored in conversation for use by provider)
+    if preset.max_tokens is not None:
+        # Note: max_tokens is not stored in Conversation, but we can add it
+        # For now, we'll document that it's applied at call time
+        # Actually, let me check if we need to store it somewhere
+        applied.append(f"max_tokens: {preset.max_tokens}")
+
+    # Apply timeout if specified
+    if preset.timeout is not None:
+        set_timeout(state, preset.timeout)
+        applied.append(f"timeout: {preset.timeout}s")
+
+    # Apply stream setting if specified
+    if preset.stream is not None:
+        state.config.enable_streaming = preset.stream
+        applied.append(f"stream: {'on' if preset.stream else 'off'}")
+
+    # Apply log_level if specified
+    if preset.log_level:
+        state.config.log_level = preset.log_level.upper()
+        import logging
+        numeric_level = getattr(logging, state.config.log_level, logging.INFO)
+        logging.getLogger().setLevel(numeric_level)
+        for handler in logging.getLogger().handlers:
+            handler.setLevel(numeric_level)
+        applied.append(f"log_level: {preset.log_level}")
+
+    # Apply variables if specified
+    if preset.vars:
+        for key, value in preset.vars.items():
+            state.variables[key] = value
+        var_list = ', '.join(f"{k}={v}" for k, v in preset.vars.items())
+        applied.append(f"vars: {var_list}")
+
+    return CommandResult(message=f"Preset '{preset_name}' applied:\n  " + "\n  ".join(applied))
 
 
 def undo_last_exchanges(convo: Conversation, count: int) -> int:

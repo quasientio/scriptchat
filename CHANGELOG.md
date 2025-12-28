@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+- **Preset configurations** for quick switching of multiple settings at once
+  - Define presets in `config.toml` with `[[presets]]` sections
+  - Each preset can specify: model, reasoning level, max_tokens, timeout, stream, log_level, and script variables
+  - Use `/preset [name]` to apply all settings at once, or `/preset` to list available presets
+  - Presets are validated at config load time to ensure model names, reasoning levels, and other parameters are valid
+  - Model can be specified as `provider/model` or using an alias
+  - Example: `[[presets]]` with `name = "opus-high"`, `model = "anthropic/claude-opus-4-5"`, `reason = "high"`
+
 ### Changed
 - **Improved `/help` command formatting**
   - Descriptions now wrap at 100 characters with proper indentation
