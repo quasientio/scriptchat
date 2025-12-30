@@ -325,6 +325,18 @@ COMMAND_REGISTRY = {
         "description": "Assert last response does NOT contain pattern.",
         "examples": ["/assert-not error", "/assert-not fail"],
     },
+    "assert-output": {
+        "category": "Testing & Debug",
+        "usage": "/assert-output <pattern>",
+        "description": "Assert last command output contains pattern (regex or substring).",
+        "examples": ["/assert-output enabled", "/assert-output \\(disabled\\)"],
+    },
+    "assert-output-not": {
+        "category": "Testing & Debug",
+        "usage": "/assert-output-not <pattern>",
+        "description": "Assert last command output does NOT contain pattern.",
+        "examples": ["/assert-output-not error", "/assert-output-not disabled"],
+    },
     "assert-json": {
         "category": "Testing & Debug",
         "usage": "/assert-json [$.path=\"value\"]",
@@ -665,6 +677,7 @@ class AppState:
     runtime_aliases: dict = field(default_factory=dict)  # runtime command aliases: short -> full command
     conversation_display_name: Optional[str] = None  # Display name of current conversation (trimmed)
     conversation_index: Optional[int] = None  # Index of current conversation in /chats listing
+    last_command_output: Optional[str] = None  # Last command output for /assert-output
 
 
 @dataclass
@@ -737,6 +750,27 @@ def assert_last_response(convo: Conversation, pattern: str, negate: bool = False
         if matched:
             return True, f"Assertion PASSED: found pattern '{pattern}'."
         return False, f"Assertion FAILED: pattern '{pattern}' not found in last response."
+
+
+def assert_last_output(last_output: Optional[str], pattern: str, negate: bool = False) -> tuple[bool, str]:
+    """Check whether the last command output matches (or does not match) the pattern."""
+    if last_output is None:
+        return False, "No command output available to assert against."
+
+    try:
+        matched = re.search(pattern, last_output, flags=re.IGNORECASE) is not None
+    except re.error:
+        # Fallback to simple substring if regex is invalid
+        matched = pattern.lower() in last_output.lower()
+
+    if negate:
+        if matched:
+            return False, f"Assertion FAILED: pattern '{pattern}' should NOT appear in last output."
+        return True, f"Assertion PASSED: pattern '{pattern}' not found in output."
+    else:
+        if matched:
+            return True, f"Assertion PASSED: found pattern '{pattern}' in output."
+        return False, f"Assertion FAILED: pattern '{pattern}' not found in last output."
 
 
 def assert_json_response(convo: Conversation, jsonpath: Optional[str] = None) -> tuple[bool, str]:
@@ -3122,6 +3156,18 @@ SUMMARY:"""
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /assert-not <pattern>")
         passed, msg = assert_last_response(state.current_conversation, parts[1].strip(), negate=True)
+        return CommandResult(message=msg, assert_passed=passed)
+
+    elif command == 'assert-output':
+        if len(parts) < 2 or not parts[1].strip():
+            return CommandResult(message="Usage: /assert-output <pattern>")
+        passed, msg = assert_last_output(state.last_command_output, parts[1].strip())
+        return CommandResult(message=msg, assert_passed=passed)
+
+    elif command == 'assert-output-not':
+        if len(parts) < 2 or not parts[1].strip():
+            return CommandResult(message="Usage: /assert-output-not <pattern>")
+        passed, msg = assert_last_output(state.last_command_output, parts[1].strip(), negate=True)
         return CommandResult(message=msg, assert_passed=passed)
 
     elif command == 'assert-json':

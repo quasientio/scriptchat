@@ -32,7 +32,7 @@ class BatchModeIntegrationTests(unittest.TestCase):
             'new', 'model', 'temp', 'timeout', 'stream', 'prompt', 'reason',
 
             # Assertions
-            'assert', 'assert-not', 'assert-json',
+            'assert', 'assert-not', 'assert-output', 'assert-output-not', 'assert-json',
 
             # File operations
             'file', 'folder', 'unfolder', 'files', 'unfile', 'export',

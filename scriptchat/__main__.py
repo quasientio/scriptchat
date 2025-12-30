@@ -235,9 +235,11 @@ def handle_batch_command(
             # Only append provider if set_model didn't already include it
             if provider_id and "provider:" not in msg:
                 msg = f"{msg} (provider: {provider_id})"
+            state.last_command_output = msg
             print(f"[{line_num}] {msg}")
         else:
             result = set_model(state, args)
+            state.last_command_output = result.message
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
@@ -248,6 +250,7 @@ def handle_batch_command(
         try:
             temp = float(args)
             result = set_temperature(state, temp)
+            state.last_command_output = result.message
             print(f"[{line_num}] {result.message}")
         except ValueError:
             print(f"[{line_num}] Error: Invalid temperature value: {args}")
@@ -293,6 +296,7 @@ def handle_batch_command(
             if state.current_conversation.messages and state.current_conversation.messages[0].role == 'system':
                 state.current_conversation.messages.pop(0)
             state.current_conversation.system_prompt = None
+            state.last_command_output = "System prompt cleared"
             print(f"[{line_num}] System prompt cleared")
         else:
             # Strip triple quotes if present
@@ -304,6 +308,7 @@ def handle_batch_command(
                 state.current_conversation.messages.pop(0)
             state.current_conversation.system_prompt = prompt_text
             state.current_conversation.messages.insert(0, Message(role='system', content=prompt_text))
+            state.last_command_output = "System prompt set"
             print(f"[{line_num}] System prompt set")
         return True, None, None
 
@@ -318,7 +323,9 @@ def handle_batch_command(
                 save_name=args,
                 system_prompt=state.current_conversation.system_prompt
             )
-            print(f"[{line_num}] Conversation saved as: {args}")
+            msg = f"Conversation saved as: {args}"
+            state.last_command_output = msg
+            print(f"[{line_num}] {msg}")
         except Exception as e:
             print(f"[{line_num}] Error saving conversation: {e}")
         return True, None, None
@@ -387,7 +394,9 @@ def handle_batch_command(
                     print(f"[{line_num}] Opened in browser: {index_path}")
                 else:
                     print(f"[{line_num}] Could not open browser automatically")
-            print(f"[{line_num}] Exported to: {path}")
+            msg = f"Exported to: {path}"
+            state.last_command_output = msg
+            print(f"[{line_num}] {msg}")
         except Exception as e:
             print(f"[{line_num}] Error exporting: {e}")
         return True, None, None
@@ -402,12 +411,14 @@ def handle_batch_command(
     if command == 'tail':
         result = handle_command(line, state)
         if result.message:
+            state.last_command_output = result.message
             print(result.message)
         return True, None, None
 
     if command == 'cat':
         result = handle_command(line, state)
         if result.message:
+            state.last_command_output = result.message
             print(result.message)
         return True, None, None
 
@@ -515,17 +526,21 @@ def handle_batch_command(
     if command == 'tool':
         result = handle_command(line, state)
         if result.message:
+            state.last_command_output = result.message
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command in ('retry', 'tag', 'tags', 'untag', 'log-level', 'files', 'unfile', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto', 'append', 'summarize', 'tokens', 'usage', 'help', 'preset', 'thinking', 'models', 'keys', 'examples'):
+    if command in ('retry', 'tag', 'tags', 'untag', 'log-level', 'files', 'unfile', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto', 'append', 'summarize', 'tokens', 'usage', 'help', 'preset', 'thinking', 'models', 'keys', 'examples', 'assert-output', 'assert-output-not'):
         result = handle_command(line, state)
         if result.message:
+            # Store output for /assert-output, but don't store assert outputs themselves
+            if command not in ('assert-output', 'assert-output-not'):
+                state.last_command_output = result.message
             print(f"[{line_num}] {result.message}")
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /unfile, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /tags, /untag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /cat, /tokens, /usage, /help, /preset, /tool, /thinking, /models, /keys, /examples, /reason")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /unfile, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-output, /assert-output-not, /assert-json, /undo, /retry, /tag, /tags, /untag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /cat, /tokens, /usage, /help, /preset, /tool, /thinking, /models, /keys, /examples, /reason")
     return True, None, None
 
 

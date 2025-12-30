@@ -17,6 +17,11 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Command output assertions** for testing command results in batch scripts
+  - `/assert-output <pattern>` - Assert last command output contains pattern (regex or substring)
+  - `/assert-output-not <pattern>` - Assert last command output does NOT contain pattern
+  - Useful for verifying tool state, configuration changes, and other command outputs in automated tests
+  - Example: `/tool list` followed by `/assert-output get_weather.*\(enabled\)` to verify a tool is loaded and enabled
 - **Tool calling support** for function calling across all providers (Anthropic, OpenAI, Ollama, DeepSeek, Kimi)
   - `/tool add <name> <schema-json>` to define tools with inline JSON schema
   - `/tool add --file <path>` to load tool definitions from JSON files
