@@ -17,6 +17,7 @@
 import json
 import logging
 import os
+import sys
 from typing import Optional
 
 import requests
@@ -146,10 +147,13 @@ class OpenAIChatClient:
         if convo.provider_id != self.provider.id:
             raise ValueError(f"Provider mismatch: expected {self.provider.id} got {convo.provider_id}")
 
-        # Use Responses API if explicitly configured, or default for "openai" provider
+        # Use Responses API only if:
+        # 1. Explicitly configured via api_format="responses", OR
+        # 2. Using a reasoning model (has reasoning_level set)
+        # Otherwise default to Chat Completions API (more widely supported, includes tools)
         use_responses_api = (
             self.provider.api_format == "responses" or
-            (self.provider.api_format is None and self.provider.id == "openai")
+            getattr(convo, "reasoning_level", None) is not None
         )
 
         # Build messages array, filtering out display-only messages
@@ -168,6 +172,45 @@ class OpenAIChatClient:
                 })
         messages_payload.append({"role": "user", "content": new_user_message})
 
+        # Build tools array from enabled tool definitions
+        tools_payload = []
+        for tool_name, tool_data in convo.tool_definitions.items():
+            if not tool_data.get('enabled', True):
+                continue
+
+            schema = tool_data.get('schema', {})
+            if not schema:
+                logger.warning(f"Tool '{tool_name}' has empty schema, skipping")
+                continue
+
+            func_name = schema.get('name', tool_name)
+            if not func_name:
+                logger.warning(f"Tool '{tool_name}' has no name in schema, skipping")
+                continue
+
+            logger.debug(f"Processing tool '{tool_name}', schema keys: {list(schema.keys())}")
+
+            # Responses API uses flat format: {type, name, description, parameters}
+            # Chat Completions API uses nested format: {type: "function", function: {name, description, parameters}}
+            if use_responses_api:
+                tool_def = {
+                    "type": "function",
+                    "name": func_name,
+                    "description": schema.get('description', ''),
+                    "parameters": schema.get('parameters', {"type": "object", "properties": {}})
+                }
+            else:
+                tool_def = {
+                    "type": "function",
+                    "function": {
+                        "name": func_name,
+                        "description": schema.get('description', ''),
+                        "parameters": schema.get('parameters', {"type": "object", "properties": {}})
+                    }
+                }
+            logger.debug(f"Built tool_def for '{tool_name}': {tool_def}")
+            tools_payload.append(tool_def)
+
         if use_responses_api:
             payload = {
                 "model": convo.model_name,
@@ -178,6 +221,10 @@ class OpenAIChatClient:
             }
             if getattr(convo, "reasoning_level", None):
                 payload["reasoning"] = {"effort": convo.reasoning_level}
+            if tools_payload:
+                payload["tools"] = tools_payload
+                logger.debug(f"Adding {len(tools_payload)} tools to Responses API payload")
+                logger.debug(f"Tools payload: {json.dumps(tools_payload, indent=2)}")
             url = self._build_url("/v1/responses")
         else:
             payload = {
@@ -190,6 +237,8 @@ class OpenAIChatClient:
                 # Fireworks and other providers use reasoning_effort as top-level param
                 # OpenAI Responses API uses reasoning.effort (handled above)
                 payload["reasoning_effort"] = convo.reasoning_level
+            if tools_payload:
+                payload["tools"] = tools_payload
             url = self._build_url("/v1/chat/completions")
 
         # Set max_tokens from model config (important for thinking models)
@@ -239,6 +288,9 @@ class OpenAIChatClient:
                 reasoning = summary_value
                 logger.debug("Extracted reasoning summary: %d chars", len(reasoning))
 
+        # Note: The top-level 'text' field in Responses API is configuration, not content
+        # Actual content is in the 'output' array
+
         # Prefer aggregated output_text when present
         if data.get("output_text"):
             try:
@@ -246,13 +298,44 @@ class OpenAIChatClient:
             except Exception:
                 pass
 
-        # Some payloads embed content in output -> content list
-        for item in data.get("output", []) or []:
-            for content in item.get("content", []) or []:
-                if isinstance(content, dict):
-                    text = content.get("text")
-                    if text:
-                        text_parts.append(str(text))
+        # Extract content from output array (Responses API format)
+        output_data = data.get("output")
+        if output_data is not None:
+            # Handle both list and direct dict formats
+            output_items = output_data if isinstance(output_data, list) else [output_data]
+            for i, item in enumerate(output_items):
+                if isinstance(item, dict):
+                    item_type = item.get('type')
+
+                    # Handle text/message items
+                    if item_type in ('text', 'message'):
+                        text_val = item.get('text')
+                        if isinstance(text_val, str) and text_val:
+                            text_parts.append(text_val)
+
+                    # Handle function/tool call items - format as text for display
+                    elif item_type in ('function', 'function_call', 'tool_call'):
+                        name = item.get('name')
+                        args = item.get('arguments')
+                        if name:
+                            tool_call_text = f"[Calling tool: {name}"
+                            if args:
+                                try:
+                                    args_dict = json.loads(args) if isinstance(args, str) else args
+                                    tool_call_text += f" with arguments: {json.dumps(args_dict)}"
+                                except:
+                                    tool_call_text += f" with arguments: {args}"
+                            tool_call_text += "]"
+                            text_parts.append(tool_call_text)
+
+                    # Check nested content array
+                    for content in item.get("content", []) or []:
+                        if isinstance(content, dict):
+                            text = content.get("text")
+                            if text:
+                                text_parts.append(str(text))
+                elif isinstance(item, str):
+                    text_parts.append(item)
 
         # Streaming deltas may arrive under "delta" similarly
         delta = data.get("delta")
@@ -329,6 +412,31 @@ class OpenAIChatClient:
         if "choices" in data and data["choices"]:
             message = data["choices"][0]["message"]
             content = message.get("content") or ""
+
+            # Check for tool calls in Chat Completions format
+            tool_calls = message.get("tool_calls")
+            if tool_calls:
+                tool_call_texts = []
+                for tool_call in tool_calls:
+                    if isinstance(tool_call, dict):
+                        func = tool_call.get("function", {})
+                        name = func.get("name")
+                        args = func.get("arguments")
+                        if name:
+                            tool_call_text = f"[Calling tool: {name}"
+                            if args:
+                                try:
+                                    args_dict = json.loads(args) if isinstance(args, str) else args
+                                    tool_call_text += f" with arguments: {json.dumps(args_dict)}"
+                                except:
+                                    tool_call_text += f" with arguments: {args}"
+                            tool_call_text += "]"
+                            tool_call_texts.append(tool_call_text)
+                # Prepend tool calls to content
+                if tool_call_texts:
+                    formatted_calls = "\n".join(tool_call_texts)
+                    content = formatted_calls + ("\n" + content if content else "")
+
             # Capture reasoning content - some providers use 'reasoning_content', others use 'reasoning'
             reasoning_content = message.get("reasoning_content") or message.get("reasoning")
             if reasoning_content:
@@ -390,6 +498,7 @@ class OpenAIChatClient:
         total_completion = 0
         usage_added = False
         thinking_content = ""  # Accumulate reasoning_content separately
+        tool_calls_buffer = {}  # Track tool calls being built: {index: {name, arguments}}
         for line in resp.iter_lines():
             if not line:
                 continue
@@ -421,11 +530,32 @@ class OpenAIChatClient:
                             on_chunk(assistant_msg.content)
                         except Exception:
                             pass
+
+                # Handle tool calls in streaming
+                tool_calls_delta = delta.get("tool_calls")
+                if tool_calls_delta:
+                    for tc_delta in tool_calls_delta:
+                        idx = tc_delta.get("index", 0)
+                        if idx not in tool_calls_buffer:
+                            tool_calls_buffer[idx] = {"name": "", "arguments": "", "id": ""}
+
+                        # Update name if present
+                        if "function" in tc_delta and tc_delta["function"].get("name"):
+                            tool_calls_buffer[idx]["name"] = tc_delta["function"]["name"]
+
+                        # Accumulate arguments
+                        if "function" in tc_delta and "arguments" in tc_delta["function"]:
+                            tool_calls_buffer[idx]["arguments"] += tc_delta["function"]["arguments"]
+
+                        # Update ID if present
+                        if "id" in tc_delta:
+                            tool_calls_buffer[idx]["id"] = tc_delta["id"]
+
                 # Debug log delta keys to help identify thinking model formats
                 if delta and logger.isEnabledFor(logging.DEBUG):
                     delta_keys = list(delta.keys())
                     # Log full delta if it has unexpected keys (helps identify new thinking formats)
-                    unexpected = set(delta_keys) - {'role', 'content', 'reasoning_content', 'reasoning'}
+                    unexpected = set(delta_keys) - {'role', 'content', 'reasoning_content', 'reasoning', 'tool_calls'}
                     if unexpected:
                         logger.debug("Stream delta with unexpected keys %s: %s", unexpected, delta)
                     elif delta_keys:
@@ -459,6 +589,28 @@ class OpenAIChatClient:
             # Handle both Chat Completions and Responses API token keys
             total_prompt += usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0)
             total_completion += usage.get("completion_tokens", 0) or usage.get("output_tokens", 0)
+
+        # Format accumulated tool calls and prepend to content
+        if tool_calls_buffer:
+            tool_call_texts = []
+            for idx in sorted(tool_calls_buffer.keys()):
+                tc = tool_calls_buffer[idx]
+                name = tc.get("name", "")
+                args = tc.get("arguments", "")
+                if name:
+                    tool_call_text = f"[Calling tool: {name}"
+                    if args:
+                        try:
+                            args_dict = json.loads(args)
+                            tool_call_text += f" with arguments: {json.dumps(args_dict)}"
+                        except:
+                            tool_call_text += f" with arguments: {args}"
+                    tool_call_text += "]"
+                    tool_call_texts.append(tool_call_text)
+            if tool_call_texts:
+                formatted_calls = "\n".join(tool_call_texts)
+                assistant_msg.content = formatted_calls + ("\n" + assistant_msg.content if assistant_msg.content else "")
+
         convo.tokens_in += total_prompt
         convo.tokens_out += total_completion
 

@@ -48,6 +48,12 @@ def parse_script_lines(lines: list[str]) -> list[str]:
         Second line
         \"\"\"
 
+    Also supports inline triple quotes:
+        /prompt \"\"\"System prompt here\"\"\"
+        /prompt \"\"\"Multi-line
+        system prompt
+        here\"\"\"
+
     Args:
         lines: Raw lines from script file
 
@@ -57,6 +63,7 @@ def parse_script_lines(lines: list[str]) -> list[str]:
     parsed = []
     in_multiline = False
     multiline_buffer = []
+    multiline_prefix = ""  # For inline multi-line (e.g., "/prompt ")
 
     for raw in lines:
         line = raw.strip()
@@ -64,24 +71,68 @@ def parse_script_lines(lines: list[str]) -> list[str]:
         if not in_multiline:
             if not line or line.startswith('#'):
                 continue
-            if line == '"""':
-                in_multiline = True
-                multiline_buffer = []
+
+            # Check for triple quotes
+            if '"""' in line:
+                # Count occurrences of """
+                triple_quote_count = line.count('"""')
+
+                if triple_quote_count == 2:
+                    # Single-line triple-quoted string (e.g., /prompt """hello""")
+                    parsed.append(line)
+                elif triple_quote_count == 1:
+                    # Start of multi-line string
+                    in_multiline = True
+                    # Extract prefix before """ (e.g., "/prompt ")
+                    idx = line.index('"""')
+                    multiline_prefix = line[:idx + 3]  # Include the """
+                    # Get content after """ on same line
+                    rest = line[idx + 3:]
+                    if rest:
+                        multiline_buffer = [rest]
+                    else:
+                        multiline_buffer = []
+                else:
+                    # More than 2 occurrences - treat as regular line
+                    parsed.append(line)
             else:
+                # No triple quotes, regular line
                 parsed.append(line)
         else:
-            if line == '"""':
-                # End of multi-line block - join with newlines
-                parsed.append('\n'.join(multiline_buffer))
+            # We're in a multi-line string
+            if '"""' in line:
+                # End of multi-line string
+                idx = raw.rstrip().index('"""')
+                # Add content before closing """ - preserve indentation
+                if idx > 0:
+                    multiline_buffer.append(raw.rstrip()[:idx])
+                # Combine all parts with newlines
+                combined_content = '\n'.join(multiline_buffer)
+                # Build final line
+                if multiline_prefix.strip() == '"""':
+                    # Standalone triple-quote block - strip quotes
+                    final_line = combined_content
+                else:
+                    # Inline triple-quote (e.g., /prompt """) - keep quotes for command handler
+                    final_line = multiline_prefix + combined_content + '"""'
+                parsed.append(final_line)
                 in_multiline = False
                 multiline_buffer = []
+                multiline_prefix = ""
             else:
-                # Preserve original line (with indentation) but strip trailing whitespace
+                # Continue collecting lines - preserve indentation
                 multiline_buffer.append(raw.rstrip())
 
     # Handle unclosed multi-line block
-    if in_multiline and multiline_buffer:
-        parsed.append('\n'.join(multiline_buffer))
+    if in_multiline and (multiline_buffer or multiline_prefix):
+        combined_content = '\n'.join(multiline_buffer)
+        if multiline_prefix.strip() == '"""':
+            # Standalone triple-quote block - strip quotes
+            final_line = combined_content
+        else:
+            # Inline triple-quote - keep quotes
+            final_line = multiline_prefix + combined_content + '"""'
+        parsed.append(final_line)
 
     return parsed
 
@@ -244,10 +295,15 @@ def handle_batch_command(
             state.current_conversation.system_prompt = None
             print(f"[{line_num}] System prompt cleared")
         else:
+            # Strip triple quotes if present
+            prompt_text = args.strip()
+            if prompt_text.startswith('"""') and prompt_text.endswith('"""'):
+                prompt_text = prompt_text[3:-3]
+
             if state.current_conversation.messages and state.current_conversation.messages[0].role == 'system':
                 state.current_conversation.messages.pop(0)
-            state.current_conversation.system_prompt = args
-            state.current_conversation.messages.insert(0, Message(role='system', content=args))
+            state.current_conversation.system_prompt = prompt_text
+            state.current_conversation.messages.insert(0, Message(role='system', content=prompt_text))
             print(f"[{line_num}] System prompt set")
         return True, None, None
 
@@ -456,14 +512,20 @@ def handle_batch_command(
                 print(f"[{line_num}] {result.message}")
             return True, None, None
 
-    if command in ('retry', 'tag', 'log-level', 'files', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto', 'append', 'summarize', 'tokens', 'help', 'preset'):
+    if command == 'tool':
+        result = handle_command(line, state)
+        if result.message:
+            print(f"[{line_num}] {result.message}")
+        return True, None, None
+
+    if command in ('retry', 'tag', 'tags', 'untag', 'log-level', 'files', 'unfile', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto', 'append', 'summarize', 'tokens', 'usage', 'help', 'preset', 'thinking', 'models', 'keys', 'examples'):
         result = handle_command(line, state)
         if result.message:
             print(f"[{line_num}] {result.message}")
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /tokens, /help, /preset")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /unfile, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-json, /undo, /retry, /tag, /tags, /untag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /cat, /tokens, /usage, /help, /preset, /tool, /thinking, /models, /keys, /examples, /reason")
     return True, None, None
 
 

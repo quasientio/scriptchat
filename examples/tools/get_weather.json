@@ -1,0 +1,20 @@
+{
+  "name": "get_weather",
+  "description": "Get the current weather for a specific city. Returns temperature, conditions, and humidity.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "city": {
+        "type": "string",
+        "description": "The city name, e.g., 'Paris', 'Tokyo', 'New York'"
+      },
+      "unit": {
+        "type": "string",
+        "enum": ["celsius", "fahrenheit"],
+        "description": "Temperature unit to use"
+      }
+    },
+    "required": ["city"],
+    "additionalProperties": false
+  }
+}

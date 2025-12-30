@@ -100,6 +100,7 @@ class Conversation:
     parent_id: Optional[str] = None  # ID of parent conversation if this is a branch
     branched_at: Optional[str] = None  # ISO timestamp when branch was created
     bookmarks: dict[str, int] = field(default_factory=dict)  # name -> message_index
+    tool_definitions: dict[str, dict] = field(default_factory=dict)  # tool_name -> {schema: dict, enabled: bool}
 
 
 @dataclass
@@ -427,6 +428,7 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
         parent_id = meta.get('parent_id')
         branched_at = meta.get('branched_at')
         bookmarks = meta.get('bookmarks', {}) or {}
+        tool_definitions = meta.get('tool_definitions', {}) or {}
     else:
         # Try to infer from directory name
         parts = dir_name.split('_', 2)
@@ -446,6 +448,7 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
         parent_id = None
         branched_at = None
         bookmarks = {}
+        tool_definitions = {}
 
     # Load message files
     messages = []
@@ -506,7 +509,8 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
         file_references=file_references,
         parent_id=parent_id,
         branched_at=branched_at,
-        bookmarks=bookmarks
+        bookmarks=bookmarks,
+        tool_definitions=tool_definitions
     )
 
     # Rehydrate file registry strictly from meta file references
@@ -617,6 +621,8 @@ def save_conversation(
         meta['branched_at'] = convo.branched_at
     if convo.bookmarks:
         meta['bookmarks'] = convo.bookmarks
+    if convo.tool_definitions:
+        meta['tool_definitions'] = convo.tool_definitions
 
     meta_path = conv_dir / 'meta.json'
     with open(meta_path, 'w') as f:
@@ -812,6 +818,7 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
         parent_id = meta.get('parent_id')
         branched_at = meta.get('branched_at')
         bookmarks = meta.get('bookmarks', {}) or {}
+        tool_definitions = meta.get('tool_definitions', {}) or {}
 
         # Load message files
         messages = []
@@ -873,7 +880,8 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
         file_references=file_references,
         parent_id=parent_id,
         branched_at=branched_at,
-        bookmarks=bookmarks
+        bookmarks=bookmarks,
+        tool_definitions=tool_definitions
     )
 
     # Rehydrate file registry

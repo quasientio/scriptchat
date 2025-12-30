@@ -122,6 +122,33 @@ class OllamaChatClient:
             'content': new_user_message
         })
 
+        # Build tools array from enabled tool definitions
+        tools_payload = []
+        for tool_name, tool_data in convo.tool_definitions.items():
+            if not tool_data.get('enabled', True):
+                continue
+
+            schema = tool_data.get('schema', {})
+            if not schema:
+                logger.warning(f"Tool '{tool_name}' has empty schema, skipping")
+                continue
+
+            func_name = schema.get('name', tool_name)
+            if not func_name:
+                logger.warning(f"Tool '{tool_name}' has no name in schema, skipping")
+                continue
+
+            # Ollama uses OpenAI-like format: type: "function", function: {name, description, parameters}
+            tool_def = {
+                "type": "function",
+                "function": {
+                    "name": func_name,
+                    "description": schema.get('description', ''),
+                    "parameters": schema.get('parameters', {"type": "object", "properties": {}})
+                }
+            }
+            tools_payload.append(tool_def)
+
         # Build request payload with num_ctx to set context length per-request
         payload = {
             'model': convo.model_name,
@@ -132,6 +159,10 @@ class OllamaChatClient:
                 'num_ctx': context_length
             }
         }
+
+        # Add tools if any are defined
+        if tools_payload:
+            payload['tools'] = tools_payload
 
         # Send POST request
         url = f"{self.api_url.rstrip('/')}/chat"

@@ -1,0 +1,24 @@
+{
+  "name": "calculate",
+  "description": "Perform mathematical calculations. Supports basic arithmetic operations (add, subtract, multiply, divide) and more complex operations (power, sqrt).",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "operation": {
+        "type": "string",
+        "enum": ["add", "subtract", "multiply", "divide", "power", "sqrt"],
+        "description": "The mathematical operation to perform"
+      },
+      "a": {
+        "type": "number",
+        "description": "First operand (for binary operations) or the operand (for unary operations like sqrt)"
+      },
+      "b": {
+        "type": "number",
+        "description": "Second operand (only for binary operations)"
+      }
+    },
+    "required": ["operation", "a"],
+    "additionalProperties": false
+  }
+}

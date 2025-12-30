@@ -1176,5 +1176,313 @@ Here is the response."""
         self.assertEqual(thinking, "")
 
 
+class OpenAIToolCallingTests(unittest.TestCase):
+    """Tests for tool calling support in OpenAI client."""
+
+    def test_chat_completions_with_tools_uses_openai_format(self):
+        """Test that tools are sent in OpenAI format for chat completions API."""
+        provider = ProviderConfig(
+            id="openai",
+            type="openai-compatible",
+            api_url="https://api.openai.com",
+            api_key="sk-test",
+            models=[],
+            streaming=True,
+            headers={},
+            default_model="gpt-4o",
+            api_format="chat",  # Explicitly use chat completions
+        )
+        cfg = Config(
+            api_url="https://api.openai.com",
+            api_key="sk-test",
+            conversations_dir=Path("."),
+            exports_dir=None,
+            enable_streaming=False,
+            system_prompt=None,
+            default_provider="openai",
+            default_model="gpt-4o",
+            default_temperature=0.7,
+            timeout=1,
+            file_confirm_threshold_bytes=40_000,
+            log_level="INFO",
+            log_file=None,
+            providers=[provider],
+        )
+
+        class CaptureSession:
+            def __init__(self):
+                self.calls = []
+
+            def post(self, url, json=None, timeout=None, stream=False):
+                self.calls.append({"url": url, "json": json})
+
+                class Resp:
+                    status_code = 200
+                    reason = "OK"
+                    text = "{}"
+
+                    def raise_for_status(self_inner):
+                        return None
+
+                    def json(self_inner):
+                        return {
+                            "choices": [{"message": {"content": "I'll check the weather"}}],
+                            "usage": {"prompt_tokens": 20, "completion_tokens": 10},
+                        }
+
+                    def iter_lines(self_inner):
+                        return iter([])
+
+                return Resp()
+
+        # Create conversation with tool definitions
+        convo = Conversation(
+            id=None,
+            provider_id="openai",
+            model_name="gpt-4o",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
+            tool_definitions={
+                "get_weather": {
+                    "enabled": True,
+                    "schema": {
+                        "name": "get_weather",
+                        "description": "Get current weather for a city",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "city": {"type": "string", "description": "City name"},
+                                "unit": {"type": "string", "enum": ["c", "f"]}
+                            },
+                            "required": ["city"]
+                        }
+                    }
+                },
+                "disabled_tool": {
+                    "enabled": False,
+                    "schema": {
+                        "name": "disabled_tool",
+                        "description": "This should not be sent",
+                        "parameters": {"type": "object", "properties": {}}
+                    }
+                }
+            }
+        )
+
+        client = OpenAIChatClient(cfg, provider, timeout=1)
+        client.session = CaptureSession()
+
+        client.chat(convo, "What's the weather?", streaming=False)
+
+        # Verify request was sent to chat completions endpoint
+        self.assertTrue(client.session.calls[0]["url"].endswith("/v1/chat/completions"))
+
+        # Verify tools in payload
+        payload = client.session.calls[0]["json"]
+        self.assertIn("tools", payload)
+        self.assertEqual(len(payload["tools"]), 1)  # Only enabled tool
+
+        # Verify OpenAI format
+        tool = payload["tools"][0]
+        self.assertEqual(tool["type"], "function")
+        self.assertIn("function", tool)
+
+        # Verify function details
+        func = tool["function"]
+        self.assertEqual(func["name"], "get_weather")
+        self.assertEqual(func["description"], "Get current weather for a city")
+        self.assertIn("parameters", func)
+
+        # Verify parameters schema
+        params = func["parameters"]
+        self.assertEqual(params["type"], "object")
+        self.assertIn("city", params["properties"])
+        self.assertEqual(params["required"], ["city"])
+
+    def test_responses_api_with_tools_uses_openai_format(self):
+        """Test that tools are sent in OpenAI format for responses API."""
+        provider = ProviderConfig(
+            id="openai",
+            type="openai-compatible",
+            api_url="https://api.openai.com",
+            api_key="sk-test",
+            models=[],
+            streaming=True,
+            headers={},
+            default_model="gpt-5.1",
+            # When model supports reasoning, responses API is used
+        )
+        cfg = Config(
+            api_url="https://api.openai.com",
+            api_key="sk-test",
+            conversations_dir=Path("."),
+            exports_dir=None,
+            enable_streaming=False,
+            system_prompt=None,
+            default_provider="openai",
+            default_model="gpt-5.1",
+            default_temperature=0.7,
+            timeout=1,
+            file_confirm_threshold_bytes=40_000,
+            log_level="INFO",
+            log_file=None,
+            providers=[provider],
+        )
+
+        class CaptureSession:
+            def __init__(self):
+                self.calls = []
+
+            def post(self, url, json=None, timeout=None, stream=False):
+                self.calls.append({"url": url, "json": json})
+
+                class Resp:
+                    status_code = 200
+                    reason = "OK"
+                    text = "{}"
+
+                    def raise_for_status(self_inner):
+                        return None
+
+                    def json(self_inner):
+                        return {
+                            "output_text": ["I'll check the weather"],
+                            "usage": {"input_tokens": 20, "output_tokens": 10},
+                        }
+
+                    def iter_lines(self_inner):
+                        return iter([])
+
+                return Resp()
+
+        # Create conversation with reasoning level (forces responses API) and tool definitions
+        convo = Conversation(
+            id=None,
+            provider_id="openai",
+            model_name="gpt-5.1",
+            temperature=0.7,
+            reasoning_level="medium",  # This triggers responses API
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
+            tool_definitions={
+                "get_weather": {
+                    "enabled": True,
+                    "schema": {
+                        "name": "get_weather",
+                        "description": "Get current weather for a city",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "city": {"type": "string", "description": "City name"}
+                            },
+                            "required": ["city"]
+                        }
+                    }
+                }
+            }
+        )
+
+        client = OpenAIChatClient(cfg, provider, timeout=1)
+        client.session = CaptureSession()
+
+        client.chat(convo, "What's the weather?", streaming=False)
+
+        # Verify request was sent to responses endpoint
+        self.assertTrue(client.session.calls[0]["url"].endswith("/v1/responses"))
+
+        # Verify tools in payload
+        payload = client.session.calls[0]["json"]
+        self.assertIn("tools", payload)
+        self.assertEqual(len(payload["tools"]), 1)
+
+        # Verify Responses API flat format: {type, name, description, parameters}
+        # (Different from Chat Completions nested format with function object)
+        tool = payload["tools"][0]
+        self.assertEqual(tool["type"], "function")
+        self.assertEqual(tool["name"], "get_weather")
+        self.assertEqual(tool["description"], "Get current weather for a city")
+        self.assertIn("parameters", tool)
+        # Responses API should NOT have nested function object
+        self.assertNotIn("function", tool)
+
+    def test_chat_without_tools_omits_tools_param(self):
+        """Test that tools parameter is not sent when no tools are defined."""
+        provider = ProviderConfig(
+            id="openai",
+            type="openai-compatible",
+            api_url="https://api.openai.com",
+            api_key="sk-test",
+            models=[],
+            streaming=True,
+            headers={},
+            default_model="gpt-4o",
+        )
+        cfg = Config(
+            api_url="https://api.openai.com",
+            api_key="sk-test",
+            conversations_dir=Path("."),
+            exports_dir=None,
+            enable_streaming=False,
+            system_prompt=None,
+            default_provider="openai",
+            default_model="gpt-4o",
+            default_temperature=0.7,
+            timeout=1,
+            file_confirm_threshold_bytes=40_000,
+            log_level="INFO",
+            log_file=None,
+            providers=[provider],
+        )
+
+        class CaptureSession:
+            def __init__(self):
+                self.calls = []
+
+            def post(self, url, json=None, timeout=None, stream=False):
+                self.calls.append({"url": url, "json": json})
+
+                class Resp:
+                    status_code = 200
+                    reason = "OK"
+                    text = "{}"
+
+                    def raise_for_status(self_inner):
+                        return None
+
+                    def json(self_inner):
+                        return {
+                            "choices": [{"message": {"content": "Hello"}}],
+                            "usage": {"prompt_tokens": 5, "completion_tokens": 3},
+                        }
+
+                    def iter_lines(self_inner):
+                        return iter([])
+
+                return Resp()
+
+        # Conversation with no tools
+        convo = Conversation(
+            id=None,
+            provider_id="openai",
+            model_name="gpt-4o",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
+        )
+
+        client = OpenAIChatClient(cfg, provider, timeout=1)
+        client.session = CaptureSession()
+
+        client.chat(convo, "Hello", streaming=False)
+
+        # Verify tools parameter was not sent
+        payload = client.session.calls[0]["json"]
+        self.assertNotIn("tools", payload)
+
+
 if __name__ == "__main__":
     unittest.main()

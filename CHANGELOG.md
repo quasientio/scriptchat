@@ -17,6 +17,17 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Tool calling support** for function calling across all providers (Anthropic, OpenAI, Ollama, DeepSeek, Kimi)
+  - `/tool add <name> <schema-json>` to define tools with inline JSON schema
+  - `/tool add --file <path>` to load tool definitions from JSON files
+  - `/tool load <directory>` to load all `.json` files from a directory
+  - `/tool list` to show all defined tools with their enabled/disabled status
+  - `/tool enable/disable <name|*>` to control which tools are sent to the model
+  - `/tool show <name>` to display the full schema for a tool
+  - `/tool remove <name|*>` to remove tools from the conversation
+  - Tools use OpenAI-style JSON schema format, automatically converted to each provider's format
+  - Tools are persisted with conversation metadata and survive save/load
+  - **Note**: This implementation sends tool definitions to models but does not execute tool calls or process responses
 - **Preset configurations** for quick switching of multiple settings at once
   - Define presets in `config.toml` with `[[presets]]` sections
   - Each preset can specify: model, reasoning level, max_tokens, timeout, stream, log_level, system prompt, temperature, and script variables
@@ -62,6 +73,26 @@ Types of changes:
 - Conversations now sorted by last modified date instead of creation date in `/export-all` and selection menus
 - `/append` command now appears in autocomplete and supports path completion
 - `/alias` command now appears in autocomplete
+- **OpenAI tool calling format** now correctly adapts to API type:
+  - Responses API (`/v1/responses`) uses flat format: `{type, name, description, parameters}`
+  - Chat Completions API (`/v1/chat/completions`) uses nested format: `{type: "function", function: {name, description, parameters}}`
+  - Fixes HTTP 400 errors when using tool calling with reasoning models
+- **Tool call responses now displayed correctly across all providers**:
+  - OpenAI Responses API: Extracts tool calls from `output` array with `type='function'` or `type='tool_call'`
+  - OpenAI Chat Completions (non-streaming): Extracts tool calls from `message.tool_calls` array
+  - OpenAI Chat Completions (streaming): Accumulates tool call deltas from `delta.tool_calls` and formats after stream completes
+  - Anthropic Messages API (non-streaming): Extracts tool calls from `content` blocks with `type='tool_use'`
+  - Anthropic Messages API (streaming): Accumulates tool inputs from `input_json_delta` events during streaming
+  - Tool calls are formatted as readable text: `[Calling tool: name with arguments: {...}]`
+  - Fixes empty assistant responses when models request tool calls (was only showing output tokens but no content)
+- **Multi-line `/prompt` command** now works correctly in batch mode:
+  - Inline triple-quoted strings (e.g., `/prompt """system prompt here"""`) are properly parsed
+  - Multi-line system prompts spanning multiple lines are correctly combined
+  - Triple quotes are automatically stripped from the prompt content
+- **OpenAI Responses API response extraction** now correctly handles tool calls:
+  - Extracts text from `output` array items with `type='text'` or `type='message'`
+  - Formats tool calls as readable text: `[Calling tool: get_weather with arguments: {...}]`
+  - Fixes empty assistant responses when using Responses API with tool calling
 
 ### Added
 - `/help` command now available in batch mode

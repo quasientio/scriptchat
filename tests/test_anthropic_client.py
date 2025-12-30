@@ -250,6 +250,83 @@ class AnthropicClientTests(unittest.TestCase):
             self.assertEqual(payload["thinking"]["type"], "enabled")
             self.assertEqual(payload["thinking"]["budget_tokens"], 16000)
 
+    @patch('scriptchat.core.anthropic_client.requests.Session')
+    def test_chat_with_tools_converts_to_anthropic_format(self, mock_session_class):
+        """Test that tools are converted to Anthropic format (parameters → input_schema)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = make_config(Path(tmpdir))
+            provider = config.providers[0]
+
+            mock_session = MagicMock()
+            mock_session_class.return_value = mock_session
+
+            mock_response = MagicMock()
+            mock_response.json.return_value = {
+                "content": [{"type": "text", "text": "I'll use the weather tool"}],
+                "usage": {"input_tokens": 20, "output_tokens": 10}
+            }
+            mock_response.raise_for_status = MagicMock()
+            mock_session.post.return_value = mock_response
+
+            client = AnthropicChatClient(config, provider, timeout=30)
+
+            # Create conversation with tool definitions
+            convo = Conversation(
+                id=None,
+                provider_id="anthropic",
+                model_name="claude-3-5-sonnet",
+                temperature=0.7,
+                tool_definitions={
+                    "get_weather": {
+                        "enabled": True,
+                        "schema": {
+                            "name": "get_weather",
+                            "description": "Get current weather for a city",
+                            "parameters": {
+                                "type": "object",
+                                "properties": {
+                                    "city": {"type": "string", "description": "City name"},
+                                    "unit": {"type": "string", "enum": ["c", "f"]}
+                                },
+                                "required": ["city"]
+                            }
+                        }
+                    },
+                    "disabled_tool": {
+                        "enabled": False,
+                        "schema": {
+                            "name": "disabled_tool",
+                            "description": "This should not be sent",
+                            "parameters": {"type": "object", "properties": {}}
+                        }
+                    }
+                }
+            )
+
+            client.chat(convo, "What's the weather?", streaming=False)
+
+            call_args = mock_session.post.call_args
+            payload = call_args.kwargs.get('json') or call_args[1].get('json')
+
+            # Verify tools are in payload
+            self.assertIn("tools", payload)
+            self.assertEqual(len(payload["tools"]), 1)  # Only enabled tool
+
+            # Verify Anthropic format conversion
+            tool = payload["tools"][0]
+            self.assertEqual(tool["name"], "get_weather")
+            self.assertEqual(tool["description"], "Get current weather for a city")
+
+            # Key assertion: Anthropic uses 'input_schema' not 'parameters'
+            self.assertIn("input_schema", tool)
+            self.assertNotIn("parameters", tool)
+
+            # Verify schema content
+            schema = tool["input_schema"]
+            self.assertEqual(schema["type"], "object")
+            self.assertIn("city", schema["properties"])
+            self.assertEqual(schema["required"], ["city"])
+
 
 if __name__ == "__main__":
     unittest.main()

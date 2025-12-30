@@ -18,6 +18,7 @@ For developers and power users who want their LLM interactions to be reproducibl
 
 - Full-screen terminal UI with conversation history, status bar, and input pane
 - Extended thinking support for reasoning models (`/reason`, `/thinking`)
+- Tool calling support: define and send tool schemas to models (`/tool`)
 - File references: register files and include them in prompts (`/file`, `@path`)
 - Export conversations to Markdown, JSON, or HTML
 - Multi-line message support
@@ -264,6 +265,16 @@ All commands start with `/`:
 - `/untag <key>` - Remove a metadata tag from the conversation
 - `/tags` - List tags on the current conversation
 
+**Tools**
+- `/tool add <name> <schema-json>` - Add a tool with inline JSON schema
+- `/tool add --file <path>` - Add a tool from a JSON file
+- `/tool load <directory>` - Load all tool definitions from a directory (all `.json` files)
+- `/tool list` - List all defined tools with their enabled/disabled status
+- `/tool enable <name|*>` - Enable a specific tool or all tools (`*`)
+- `/tool disable <name|*>` - Disable a specific tool or all tools (`*`)
+- `/tool show <name>` - Display the full schema for a tool
+- `/tool remove <name|*>` - Remove a tool or all tools (`*`) from the conversation
+
 **Messaging**
 - `/send <message>` - Queue a message (sends immediately if the model is idle)
 - `/history [n|all]` - Show recent user messages in current conversation (persists if saved/opened; default: last 10)
@@ -465,6 +476,74 @@ Examples:
 - Unregister: `/unfolder src/components` (removes the folder and all its files)
 
 **Note:** `/folder` registers files non-recursively (only files directly in the folder, not subdirectories). Use `--force` to include files larger than the configured threshold.
+
+### Tool Calling
+
+ScriptChat supports tool calling across all supported providers (Anthropic, OpenAI, Ollama, DeepSeek, etc.). Tools are defined per conversation and automatically included in API requests when enabled.
+
+**Note:** The model will request tool calls in its response, but ScriptChat does not automatically execute them or send results back.
+
+#### Defining Tools
+
+Tools use an OpenAI-style JSON schema format, which is internally converted to the appropriate format for each provider:
+
+```json
+{
+  "name": "get_weather",
+  "description": "Get current weather for a city",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "city": {"type": "string", "description": "City name"},
+      "unit": {"type": "string", "enum": ["c", "f"], "description": "Temperature unit"}
+    },
+    "required": ["city"]
+  }
+}
+```
+
+#### Quick Start
+
+Add a tool inline:
+```bash
+/tool add get_weather '{"description": "Get weather", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}'
+```
+
+Or load from a file:
+```bash
+/tool add --file tools/weather.json
+```
+
+Load all tools from a directory:
+```bash
+/tool load tools/
+```
+
+List and manage tools:
+```bash
+/tool list                    # Show all tools with status
+/tool show get_weather        # Display full schema
+/tool disable get_weather     # Disable without removing
+/tool enable get_weather      # Re-enable
+/tool remove get_weather      # Remove from conversation
+```
+
+> **⚠️ Warning:** Disabling or removing tools mid-conversation can confuse some models, especially if those tools were previously mentioned or used in the conversation history. Even though the system prompt is updated and the tools are removed from the API request, models may still attempt to use previously available tools based on conversation context. For best results, start a new conversation (`/new`) after making significant changes to available tools.
+
+#### Tool Schema Compatibility
+
+For maximum compatibility across providers, use these JSON Schema features:
+- Basic types: `object`, `string`, `number`, `integer`, `boolean`, `array`
+- Common keywords: `properties`, `required`, `enum`, `description`
+- Avoid: `oneOf`, `anyOf`, `allOf`, complex `$ref`, `patternProperties`
+
+#### Per-Provider Format
+
+ScriptChat automatically converts your tool definitions to each provider's format:
+
+- **Anthropic**: `parameters` → `input_schema`
+- **OpenAI/DeepSeek/Kimi**: Wrapped in `{"type": "function", "function": {...}}`
+- **Ollama**: Same as OpenAI format
 
 ### Token Estimation
 

@@ -245,6 +245,24 @@ COMMAND_REGISTRY = {
         "description": "Show all tags on the current conversation.",
         "examples": ["/tags"],
     },
+    # Tools
+    "tool": {
+        "category": "Tools",
+        "usage": "/tool <subcommand> [args]",
+        "description": "Manage tool calling. Subcommands: add, list, enable, disable, show, remove, load.",
+        "examples": [
+            "/tool add get_weather '{\"description\": \"Get weather\", \"parameters\": {...}}'",
+            "/tool add --file tools/weather.json",
+            "/tool load tools/",
+            "/tool list",
+            "/tool enable get_weather",
+            "/tool disable get_weather",
+            "/tool enable *",
+            "/tool show get_weather",
+            "/tool remove get_weather",
+            "/tool remove *"
+        ],
+    },
     # Messaging
     "send": {
         "category": "Messaging",
@@ -1036,7 +1054,6 @@ def _display_conversation_messages(
 
     # Format output
     if format_type == 'json':
-        import json
         messages_data = []
         for idx, msg in enumerate(display_messages, start=1):
             msg_dict = {
@@ -2309,6 +2326,340 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             saved_note = " (not saved)"
         return CommandResult(message=f"Tag removed: {key}{saved_note}")
 
+    elif command == 'tool':
+        # Tool calling management
+        if len(parts) < 2:
+            return CommandResult(message="Usage: /tool <subcommand> [args]\nSubcommands: add, list, enable, disable, show, remove, load")
+
+        arg_str = parts[1].strip()
+        subcommand_parts = arg_str.split(maxsplit=1)
+        subcommand = subcommand_parts[0].lower()
+        subcommand_args = subcommand_parts[1] if len(subcommand_parts) > 1 else ""
+
+        if subcommand == 'add':
+            # /tool add [--file <path>] <name> <schema-json>
+            # or /tool add --file <path>
+            if not subcommand_args:
+                return CommandResult(message="Usage: /tool add [--file <path>] <name> <schema-json>")
+
+            if subcommand_args.startswith('--file '):
+                # Load from file
+                file_path_str = subcommand_args[7:].strip()
+                file_path = Path(file_path_str).expanduser()
+                try:
+                    schema_json = file_path.read_text(encoding='utf-8')
+                    schema = json.loads(schema_json)
+
+                    # Extract name from schema or filename
+                    if 'name' in schema:
+                        tool_name = schema['name']
+                    else:
+                        tool_name = file_path.stem
+
+                    # Validate schema has required fields
+                    if 'description' not in schema and 'name' not in schema:
+                        return CommandResult(message="Tool schema must have 'name' and 'description' fields")
+
+                    # Store tool definition
+                    state.current_conversation.tool_definitions[tool_name] = {
+                        'schema': schema,
+                        'enabled': True
+                    }
+
+                    # Auto-save if conversation has an ID
+                    saved_note = ""
+                    if state.current_conversation.id:
+                        try:
+                            save_conversation(
+                                state.conversations_root,
+                                state.current_conversation,
+                                system_prompt=state.current_conversation.system_prompt
+                            )
+                            saved_note = " (saved)"
+                        except Exception:
+                            saved_note = " (not saved)"
+
+                    return CommandResult(message=f"Tool added: {tool_name}{saved_note}")
+
+                except FileNotFoundError:
+                    return CommandResult(message=f"File not found: {file_path_str}")
+                except json.JSONDecodeError as e:
+                    return CommandResult(message=f"Invalid JSON in file: {e}")
+                except Exception as e:
+                    return CommandResult(message=f"Error loading tool: {e}")
+            else:
+                # Inline JSON: /tool add <name> <json>
+                add_parts = subcommand_args.split(maxsplit=1)
+                if len(add_parts) < 2:
+                    return CommandResult(message="Usage: /tool add <name> <schema-json>")
+
+                tool_name = add_parts[0]
+                schema_json = add_parts[1]
+
+                try:
+                    schema = json.loads(schema_json)
+
+                    # Add name to schema if not present
+                    if 'name' not in schema:
+                        schema['name'] = tool_name
+
+                    # Store tool definition
+                    state.current_conversation.tool_definitions[tool_name] = {
+                        'schema': schema,
+                        'enabled': True
+                    }
+
+                    # Auto-save if conversation has an ID
+                    saved_note = ""
+                    if state.current_conversation.id:
+                        try:
+                            save_conversation(
+                                state.conversations_root,
+                                state.current_conversation,
+                                system_prompt=state.current_conversation.system_prompt
+                            )
+                            saved_note = " (saved)"
+                        except Exception:
+                            saved_note = " (not saved)"
+
+                    return CommandResult(message=f"Tool added: {tool_name}{saved_note}")
+
+                except json.JSONDecodeError as e:
+                    return CommandResult(message=f"Invalid JSON: {e}")
+                except Exception as e:
+                    return CommandResult(message=f"Error adding tool: {e}")
+
+        elif subcommand == 'load':
+            # /tool load <directory>
+            if not subcommand_args:
+                return CommandResult(message="Usage: /tool load <directory>")
+
+            dir_path = Path(subcommand_args).expanduser()
+            if not dir_path.exists():
+                return CommandResult(message=f"Directory not found: {subcommand_args}")
+            if not dir_path.is_dir():
+                return CommandResult(message=f"Not a directory: {subcommand_args}")
+
+            # Load all .json files in directory
+            loaded_count = 0
+            errors = []
+            for json_file in dir_path.glob('*.json'):
+                try:
+                    schema_json = json_file.read_text(encoding='utf-8')
+                    schema = json.loads(schema_json)
+
+                    # Extract name from schema or filename
+                    if 'name' in schema:
+                        tool_name = schema['name']
+                    else:
+                        tool_name = json_file.stem
+
+                    # Store tool definition
+                    state.current_conversation.tool_definitions[tool_name] = {
+                        'schema': schema,
+                        'enabled': True
+                    }
+                    loaded_count += 1
+
+                except Exception as e:
+                    errors.append(f"{json_file.name}: {e}")
+
+            # Auto-save if conversation has an ID
+            saved_note = ""
+            if loaded_count > 0 and state.current_conversation.id:
+                try:
+                    save_conversation(
+                        state.conversations_root,
+                        state.current_conversation,
+                        system_prompt=state.current_conversation.system_prompt
+                    )
+                    saved_note = " (saved)"
+                except Exception:
+                    saved_note = " (not saved)"
+
+            msg_parts = [f"Loaded {loaded_count} tool(s){saved_note}"]
+            if errors:
+                msg_parts.append("Errors:")
+                msg_parts.extend(f"  {err}" for err in errors)
+
+            return CommandResult(message="\n".join(msg_parts))
+
+        elif subcommand == 'list':
+            # /tool list
+            tools = state.current_conversation.tool_definitions
+            if not tools:
+                return CommandResult(message="No tools defined.")
+
+            lines = ["Tools:"]
+            for name, tool_data in sorted(tools.items()):
+                enabled = tool_data.get('enabled', True)
+                status = "enabled" if enabled else "disabled"
+                schema = tool_data.get('schema', {})
+                desc = schema.get('description', '(no description)')
+                lines.append(f"  {name} ({status}) - {desc}")
+
+            return CommandResult(message="\n".join(lines))
+
+        elif subcommand == 'enable':
+            # /tool enable <name|*>
+            if not subcommand_args:
+                return CommandResult(message="Usage: /tool enable <name|*>")
+
+            if subcommand_args == '*':
+                # Enable all tools
+                count = 0
+                for tool_name in state.current_conversation.tool_definitions:
+                    state.current_conversation.tool_definitions[tool_name]['enabled'] = True
+                    count += 1
+
+                saved_note = ""
+                if count > 0 and state.current_conversation.id:
+                    try:
+                        save_conversation(
+                            state.conversations_root,
+                            state.current_conversation,
+                            system_prompt=state.current_conversation.system_prompt
+                        )
+                        saved_note = " (saved)"
+                    except Exception:
+                        saved_note = " (not saved)"
+
+                return CommandResult(message=f"Enabled {count} tool(s){saved_note}")
+            else:
+                # Enable specific tool
+                tool_name = subcommand_args
+                if tool_name not in state.current_conversation.tool_definitions:
+                    return CommandResult(message=f"Tool not found: {tool_name}")
+
+                state.current_conversation.tool_definitions[tool_name]['enabled'] = True
+
+                saved_note = ""
+                if state.current_conversation.id:
+                    try:
+                        save_conversation(
+                            state.conversations_root,
+                            state.current_conversation,
+                            system_prompt=state.current_conversation.system_prompt
+                        )
+                        saved_note = " (saved)"
+                    except Exception:
+                        saved_note = " (not saved)"
+
+                return CommandResult(message=f"Tool enabled: {tool_name}{saved_note}")
+
+        elif subcommand == 'disable':
+            # /tool disable <name|*>
+            if not subcommand_args:
+                return CommandResult(message="Usage: /tool disable <name|*>")
+
+            if subcommand_args == '*':
+                # Disable all tools
+                count = 0
+                for tool_name in state.current_conversation.tool_definitions:
+                    state.current_conversation.tool_definitions[tool_name]['enabled'] = False
+                    count += 1
+
+                saved_note = ""
+                if count > 0 and state.current_conversation.id:
+                    try:
+                        save_conversation(
+                            state.conversations_root,
+                            state.current_conversation,
+                            system_prompt=state.current_conversation.system_prompt
+                        )
+                        saved_note = " (saved)"
+                    except Exception:
+                        saved_note = " (not saved)"
+
+                return CommandResult(message=f"Disabled {count} tool(s){saved_note}")
+            else:
+                # Disable specific tool
+                tool_name = subcommand_args
+                if tool_name not in state.current_conversation.tool_definitions:
+                    return CommandResult(message=f"Tool not found: {tool_name}")
+
+                state.current_conversation.tool_definitions[tool_name]['enabled'] = False
+
+                saved_note = ""
+                if state.current_conversation.id:
+                    try:
+                        save_conversation(
+                            state.conversations_root,
+                            state.current_conversation,
+                            system_prompt=state.current_conversation.system_prompt
+                        )
+                        saved_note = " (saved)"
+                    except Exception:
+                        saved_note = " (not saved)"
+
+                return CommandResult(message=f"Tool disabled: {tool_name}{saved_note}")
+
+        elif subcommand == 'show':
+            # /tool show <name>
+            if not subcommand_args:
+                return CommandResult(message="Usage: /tool show <name>")
+
+            tool_name = subcommand_args
+            if tool_name not in state.current_conversation.tool_definitions:
+                return CommandResult(message=f"Tool not found: {tool_name}")
+
+            tool_data = state.current_conversation.tool_definitions[tool_name]
+            schema = tool_data.get('schema', {})
+            enabled = tool_data.get('enabled', True)
+
+            schema_json = json.dumps(schema, indent=2)
+            status = "enabled" if enabled else "disabled"
+
+            return CommandResult(message=f"Tool: {tool_name} ({status})\n\n{schema_json}")
+
+        elif subcommand == 'remove':
+            # /tool remove <name|*>
+            if not subcommand_args:
+                return CommandResult(message="Usage: /tool remove <name|*>")
+
+            if subcommand_args == '*':
+                # Remove all tools
+                count = len(state.current_conversation.tool_definitions)
+                state.current_conversation.tool_definitions.clear()
+
+                saved_note = ""
+                if count > 0 and state.current_conversation.id:
+                    try:
+                        save_conversation(
+                            state.conversations_root,
+                            state.current_conversation,
+                            system_prompt=state.current_conversation.system_prompt
+                        )
+                        saved_note = " (saved)"
+                    except Exception:
+                        saved_note = " (not saved)"
+
+                return CommandResult(message=f"Removed {count} tool(s){saved_note}")
+            else:
+                # Remove specific tool
+                tool_name = subcommand_args
+                if tool_name not in state.current_conversation.tool_definitions:
+                    return CommandResult(message=f"Tool not found: {tool_name}")
+
+                del state.current_conversation.tool_definitions[tool_name]
+
+                saved_note = ""
+                if state.current_conversation.id:
+                    try:
+                        save_conversation(
+                            state.conversations_root,
+                            state.current_conversation,
+                            system_prompt=state.current_conversation.system_prompt
+                        )
+                        saved_note = " (saved)"
+                    except Exception:
+                        saved_note = " (not saved)"
+
+                return CommandResult(message=f"Tool removed: {tool_name}{saved_note}")
+
+        else:
+            return CommandResult(message=f"Unknown subcommand: {subcommand}\nValid subcommands: add, list, enable, disable, show, remove, load")
+
     elif command == 'undo':
         count = 1
         if len(parts) > 1 and parts[1].strip():
@@ -2635,7 +2986,6 @@ SUMMARY:"""
                     if d.is_dir():
                         meta_path = d / "meta.json"
                         if meta_path.exists():
-                            import json
                             meta = json.loads(meta_path.read_text())
                             if meta.get("parent_id") == convo.id:
                                 child_count += 1

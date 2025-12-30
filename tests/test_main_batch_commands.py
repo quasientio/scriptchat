@@ -428,6 +428,151 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
         # Should report error
         self.assertIn("No assistant response", output)
 
+    def test_tool_command_batch_mode(self):
+        """Test /tool command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Create a tool definition file
+            tool_file = Path(tmpdir) / "test_tool.json"
+            tool_file.write_text('{"name": "test_tool", "description": "Test", "parameters": {"type": "object", "properties": {}}}')
+
+            # Add tool from file
+            handle_batch_command(f"/tool add --file {tool_file}", state, 1)
+            output1 = buf.getvalue()
+            self.assertIn("Tool added: test_tool", output1)
+
+            # List tools
+            buf.truncate(0)
+            buf.seek(0)
+            handle_batch_command("/tool list", state, 2)
+            output2 = buf.getvalue()
+            self.assertIn("test_tool", output2)
+            self.assertIn("enabled", output2)
+
+            # Verify tool is in conversation
+            self.assertIn("test_tool", state.current_conversation.tool_definitions)
+
+            # Remove tool
+            buf.truncate(0)
+            buf.seek(0)
+            handle_batch_command("/tool remove test_tool", state, 3)
+            output3 = buf.getvalue()
+            self.assertIn("Tool removed: test_tool", output3)
+
+            # Verify tool is removed
+            self.assertNotIn("test_tool", state.current_conversation.tool_definitions)
+
+
+class NewlyAddedBatchCommands(unittest.TestCase):
+    """Tests for newly added batch mode commands (meta-test driven)."""
+
+    def test_tags_command_batch_mode(self):
+        """Test /tags command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Add some tags first (use .tags not .metadata_tags)
+            state.current_conversation.tags = {"env": "test", "priority": "high"}
+
+            # Run /tags
+            handle_batch_command("/tags", state, 1)
+            output = buf.getvalue()
+            self.assertIn("env", output)
+            self.assertIn("test", output)
+
+    def test_untag_command_batch_mode(self):
+        """Test /untag command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Add a tag first (use .tags not .metadata_tags)
+            state.current_conversation.tags = {"test_key": "test_value"}
+
+            # Untag it
+            handle_batch_command("/untag test_key", state, 1)
+            output = buf.getvalue()
+            self.assertIn("Tag removed", output)
+            self.assertNotIn("test_key", state.current_conversation.tags)
+
+    def test_unfile_command_batch_mode(self):
+        """Test /unfile command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Register a file first (use dict format with full_path)
+            test_file = Path(tmpdir) / "test.txt"
+            test_file.write_text("test content")
+            state.file_registry["test.txt"] = {
+                "full_path": str(test_file),
+                "tokens": 10
+            }
+
+            # Unfile it
+            handle_batch_command("/unfile test.txt", state, 1)
+            output = buf.getvalue()
+            self.assertIn("Unregistered", output)
+            self.assertNotIn("test.txt", state.file_registry)
+
+    def test_usage_command_batch_mode(self):
+        """Test /usage command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Set some token usage
+            state.current_conversation.tokens_in = 100
+            state.current_conversation.tokens_out = 50
+
+            # Run /usage
+            handle_batch_command("/usage", state, 1)
+            output = buf.getvalue()
+            # Should show some usage info
+            self.assertTrue(len(output) > 0)
+
+    def test_thinking_command_batch_mode(self):
+        """Test /thinking command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Run /thinking
+            handle_batch_command("/thinking", state, 1)
+            output = buf.getvalue()
+            # Should display thinking blocks or message
+            self.assertTrue(len(output) > 0)
+
+    def test_models_command_batch_mode(self):
+        """Test /models command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Run /models
+            handle_batch_command("/models", state, 1)
+            output = buf.getvalue()
+            # Should list models
+            self.assertIn("llama3", output)
+
+    def test_keys_command_batch_mode(self):
+        """Test /keys command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Run /keys
+            handle_batch_command("/keys", state, 1)
+            output = buf.getvalue()
+            # Should show some output
+            self.assertTrue(len(output) > 0)
+
+    def test_examples_command_batch_mode(self):
+        """Test /examples command works in batch mode."""
+        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+            state = make_state(Path(tmpdir))
+
+            # Run /examples for a command
+            handle_batch_command("/examples model", state, 1)
+            output = buf.getvalue()
+            # Should show examples
+            self.assertTrue(len(output) > 0)
+
 
 if __name__ == "__main__":
     unittest.main()

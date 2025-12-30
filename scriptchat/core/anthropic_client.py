@@ -125,6 +125,41 @@ class AnthropicChatClient:
         if system_text:
             payload["system"] = system_text
 
+        # Add tools if defined and enabled
+        enabled_tools = []
+        for tool_name, tool_data in convo.tool_definitions.items():
+            if not tool_data.get('enabled', True):
+                continue
+
+            schema = tool_data.get('schema', {})
+            if not schema:
+                logger.warning(f"Tool '{tool_name}' has empty schema, skipping")
+                continue
+
+            tool_def_name = schema.get('name', tool_name)
+            if not tool_def_name:
+                logger.warning(f"Tool '{tool_name}' has no name in schema, skipping")
+                continue
+
+            # Convert to Anthropic format: parameters -> input_schema
+            tool_def = {
+                "name": tool_def_name,
+                "description": schema.get('description', '')
+            }
+            # Anthropic uses 'input_schema' instead of 'parameters'
+            if 'parameters' in schema:
+                tool_def['input_schema'] = schema['parameters']
+            elif 'input_schema' in schema:
+                tool_def['input_schema'] = schema['input_schema']
+            else:
+                # Default empty schema
+                tool_def['input_schema'] = {"type": "object", "properties": {}}
+
+            enabled_tools.append(tool_def)
+
+        if enabled_tools:
+            payload["tools"] = enabled_tools
+
         # Handle extended thinking
         thinking_budget = self._get_thinking_budget(convo)
         if thinking_budget:
@@ -300,6 +335,7 @@ class AnthropicChatClient:
         total_output_tokens = 0
         current_event = None
         thinking_content = ""  # Accumulate thinking blocks
+        current_tool_use = None  # Track current tool use block being built
 
         for line in resp.iter_lines(decode_unicode=True):
             if not line:
@@ -330,7 +366,16 @@ class AnthropicChatClient:
             elif event_type == 'content_block_start':
                 # Log content block starts to identify thinking blocks
                 block = data.get('content_block', {})
-                logger.debug("content_block_start type=%s", block.get('type'))
+                block_type = block.get('type')
+                logger.debug("content_block_start type=%s", block_type)
+
+                # Start tracking tool use block
+                if block_type == 'tool_use':
+                    current_tool_use = {
+                        'name': block.get('name'),
+                        'id': block.get('id'),
+                        'input': ''  # Will accumulate JSON deltas
+                    }
 
             elif event_type == 'content_block_delta':
                 # Text content delta
@@ -360,6 +405,34 @@ class AnthropicChatClient:
                                 on_chunk(assistant_msg.content)
                             except Exception:
                                 pass
+                # Handle tool use input deltas
+                elif delta_type == 'input_json_delta':
+                    if current_tool_use is not None:
+                        partial_json = delta.get('partial_json', '')
+                        current_tool_use['input'] += partial_json
+
+            elif event_type == 'content_block_stop':
+                # Finalize tool use block if we were building one
+                if current_tool_use is not None:
+                    name = current_tool_use.get('name')
+                    input_json = current_tool_use.get('input', '')
+                    if name:
+                        tool_call_text = f"[Calling tool: {name}"
+                        if input_json:
+                            try:
+                                # Parse and re-serialize for clean formatting
+                                tool_input = json.loads(input_json)
+                                tool_call_text += f" with arguments: {json.dumps(tool_input)}"
+                            except:
+                                tool_call_text += f" with arguments: {input_json}"
+                        tool_call_text += "]\n"
+                        assistant_msg.content += tool_call_text
+                        if on_chunk:
+                            try:
+                                on_chunk(assistant_msg.content)
+                            except Exception:
+                                pass
+                    current_tool_use = None
 
             elif event_type == 'message_delta':
                 # Final usage stats
@@ -406,10 +479,25 @@ class AnthropicChatClient:
         thinking_parts = []
 
         for block in content_blocks:
-            if block.get('type') == 'text':
+            block_type = block.get('type')
+
+            if block_type == 'text':
                 text_parts.append(block.get('text', ''))
-            elif block.get('type') == 'thinking':
+            elif block_type == 'thinking':
                 thinking_parts.append(block.get('thinking', ''))
+            elif block_type == 'tool_use':
+                # Handle tool calls
+                name = block.get('name')
+                tool_input = block.get('input', {})
+                if name:
+                    tool_call_text = f"[Calling tool: {name}"
+                    if tool_input:
+                        try:
+                            tool_call_text += f" with arguments: {json.dumps(tool_input)}"
+                        except:
+                            tool_call_text += f" with arguments: {tool_input}"
+                    tool_call_text += "]"
+                    text_parts.append(tool_call_text)
 
         thinking = ''.join(thinking_parts) if thinking_parts else None
         return ''.join(text_parts), thinking

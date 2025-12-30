@@ -242,6 +242,95 @@ class OllamaClientTests(unittest.TestCase):
             result = check_ollama_running("http://localhost:11434/api")
             self.assertFalse(result)
 
+    @patch('scriptchat.core.ollama_client.check_ollama_running', return_value=True)
+    def test_chat_with_tools_uses_openai_format(self, mock_check):
+        """Test that tools are sent in OpenAI format (type: function, function: {...})."""
+        cfg = self.make_config()
+        client = OllamaChatClient(cfg, "http://localhost:11434/api", interactive=False)
+
+        # Create conversation with tool definitions
+        convo = Conversation(
+            id=None,
+            provider_id="ollama",
+            model_name="llama3",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
+            tool_definitions={
+                "get_weather": {
+                    "enabled": True,
+                    "schema": {
+                        "name": "get_weather",
+                        "description": "Get current weather for a city",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "city": {"type": "string", "description": "City name"},
+                                "unit": {"type": "string", "enum": ["c", "f"]}
+                            },
+                            "required": ["city"]
+                        }
+                    }
+                },
+                "disabled_tool": {
+                    "enabled": False,
+                    "schema": {
+                        "name": "disabled_tool",
+                        "description": "This should not be sent",
+                        "parameters": {"type": "object", "properties": {}}
+                    }
+                }
+            }
+        )
+
+        class FakeResponse:
+            status_code = 200
+            reason = "OK"
+
+            def json(self):
+                return {
+                    "message": {"content": "I'll check the weather"},
+                    "prompt_eval_count": 15,
+                    "eval_count": 8,
+                }
+
+            def raise_for_status(self):
+                return None
+
+        class FakeSession:
+            def __init__(self):
+                self.posts = []
+
+            def post(self, url, json=None, timeout=None, stream=False):
+                self.posts.append({"url": url, "json": json, "timeout": timeout, "stream": stream})
+                return FakeResponse()
+
+        client.session = FakeSession()
+        client.chat(convo, "What's the weather?", streaming=False)
+
+        # Verify tools were sent in the request
+        payload = client.session.posts[0]["json"]
+        self.assertIn("tools", payload)
+        self.assertEqual(len(payload["tools"]), 1)  # Only enabled tool
+
+        # Verify OpenAI format
+        tool = payload["tools"][0]
+        self.assertEqual(tool["type"], "function")
+        self.assertIn("function", tool)
+
+        # Verify function details
+        func = tool["function"]
+        self.assertEqual(func["name"], "get_weather")
+        self.assertEqual(func["description"], "Get current weather for a city")
+        self.assertIn("parameters", func)
+
+        # Verify parameters schema
+        params = func["parameters"]
+        self.assertEqual(params["type"], "object")
+        self.assertIn("city", params["properties"])
+        self.assertEqual(params["required"], ["city"])
+
 
 if __name__ == "__main__":
     unittest.main()

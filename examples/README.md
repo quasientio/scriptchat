@@ -21,6 +21,7 @@ These examples are designed to run non-interactively via `--run` or stdin.
 | File | Description | Key Commands |
 |------|-------------|--------------|
 | [quickstart.sc](quickstart.sc) | Simple test to verify ScriptChat is working | /model, /assert, /echo |
+| [tool-calling.sc](tool-calling.sc) | Tool calling demonstration with weather and calculator tools | /tool, /system, /assert |
 | [ci-prompt-testing.sc](ci-prompt-testing.sc) | Automated prompt regression testing | /assert, /assert-not, /temp |
 | [batch-testing.sc](batch-testing.sc) | Parameterized testing with model comparison | ${VAR}, /model, /assert, /save |
 | [security-audit.sc](security-audit.sc) | Security vulnerability scanner for code files | /file, ${VAR}, /assert-not |
@@ -109,6 +110,17 @@ examples/files/
 
 - `app.py` is used by `security-audit.sc` to demonstrate vulnerability scanning
 - `src/` and `tests/` are used by `code-review.sc` for file-based code review
+
+The `tools/` subdirectory contains tool definition files for tool calling examples:
+
+```
+examples/tools/
+├── get_weather.json       # Weather lookup tool definition
+└── calculate.json         # Mathematical calculator tool definition
+```
+
+- Used by `tool-calling.sc` to demonstrate tool calling functionality
+- Tool definitions use OpenAI-style JSON schema format
 
 ## Tips
 
