@@ -8,6 +8,7 @@
 
 # Set low temperature for consistent outputs
 /temp 0.1
+/assert-output Temperature set to 0.10
 
 # ===========================================
 # Test 1: Math explanation
@@ -15,6 +16,7 @@
 /echo === Test 1: Math Explanation ===
 
 /prompt You are a math tutor. Give clear, concise explanations.
+/assert-output System prompt set
 
 Explain the Pythagorean theorem in one sentence.
 
@@ -28,7 +30,9 @@ Explain the Pythagorean theorem in one sentence.
 /echo === Test 2: Code Generation ===
 
 /prompt clear
+/assert-output System prompt cleared
 /prompt You are a Python developer. Write only code, no explanations.
+/assert-output System prompt set
 
 Write a Python function to check if a number is prime.
 
@@ -44,6 +48,7 @@ Write a Python function to check if a number is prime.
 /echo === Test 3: Summarization ===
 
 /prompt You are a technical summarizer. Be concise.
+/assert-output System prompt set
 
 Summarize in one short (< 8 words) sentence: Python is a high-level, interpreted programming language known for its simple syntax and readability.
 

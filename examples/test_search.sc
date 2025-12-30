@@ -17,5 +17,8 @@ How do I handle exceptions in Python code?
 /echo Testing search - in interactive mode, this would show a menu
 
 # Note: /search doesn't work in batch mode (needs UI interaction)
-# But we can verify command recognition
+# But we can verify command recognition and help text
 /help search
+/assert-output /search
+/assert-output pattern
+/assert-output conversation

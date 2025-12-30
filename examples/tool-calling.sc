@@ -15,6 +15,11 @@
 # ScriptChat does not automatically execute the tools.
 
 /log-level DEBUG
+/echo Model: ${MODEL}
+
+# Select model and set temperature for reproducibility
+/model ${MODEL}
+/temp 0.2
 
 /echo === Tool Calling Example ===
 /echo
@@ -30,6 +35,10 @@
 
 # Verify tools are loaded
 /tool list
+
+# Assert both tools are present and enabled
+/assert-output get_weather.*\(enabled\)
+/assert-output calculate.*\(enabled\)
 
 /echo
 /echo === Tools loaded successfully ===
@@ -105,17 +114,13 @@ What's the weather in Paris, and also calculate what 15 to the power of 3 equals
 
 # Disable calculator tool
 /tool disable calculate
+
 /tool list
 
-# Ask a calculation question - model shouldn't use disabled tool
-What is 99 + 1?
-
-# Model should either calculate directly or mention tool is unavailable
-# Should NOT indicate it's calling the calculate tool
-/assert-not calculate.*tool|function.*calculate
-
-/echo ✓ Model respected disabled tool
-/echo
+# Assert get_weather is still enabled, calculate is disabled
+/assert-output get_weather.*\(enabled\)
+/assert-output calculate.*\(disabled\)
+/assert-output-not calculate.*\(enabled\)
 
 # Re-enable for cleanup
 /tool enable calculate
@@ -129,6 +134,11 @@ What is 99 + 1?
 # Remove all tools
 /tool remove *
 /tool list
+
+# Assert no tools remain
+/assert-output No tools defined
+/assert-output-not get_weather
+/assert-output-not calculate
 
 # Verify no tools remain
 /echo All tools removed successfully

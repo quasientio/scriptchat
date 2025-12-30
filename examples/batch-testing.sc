@@ -21,7 +21,9 @@
 
 # Select model and set temperature for reproducibility
 /model ${MODEL}
+/assert-output Switched to model
 /temp 0.2
+/assert-output Temperature set to 0.20
 
 # ===========================================
 # Test 1: Code generation
@@ -58,6 +60,8 @@ What is 2 + 2?
 # Save and export results
 # ===========================================
 /save ${LANGUAGE}-${MODEL}
+/assert-output Conversation saved
 /export json
+/assert-output Exported to
 
 /echo === Tests complete for ${LANGUAGE} on ${MODEL} ===
