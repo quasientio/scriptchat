@@ -537,6 +537,31 @@ For maximum compatibility across providers, use these JSON Schema features:
 - Common keywords: `properties`, `required`, `enum`, `description`
 - Avoid: `oneOf`, `anyOf`, `allOf`, complex `$ref`, `patternProperties`
 
+#### Tool Call Display Format
+
+When a model requests a tool call, ScriptChat displays it in the conversation using a standardized format:
+
+```
+[Calling tool: <tool_name> with arguments: <json_arguments>]
+```
+
+**Examples:**
+
+```
+[Calling tool: get_weather with arguments: {"city": "San Francisco", "unit": "f"}]
+```
+
+```
+[Calling tool: query_codebase with arguments: {"query": "Find database connection logic"}]
+```
+
+**Important Notes:**
+- This is ScriptChat's **display format only** - not the raw API format from the provider
+- The format is **consistent across all providers** (Anthropic, OpenAI, Ollama, etc.)
+- Multiple tool calls appear on separate lines in the same assistant response
+- The `arguments` are displayed as compact JSON (no pretty-printing)
+- **ScriptChat does not execute tools** - it only displays the model's request. You must handle execution externally.
+
 #### Per-Provider Format
 
 ScriptChat automatically converts your tool definitions to each provider's format:
