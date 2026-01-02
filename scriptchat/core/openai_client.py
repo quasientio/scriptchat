@@ -149,11 +149,13 @@ class OpenAIChatClient:
 
         # Use Responses API only if:
         # 1. Explicitly configured via api_format="responses", OR
-        # 2. Using a reasoning model (has reasoning_level set)
-        # Otherwise default to Chat Completions API (more widely supported, includes tools)
+        # 2. Default for OpenAI provider when api_format is not explicitly set
+        # Otherwise use Chat Completions API (respecting explicit api_format="chat")
+        # Note: Some providers (like Fireworks) support reasoning_effort in Chat Completions
+        # but don't support Responses API, so we must respect their api_format setting
         use_responses_api = (
             self.provider.api_format == "responses" or
-            getattr(convo, "reasoning_level", None) is not None
+            (self.provider.api_format is None and self.provider.id == "openai")
         )
 
         # Build messages array, filtering out display-only messages
@@ -515,6 +517,9 @@ class OpenAIChatClient:
             event_type = data.get("type") or data.get("object")
             if event_type and logger.isEnabledFor(logging.DEBUG):
                 logger.debug("Stream event type: %s", event_type)
+                # Log full response object for completed/error events to debug empty responses
+                if event_type in ("response.completed", "response.failed", "error"):
+                    logger.debug("Full event data: %s", json.dumps(data, indent=2))
 
             if "choices" in data and data["choices"]:
                 delta = data["choices"][0].get("delta", {})
@@ -572,6 +577,8 @@ class OpenAIChatClient:
                 if responses_reasoning:
                     thinking_content += responses_reasoning
                 usage = data.get("usage") or {}
+                if usage and logger.isEnabledFor(logging.DEBUG):
+                    logger.debug("Responses API usage in stream: %s", usage)
                 total_prompt += usage.get("input_tokens", 0)
                 total_completion += usage.get("output_tokens", 0)
                 if usage:
@@ -655,7 +662,9 @@ class OpenAIChatClient:
             logger.warning("Both content and thinking are empty after processing")
 
         # Log first 200 chars of content to help identify thinking markers
-        logger.debug("Final content starts with: %r", assistant_msg.content[:200] if len(assistant_msg.content) > 200 else assistant_msg.content)
+        logger.debug("Final content length: %d chars, starts with: %r",
+                    len(assistant_msg.content),
+                    assistant_msg.content[:200] if len(assistant_msg.content) > 200 else assistant_msg.content)
 
         return assistant_msg.content
 
@@ -665,7 +674,7 @@ class OpenAIChatClient:
         resp = None
         try:
             logger.debug(
-                "POST %s model=%s stream=%s messages=%s reasoning=%s reasoning_effort=%s temp=%s",
+                "POST %s model=%s stream=%s messages=%s reasoning=%s reasoning_effort=%s temp=%s max_tokens=%s",
                 url,
                 payload.get("model"),
                 payload.get("stream"),
@@ -673,6 +682,7 @@ class OpenAIChatClient:
                 payload.get("reasoning"),
                 payload.get("reasoning_effort"),
                 payload.get("temperature"),
+                payload.get("max_tokens"),
             )
             send_payload = dict(payload)
             send_payload.pop("_convo_ref", None)
