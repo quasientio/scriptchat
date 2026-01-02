@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 from .core.config import load_config
-from .core.conversations import Conversation, Message, save_conversation
+from .core.conversations import Conversation, Message, save_conversation, list_conversations, load_conversation
 from .core.exports import (
     export_conversation_md,
     export_conversation_json,
@@ -342,6 +342,92 @@ def handle_batch_command(
             print(f"[{line_num}] Error importing: {e}")
         return True, None, None
 
+    if command == 'open':
+        # Parse --archived and --idx flags
+        from_archived = False
+        idx = None
+        arg_parts = args.split() if args else []
+        remaining_args = []
+        i = 0
+        while i < len(arg_parts):
+            arg = arg_parts[i]
+            if arg == "--archived":
+                from_archived = True
+                i += 1
+            elif arg == "--idx":
+                if i + 1 >= len(arg_parts):
+                    print(f"[{line_num}] Error: --idx requires an index argument")
+                    return True, None, None
+                try:
+                    idx = int(arg_parts[i + 1])
+                except ValueError:
+                    print(f"[{line_num}] Error: Invalid index '{arg_parts[i + 1]}' (must be an integer)")
+                    return True, None, None
+                i += 2
+            else:
+                remaining_args.append(arg)
+                i += 1
+
+        # Reconstruct remaining args (conversation name if provided)
+        name_arg = " ".join(remaining_args) if remaining_args else ""
+
+        # In batch mode, we require either --idx or a name
+        if idx is None and not name_arg:
+            print(f"[{line_num}] Error: /open requires a conversation name or --idx N in batch mode")
+            return True, None, None
+
+        filter_mode = "archived" if from_archived else "active"
+        summaries = list_conversations(state.conversations_root, filter=filter_mode)
+        label = "archived" if from_archived else "saved"
+
+        if not summaries:
+            print(f"[{line_num}] No {label} conversations found")
+            return True, None, None
+
+        # Open by index if --idx is provided
+        if idx is not None:
+            if idx < 0 or idx >= len(summaries):
+                print(f"[{line_num}] Error: Index {idx} out of range (0-{len(summaries)-1})")
+                return True, None, None
+            target = summaries[idx].dir_name
+            display = summaries[idx].display_name
+        else:
+            # Open by name
+            matches = []
+            for s in summaries:
+                if s.display_name == name_arg or s.dir_name == name_arg or name_arg in s.display_name or name_arg in s.dir_name:
+                    matches.append(s)
+
+            if len(matches) == 0:
+                print(f"[{line_num}] Error: Conversation not found: {name_arg}")
+                return True, None, None
+            if len(matches) > 1:
+                match_names = [m.display_name for m in matches[:5]]
+                hint = ", ".join(match_names)
+                if len(matches) > 5:
+                    hint += f", ... ({len(matches)} total)"
+                print(f"[{line_num}] Error: Multiple conversations match '{name_arg}': {hint}")
+                return True, None, None
+
+            target = matches[0].dir_name
+            display = matches[0].display_name
+
+        # Load conversation (from archive if needed)
+        try:
+            conversation = load_conversation(
+                state.conversations_root,
+                target,
+                from_archive=from_archived
+            )
+            state.current_conversation = conversation
+            # Rehydrate file registry for placeholder expansion
+            state.file_registry = getattr(conversation, "file_registry", {})
+            state.folder_registry = getattr(conversation, "folder_registry", {})
+            print(f"[{line_num}] Opened: {display}")
+        except Exception as e:
+            print(f"[{line_num}] Error opening conversation: {e}")
+        return True, None, None
+
     if command == 'profile':
         result = handle_command(line, state)
         if result.message:
@@ -540,7 +626,7 @@ def handle_batch_command(
         return True, result.resend_message if command == 'retry' else None, None
 
     print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /unfile, /stream, /prompt, /save, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-output, /assert-output-not, /assert-json, /undo, /retry, /tag, /tags, /untag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /cat, /tokens, /usage, /help, /preset, /tool, /thinking, /models, /keys, /examples, /reason")
+    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /unfile, /stream, /prompt, /save, /open, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-output, /assert-output-not, /assert-json, /undo, /retry, /tag, /tags, /untag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /cat, /tokens, /usage, /help, /preset, /tool, /thinking, /models, /keys, /examples, /reason")
     return True, None, None
 
 

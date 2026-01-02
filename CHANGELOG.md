@@ -17,6 +17,15 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **`/open` command now available in batch mode** for multi-turn conversations across process invocations
+  - Essential for external applications that call scriptchat as a subprocess
+  - Open by name: `/open my-conversation`
+  - Open by index: `/open --idx 0` (from `/chats` listing)
+  - Open from archive: `/open --archived my-conversation`
+  - Supports partial name matching (display name or directory name)
+  - Restores conversation state including tool definitions and file registries
+  - Use case: After `/new` and `/save`, subsequent invocations can `/open` to continue dialogue
+  - Note: Interactive menu not available in batch mode - name or `--idx` must be provided
 - **Command output assertions** for testing command results in batch scripts
   - `/assert-output <pattern>` - Assert last command output contains pattern (regex or substring)
   - `/assert-output-not <pattern>` - Assert last command output does NOT contain pattern
@@ -73,6 +82,12 @@ Types of changes:
   - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
 
 ### Fixed
+- **Reasoning models on Fireworks now work correctly** - Fixed regression where `api_format="chat"` was ignored for models with `reasoning_levels` configured
+  - Affected models: `kimi-k2-thinking`, `gpt-oss-120b`, `deepseek-v3p2` on Fireworks
+  - Bug introduced in tool calling feature (commit e0bb1f0e) which forced Responses API for all reasoning models
+  - Now respects explicit `api_format` setting: providers with `api_format="chat"` use Chat Completions API with `reasoning_effort` parameter
+  - OpenAI provider still defaults to Responses API when `api_format` not specified
+  - Added debug logging for `max_tokens`, usage tracking, and content length to help diagnose similar issues
 - `/export html` now opens the exported conversation file in browser instead of the index.html
 - `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
 - Conversations now sorted by last modified date instead of creation date in `/export-all` and selection menus
