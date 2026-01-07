@@ -68,11 +68,9 @@ When you need to use a tool, indicate clearly which tool you're calling and with
 
 What's the weather like in Tokyo right now? I need it in celsius.
 
-# Assert the response mentions the weather tool or indicates tool usage
-# Different providers format tool calls differently, so we check for common patterns:
-# - Tool names: get_weather, GetWeather, etc.
-# - Tool-related keywords: tool, function, call
-/assert get_weather|weather.*tool|tool.*weather|function.*weather
+# Assert the response contains a tool call in the expected format
+# ScriptChat formats tool calls as: [Calling tool: <name> with arguments: {...}]
+/assert \[Calling tool: get_weather with arguments:
 
 /echo ✓ Model indicated tool usage for weather query
 /echo
@@ -85,8 +83,8 @@ What's the weather like in Tokyo right now? I need it in celsius.
 
 I need to calculate 147 * 28. What's the result?
 
-# Assert the response mentions the calculate tool or shows calculation intent
-/assert calculate|calculation.*tool|tool.*calculat|function.*calculat|multiply
+# Assert the response contains a calculate tool call
+/assert \[Calling tool: calculate with arguments:
 
 /echo ✓ Model indicated tool usage for calculation
 /echo
@@ -99,9 +97,9 @@ I need to calculate 147 * 28. What's the result?
 
 What's the weather in Paris, and also calculate what 15 to the power of 3 equals?
 
-# Assert response mentions both tools or both operations
-/assert weather|get_weather
-/assert calculat|power
+# Assert response contains both tool calls
+/assert \[Calling tool: get_weather with arguments:
+/assert \[Calling tool: calculate with arguments:
 
 /echo ✓ Model handled multi-tool request
 /echo
