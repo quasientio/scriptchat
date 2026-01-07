@@ -67,12 +67,15 @@ class BatchModeIntegrationTests(unittest.TestCase):
 
             # Display
             'tail', 'cat',
+
+            # Conversation switching
+            'open',
         }
 
         # Commands that are TUI-only (interactive/UI-specific) - should NOT be in batch mode
         tui_only_commands = {
             'archive', 'branch', 'category', 'clear', 'del', 'description',
-            'import-chatgpt', 'open', 'rename', 'role', 'run', 'search',
+            'import-chatgpt', 'rename', 'role', 'run', 'search',
             'think-history', 'unarchive',
         }
 
