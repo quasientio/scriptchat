@@ -192,6 +192,9 @@ class OpenAIChatClient:
 
             logger.debug(f"Processing tool '{tool_name}', schema keys: {list(schema.keys())}")
 
+            # Support both OpenAI format ('parameters') and Anthropic/MCP format ('input_schema')
+            parameters = schema.get('parameters') or schema.get('input_schema') or {"type": "object", "properties": {}}
+
             # Responses API uses flat format: {type, name, description, parameters}
             # Chat Completions API uses nested format: {type: "function", function: {name, description, parameters}}
             if use_responses_api:
@@ -199,7 +202,7 @@ class OpenAIChatClient:
                     "type": "function",
                     "name": func_name,
                     "description": schema.get('description', ''),
-                    "parameters": schema.get('parameters', {"type": "object", "properties": {}})
+                    "parameters": parameters
                 }
             else:
                 tool_def = {
@@ -207,7 +210,7 @@ class OpenAIChatClient:
                     "function": {
                         "name": func_name,
                         "description": schema.get('description', ''),
-                        "parameters": schema.get('parameters', {"type": "object", "properties": {}})
+                        "parameters": parameters
                     }
                 }
             logger.debug(f"Built tool_def for '{tool_name}': {tool_def}")
