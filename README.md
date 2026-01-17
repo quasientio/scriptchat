@@ -99,6 +99,8 @@ Key options:
 - `[[providers]]` - Provider configs with `id`, `type`, `api_url`, `models`
 - `[roles]` - Named system prompts for quick switching (use with `/role` command)
 
+**Path resolution:** Relative paths in the config file (e.g., `conversations_dir`, `exports_dir`, `templates_dir`, `log_file`) are resolved relative to the config file's directory, not the current working directory. For example, if your config is at `~/.scriptchat/config.toml` and you set `exports_dir = "exports"`, it resolves to `~/.scriptchat/exports`.
+
 **Model aliases:** Models can have an optional `alias` for shorter `/model` commands. Useful for providers with long model names:
 ```toml
 models = [
