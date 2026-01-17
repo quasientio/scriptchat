@@ -130,6 +130,7 @@ def export_conversation_json(convo: Conversation, export_dir: Path, filename: Op
         "context_length_configured": convo.context_length_configured,
         "context_length_used": convo.context_length_used,
         "file_references": getattr(convo, "file_references", None) or {},
+        "tool_definitions": getattr(convo, "tool_definitions", None) or {},
         "exported_at": datetime.now().isoformat(),
         "messages": [
             {"role": msg.role, "content": msg.content}
@@ -447,6 +448,7 @@ def _conversation_from_json_export(path: Path) -> tuple[Conversation, Optional[s
         context_length_configured=data.get("context_length_configured"),
         context_length_used=data.get("context_length_used"),
         file_references=data.get("file_references", {}),
+        tool_definitions=data.get("tool_definitions", {}),
     )
     desired_id = data.get("id")
     if desired_id == "unsaved":

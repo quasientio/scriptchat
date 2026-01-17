@@ -190,6 +190,69 @@ class ExportImportTests(unittest.TestCase):
             self.assertEqual([m.role for m in loaded.messages], ["system", "user", "assistant"])
             self.assertEqual(loaded.messages[2].content, "pong")
 
+    def test_export_import_json_preserves_tool_definitions(self):
+        """Test that tool definitions are preserved in JSON export/import."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            tool_defs = {
+                "get_weather": {
+                    "schema": {
+                        "name": "get_weather",
+                        "description": "Get weather for a city",
+                        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}
+                    },
+                    "enabled": True
+                },
+                "calculate": {
+                    "schema": {
+                        "name": "calculate",
+                        "description": "Perform calculations",
+                        "parameters": {"type": "object", "properties": {"expr": {"type": "string"}}}
+                    },
+                    "enabled": False
+                }
+            }
+            convo = Conversation(
+                id=None,
+                provider_id="openai",
+                model_name="gpt-4",
+                temperature=0.5,
+                system_prompt="You are helpful",
+                messages=[
+                    Message(role="user", content="What's the weather?"),
+                ],
+                tokens_in=10,
+                tokens_out=20,
+                tool_definitions=tool_defs,
+            )
+
+            # Export to JSON
+            export_path = export_conversation_json(convo, root)
+            data = json.loads(export_path.read_text(encoding="utf-8"))
+
+            # Verify tool_definitions are in the export
+            self.assertIn("tool_definitions", data)
+            self.assertEqual(len(data["tool_definitions"]), 2)
+            self.assertIn("get_weather", data["tool_definitions"])
+            self.assertIn("calculate", data["tool_definitions"])
+            self.assertTrue(data["tool_definitions"]["get_weather"]["enabled"])
+            self.assertFalse(data["tool_definitions"]["calculate"]["enabled"])
+
+            # Import the conversation
+            import_root = root / "imported"
+            imported = import_conversation_from_file(export_path, import_root)
+
+            # Verify tool_definitions are restored
+            self.assertEqual(len(imported.tool_definitions), 2)
+            self.assertIn("get_weather", imported.tool_definitions)
+            self.assertIn("calculate", imported.tool_definitions)
+            self.assertTrue(imported.tool_definitions["get_weather"]["enabled"])
+            self.assertFalse(imported.tool_definitions["calculate"]["enabled"])
+            self.assertEqual(
+                imported.tool_definitions["get_weather"]["schema"]["description"],
+                "Get weather for a city"
+            )
+
     def test_import_conversation_from_md(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
