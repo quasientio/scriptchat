@@ -15,7 +15,6 @@
 """Configuration loading and management for ScriptChat."""
 
 import logging
-import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -278,7 +277,7 @@ def validate_preset(preset: PresetConfig, config: Config) -> tuple[bool, str]:
 
     # Validate model exists in provider
     try:
-        model_cfg = config.get_model(provider_id, model_name)
+        config.get_model(provider_id, model_name)
     except ValueError:
         return False, f"Preset '{preset.name}': model '{model_name}' not found in provider '{provider_id}'"
 

@@ -30,22 +30,18 @@ from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.document import Document
 from prompt_toolkit.key_binding import KeyBindings, merge_key_bindings
 from prompt_toolkit.layout import Layout, HSplit, VSplit, Window, FormattedTextControl, FloatContainer, Float, ScrollOffsets
-from prompt_toolkit.layout.containers import WindowAlign
 from prompt_toolkit.layout.controls import BufferControl
 from prompt_toolkit.layout.menus import CompletionsMenu
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.filters import Condition
-from prompt_toolkit.completion import WordCompleter
 from .completers import ScriptChatCompleter
 from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.formatted_text import ANSI, to_formatted_text
-from prompt_toolkit.mouse_events import MouseEventType
 from prompt_toolkit.styles import Style
 
-from ..core.commands import AppState, handle_command, set_model, set_temperature
+from ..core.commands import AppState
 from ..core.conversations import (
-    list_conversations, load_conversation, save_conversation,
-    branch_conversation, delete_conversation, Conversation, Message
+    list_conversations, Message
 )
 from .command_handlers import CommandHandlers
 from .events import UIEventEmitter, UIEventType, UIState
@@ -760,7 +756,6 @@ class ScriptChatUI:
         Args:
             text: Status message text
         """
-        from ..core.conversations import Message
         self.state.current_conversation.messages.append(
             Message(role='status', content=text)
         )
@@ -783,7 +778,6 @@ class ScriptChatUI:
 
     def _send_message_now(self, message: str):  # pragma: no cover - threaded UI flow
         """Send a user message immediately (assumes LLM is free)."""
-        from ..core.conversations import Message
         from ..core.commands import resolve_placeholders, expand_variables
 
         # Expand variables (${name}) in the message

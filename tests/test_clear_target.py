@@ -17,7 +17,6 @@ import unittest
 from pathlib import Path
 
 from scriptchat.ui.app import resolve_del_target_from_args
-from scriptchat.core.conversations import ConversationSummary
 
 
 def make_convo_dir(root: Path, name: str):
@@ -34,7 +33,7 @@ class DelTargetTests(unittest.TestCase):
             root = Path(tmpdir)
             # create two conversations with sortable names (list_conversations sorts reverse)
             c1 = make_convo_dir(root, "202401010900_model_a")
-            c2 = make_convo_dir(root, "202401011000_model_b")  # newest -> index 0
+            _c2 = make_convo_dir(root, "202401011000_model_b")  # newest -> index 0
 
             target_id, prompt, err, summaries, is_current = resolve_del_target_from_args(
                 "1", root, None

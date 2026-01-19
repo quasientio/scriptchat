@@ -14,7 +14,6 @@
 
 """Meta-tests for batch mode integration."""
 
-import ast
 import re
 import unittest
 from pathlib import Path

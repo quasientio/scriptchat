@@ -21,7 +21,6 @@ from unittest import mock
 
 from scriptchat import __main__
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
-from scriptchat.core.conversations import Conversation
 
 
 def make_config(tmp_path: Path):

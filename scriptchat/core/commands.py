@@ -22,7 +22,7 @@ import json
 
 from .config import Config, reasoning_levels_for_model, reasoning_default_for_model
 from .conversations import Conversation, Message, save_conversation
-from .ollama_client import OllamaChatClient, check_ollama_running
+from .ollama_client import check_ollama_running
 from .provider_dispatcher import ProviderDispatcher
 
 
@@ -613,7 +613,7 @@ def search_commands(query: str) -> str:
     if not matches:
         return f"No commands found matching '{query}'."
 
-    lines = [f"", f"Commands matching '{query}':"]
+    lines = ["", f"Commands matching '{query}':"]
     for cmd, info in sorted(matches, key=lambda x: x[0]):
         lines.append(f"  {info['usage']:<24} {info['description']}")
 
@@ -2821,10 +2821,6 @@ SUMMARY:"""
                 system_prompt="You are a helpful assistant that generates concise, accurate summaries.",
             )
 
-            # Use the dispatcher to generate the summary
-            dispatcher = ProviderDispatcher({"temp": state.client})  # type: ignore[dict-item]
-            summary_convo.provider_id = "temp"
-
             # For summary generation, we need to use the actual client
             client = state.client
             if not client:
@@ -3490,7 +3486,6 @@ def apply_preset(state: AppState, preset_name: str) -> CommandResult:
             return CommandResult(message=f"Error: model '{model_spec}' is not a valid alias or provider/model")
 
     # Apply settings to current conversation
-    messages: list[str] = []
     applied: list[str] = []
 
     # Switch model

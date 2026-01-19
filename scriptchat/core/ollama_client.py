@@ -16,7 +16,6 @@
 
 import json
 import logging
-from typing import Optional
 
 import requests  # type: ignore[import-untyped]
 

@@ -12,12 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import io
 import tempfile
 import unittest
 from pathlib import Path
 
-from scriptchat.core.commands import AppState, create_new_conversation
+from scriptchat.core.commands import AppState
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation, Message, archive_conversation
 from scriptchat.ui.command_handlers import CommandHandlers
@@ -277,7 +276,7 @@ class CommandHandlersUiTests(unittest.TestCase):
             # Save first conversation (will stay active)
             state.current_conversation.messages.append(Message(role="user", content="active"))
             handlers.handle_save("active-conv")
-            active_id = state.current_conversation.id
+            _active_id = state.current_conversation.id  # noqa: F841
 
             # Create and save second conversation (will be archived)
             state.current_conversation = Conversation(
@@ -519,7 +518,7 @@ class CommandHandlersUiTests(unittest.TestCase):
 
             # Create and save multiple conversations
             handlers.handle_save("first-chat")
-            first_id = state.current_conversation.id
+            _first_id = state.current_conversation.id  # noqa: F841
 
             state.current_conversation = Conversation(
                 id=None, provider_id="ollama", model_name="llama3",

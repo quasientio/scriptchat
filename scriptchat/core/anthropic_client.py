@@ -424,7 +424,7 @@ class AnthropicChatClient:
                                 # Parse and re-serialize for clean formatting
                                 tool_input = json.loads(input_json)
                                 tool_call_text += f" with arguments: {json.dumps(tool_input)}"
-                            except:
+                            except Exception:
                                 tool_call_text += f" with arguments: {input_json}"
                         tool_call_text += "]\n"
                         assistant_msg.content += tool_call_text
@@ -495,7 +495,7 @@ class AnthropicChatClient:
                     if tool_input:
                         try:
                             tool_call_text += f" with arguments: {json.dumps(tool_input)}"
-                        except:
+                        except Exception:
                             tool_call_text += f" with arguments: {tool_input}"
                     tool_call_text += "]"
                     text_parts.append(tool_call_text)

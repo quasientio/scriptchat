@@ -14,7 +14,7 @@
 
 """Provider dispatcher for routing chat requests to the correct backend."""
 
-from typing import Any, Callable, Optional, Protocol
+from typing import Any, Callable, Protocol
 
 from .conversations import Conversation
 

@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 import json
 
-from scriptchat.core.commands import AppState, CommandResult, create_new_conversation, handle_command, set_model, set_temperature, resolve_placeholders, expand_variables
+from scriptchat.core.commands import AppState, CommandResult, handle_command, set_model, set_temperature, resolve_placeholders, expand_variables
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation, Message
 from scriptchat.core.provider_dispatcher import ProviderDispatcher
@@ -1014,7 +1014,7 @@ class CommandTests(unittest.TestCase):
             self.assertIn("Reasoning level set", res.message)
             self.assertEqual(state.current_conversation.reasoning_level, "medium")
 
-            cleared = handle_command("/reason clear", state)
+            handle_command("/reason clear", state)
             self.assertIsNone(state.current_conversation.reasoning_level)
 
     def test_reason_command_not_available_when_unsupported(self):
@@ -1633,7 +1633,7 @@ class ScriptVariablesTests(unittest.TestCase):
         """Test /set with value containing = sign."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
-            result = handle_command("/set equation=a=b+c", state)
+            handle_command("/set equation=a=b+c", state)
             self.assertEqual(state.variables.get("equation"), "a=b+c")
 
     def test_set_command_invalid_name(self):

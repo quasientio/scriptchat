@@ -32,7 +32,7 @@ from .core.exports import (
 from .core.ollama_client import OllamaChatClient
 from .core.openai_client import OpenAIChatClient
 from .core.provider_dispatcher import ProviderDispatcher
-from .core.commands import AppState, assert_last_response, assert_json_response, handle_command, set_model, set_temperature, set_timeout, retry_last_user_message, resolve_placeholders, expand_variables
+from .core.commands import AppState, assert_last_response, assert_json_response, handle_command, set_model, set_temperature, set_timeout, resolve_placeholders, expand_variables
 from .core.config import reasoning_default_for_model
 from .ui.app import run_ui
 
@@ -804,7 +804,7 @@ models = [
   {{ name = "{model}", context = 8192 }}
 ]'''
         next_steps = [
-            f"Install Ollama from https://ollama.ai if not already installed",
+            "Install Ollama from https://ollama.ai if not already installed",
             f"Run: ollama pull {model}",
             "Run: scriptchat",
         ]
@@ -1058,7 +1058,7 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
         # Note: logger may not be initialized if config loading failed
         try:
             logger.error(f"Configuration error: {e}")
-        except:
+        except Exception:
             pass
         sys.exit(1)
 
@@ -1074,7 +1074,7 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
         # Log the full traceback
         try:
             logger.exception(f"Unexpected error: {e}")
-        except:
+        except Exception:
             pass
         sys.exit(1)
 

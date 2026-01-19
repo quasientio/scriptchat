@@ -34,7 +34,6 @@ from scriptchat.core.conversations import save_conversation, branch_conversation
 class ExportImportTests(unittest.TestCase):
     def test_export_conversation_skips_system_messages(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            root = Path(tmpdir)
             convo = Conversation(
                 id=None,
                 provider_id="ollama",
@@ -60,7 +59,6 @@ class ExportImportTests(unittest.TestCase):
 
     def test_export_conversation_json_includes_metadata(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            root = Path(tmpdir)
             convo = Conversation(
                 id="202401010101_llama3_test",
                 provider_id="ollama",

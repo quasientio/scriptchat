@@ -234,7 +234,7 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
             # Code fences
             if line.strip().startswith("```"):
                 if in_code:
-                    out.append("<pre><code>" + "\n".join(html.escape(l, quote=False) for l in code_lines) + "</code></pre>")
+                    out.append("<pre><code>" + "\n".join(html.escape(code_line, quote=False) for code_line in code_lines) + "</code></pre>")
                     code_lines = []
                     in_code = False
                 else:
@@ -316,7 +316,7 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
         flush_paragraph(paragraph_buf)
         flush_list(list_buf)
         if in_code:
-            out.append("<pre><code>" + "\n".join(html.escape(l, quote=False) for l in code_lines) + "</code></pre>")
+            out.append("<pre><code>" + "\n".join(html.escape(code_line, quote=False) for code_line in code_lines) + "</code></pre>")
 
         return "".join(out)
 
@@ -779,7 +779,7 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
     </div>
   </section>''' if archived_convos_html else ''}
 
-  {f'''<div class="controls" id="tag-controls">
+  {'''<div class="controls" id="tag-controls">
     <button onclick="expandAllTags()">Expand All Tags</button>
     <button onclick="collapseAllTags()">Collapse All Tags</button>
   </div>''' if tag_sections_html else ''}

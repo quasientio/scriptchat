@@ -17,9 +17,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scriptchat.core.config import load_config, validate_preset, PresetConfig
-from scriptchat.core.commands import handle_command, AppState, create_new_conversation
-from scriptchat.core.conversations import Conversation, Message
+from scriptchat.core.config import load_config
+from scriptchat.core.commands import handle_command, AppState
+from scriptchat.core.conversations import Conversation
 
 
 def write_config(text: str, dirpath: Path):

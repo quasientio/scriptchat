@@ -20,7 +20,7 @@ from pathlib import Path
 
 from scriptchat.core.commands import AppState
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
-from scriptchat.core.conversations import Conversation, Message
+from scriptchat.core.conversations import Conversation
 from scriptchat.ui.events import UIEventType, UIEventEmitter, UIEvent, parse_ui_events_from_log
 from scriptchat.ui.test_harness import UITestHarness, run_ui_test
 

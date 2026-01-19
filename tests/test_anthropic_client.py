@@ -14,11 +14,10 @@
 
 """Tests for Anthropic client."""
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import patch, MagicMock
 
 from scriptchat.core.anthropic_client import AnthropicChatClient, THINKING_BUDGET_PRESETS
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig

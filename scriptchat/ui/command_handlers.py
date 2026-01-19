@@ -729,7 +729,7 @@ class CommandHandlers:
                 if is_archived:
                     try:
                         unarchive_conversation(self.app.state.conversations_root, current.id)
-                        self.app.add_system_message(f"Unarchived current conversation")
+                        self.app.add_system_message("Unarchived current conversation")
                         return
                     except Exception as e:
                         self.app.add_system_message(f"Error unarchiving: {e}")
@@ -1252,8 +1252,6 @@ class CommandHandlers:
         lines = []
         for idx, msg in enumerate(messages[:msg_idx + 1]):
             if msg.role == 'system':
-                content = self.app._markdown_to_ansi(msg.content or "")
-                is_error = content.strip().lower().startswith("error")
                 # Don't include ANSI codes in position calculation
                 lines.append(f"[system] {msg.content or ''}")
             elif msg.role == 'user':

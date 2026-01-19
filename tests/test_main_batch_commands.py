@@ -185,8 +185,6 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_chats_filter_by_tag(self):
         """Test /chats --tag key=value filters by tag."""
-        from datetime import datetime, timedelta
-        import json
 
         with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
             root = Path(tmpdir)

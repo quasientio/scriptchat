@@ -422,7 +422,6 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
         context_length_used = meta.get('context_length_used', None)
         system_prompt = meta.get('system_prompt') or meta.get('system_prompt_snapshot')
         tags = meta.get('tags', {}) or {}
-        last_modified = meta.get('last_modified')
         reasoning_level = meta.get('reasoning_level')
         file_references = meta.get('file_references', {}) or {}
         parent_id = meta.get('parent_id')
@@ -442,7 +441,6 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
         context_length_used = None
         system_prompt = None
         tags = {}
-        last_modified = None
         reasoning_level = None
         file_references = {}
         parent_id = None
@@ -1319,7 +1317,6 @@ def _extract_chatgpt_content(content: dict) -> str:
     Returns:
         Extracted text content
     """
-    content_type = content.get('content_type', 'text')
     parts = content.get('parts', [])
 
     if not parts:

@@ -17,7 +17,6 @@
 import json
 import logging
 import os
-import sys
 from typing import Optional
 
 import requests  # type: ignore[import-untyped]
@@ -328,7 +327,7 @@ class OpenAIChatClient:
                                 try:
                                     args_dict = json.loads(args) if isinstance(args, str) else args
                                     tool_call_text += f" with arguments: {json.dumps(args_dict)}"
-                                except:
+                                except Exception:
                                     tool_call_text += f" with arguments: {args}"
                             tool_call_text += "]"
                             text_parts.append(tool_call_text)
@@ -433,7 +432,7 @@ class OpenAIChatClient:
                                 try:
                                     args_dict = json.loads(args) if isinstance(args, str) else args
                                     tool_call_text += f" with arguments: {json.dumps(args_dict)}"
-                                except:
+                                except Exception:
                                     tool_call_text += f" with arguments: {args}"
                             tool_call_text += "]"
                             tool_call_texts.append(tool_call_text)
@@ -613,7 +612,7 @@ class OpenAIChatClient:
                         try:
                             args_dict = json.loads(args)
                             tool_call_text += f" with arguments: {json.dumps(args_dict)}"
-                        except:
+                        except Exception:
                             tool_call_text += f" with arguments: {args}"
                     tool_call_text += "]"
                     tool_call_texts.append(tool_call_text)
