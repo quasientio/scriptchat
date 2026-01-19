@@ -99,7 +99,7 @@ def fetch_and_parse() -> dict[str, int]:
     """Fetch upstream README and parse all model context limits."""
     print(f"Fetching {UPSTREAM_URL}...")
 
-    with urllib.request.urlopen(UPSTREAM_URL, timeout=30) as response:
+    with urllib.request.urlopen(UPSTREAM_URL, timeout=30) as response:  # nosec B310 - hardcoded HTTPS URL
         content = response.read().decode("utf-8")
 
     lines = content.split("\n")

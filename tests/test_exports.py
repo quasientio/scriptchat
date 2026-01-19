@@ -594,7 +594,7 @@ class BrowserOpenTests(unittest.TestCase):
 
     def test_open_html_in_browser_with_nonexistent_file(self):
         """Test that open_html_in_browser handles nonexistent files gracefully."""
-        nonexistent = Path("/tmp/nonexistent_file_12345.html")
+        nonexistent = Path("/mock/nonexistent_file_12345.html")
         # Should handle gracefully and return False
         result = open_html_in_browser(nonexistent)
         self.assertIsInstance(result, bool)

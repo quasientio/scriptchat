@@ -16,6 +16,7 @@
 
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -60,7 +61,7 @@ def open_html_in_browser(path: Path) -> bool:
             elif sys.platform == 'darwin':  # macOS
                 subprocess.run(['open', str(path)], check=True)
             elif sys.platform == 'win32':  # Windows
-                subprocess.run(['start', str(path)], shell=True, check=True)
+                os.startfile(path)
             else:
                 return False
             return True

@@ -35,13 +35,13 @@ class TestScriptChatCompleter:
     def completer_with_registries(self):
         """Create a completer with file and folder registries."""
         file_registry = {
-            'main.py': {'content': 'print("hello")', 'full_path': '/tmp/main.py'},
-            'config.json': {'content': '{}', 'full_path': '/tmp/config.json'},
-            '/tmp/main.py': {'content': 'print("hello")', 'full_path': '/tmp/main.py'},
+            'main.py': {'content': 'print("hello")', 'full_path': '/mock/main.py'},
+            'config.json': {'content': '{}', 'full_path': '/mock/config.json'},
+            '/mock/main.py': {'content': 'print("hello")', 'full_path': '/mock/main.py'},
         }
         folder_registry = {
-            'src': {'path': '/tmp/src', 'files': ['/tmp/src/app.py']},
-            '/tmp/src': {'path': '/tmp/src', 'files': ['/tmp/src/app.py']},
+            'src': {'path': '/mock/src', 'files': ['/mock/src/app.py']},
+            '/mock/src': {'path': '/mock/src', 'files': ['/mock/src/app.py']},
         }
         return ScriptChatCompleter(file_registry=file_registry, folder_registry=folder_registry)
 
@@ -93,7 +93,7 @@ class TestScriptChatCompleter:
             completions = list(completer.get_completions(document, event))
 
             # PathCompleter returns the completion suffix (not the full path)
-            # For '/tmp/xyz/t' with files test1.txt, test2.txt, it returns 'est1.txt', 'est2.txt'
+            # For '/mock/xyz/t' with files test1.txt, test2.txt, it returns 'est1.txt', 'est2.txt'
             texts = [c.text for c in completions]
             assert any('est1' in t for t in texts), f"Expected 'est1' in completions, got {texts}"
             assert any('est2' in t for t in texts), f"Expected 'est2' in completions, got {texts}"
@@ -156,7 +156,7 @@ class TestScriptChatCompleter:
         texts = [c.text for c in completions]
         assert 'main.py' in texts
         assert 'config.json' in texts
-        assert '/tmp/main.py' in texts
+        assert '/mock/main.py' in texts
 
     def test_unfolder_completion_with_registered_keys(self, completer_with_registries):
         """Test that /unfolder completes with registered folder keys."""

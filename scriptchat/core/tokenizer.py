@@ -97,9 +97,9 @@ def _get_transformers_tokenizer(tokenizer_path_or_name: str):
     if not HAS_TRANSFORMERS:
         return None
     try:
-        return transformers.AutoTokenizer.from_pretrained(
+        return transformers.AutoTokenizer.from_pretrained(  # nosec B615 - local path, not HF download
             tokenizer_path_or_name,
-            trust_remote_code=True
+            local_files_only=True,
         )
     except Exception as e:
         logger.debug(f"Failed to load transformers tokenizer {tokenizer_path_or_name}: {e}")

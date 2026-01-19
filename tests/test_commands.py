@@ -1400,7 +1400,7 @@ class ResolvePlaceholdersTests(unittest.TestCase):
     """Tests for the resolve_placeholders function."""
 
     def test_expands_registered_file_reference(self):
-        registry = {"myfile.txt": {"content": "file contents here", "full_path": "/tmp/myfile.txt"}}
+        registry = {"myfile.txt": {"content": "file contents here", "full_path": "/mock/myfile.txt"}}
         result, err = resolve_placeholders("Please review @myfile.txt for issues", registry)
         self.assertIsNone(err)
         self.assertEqual(result, "Please review file contents here for issues")
@@ -1425,7 +1425,7 @@ class ResolvePlaceholdersTests(unittest.TestCase):
         self.assertEqual(result, text)
 
     def test_leaves_unregistered_at_tokens_untouched(self):
-        registry = {"registered.txt": {"content": "CONTENT", "full_path": "/tmp/registered.txt"}}
+        registry = {"registered.txt": {"content": "CONTENT", "full_path": "/mock/registered.txt"}}
         text = "See @registered.txt and also @unregistered.txt"
         result, err = resolve_placeholders(text, registry)
         self.assertIsNone(err)
@@ -1509,55 +1509,55 @@ class ResolvePlaceholdersTests(unittest.TestCase):
     def test_expands_folder_reference_with_xml_tags(self):
         """Test that @folder-name expands to all files with XML tags."""
         registry = {
-            "/tmp/folder/file1.txt": {"content": "content1", "full_path": "/tmp/folder/file1.txt"},
-            "/tmp/folder/file2.txt": {"content": "content2", "full_path": "/tmp/folder/file2.txt"},
+            "/mock/folder/file1.txt": {"content": "content1", "full_path": "/mock/folder/file1.txt"},
+            "/mock/folder/file2.txt": {"content": "content2", "full_path": "/mock/folder/file2.txt"},
         }
         folder_registry = {
-            "/tmp/folder": {
-                "path": "/tmp/folder",
-                "files": ["/tmp/folder/file1.txt", "/tmp/folder/file2.txt"]
+            "/mock/folder": {
+                "path": "/mock/folder",
+                "files": ["/mock/folder/file1.txt", "/mock/folder/file2.txt"]
             }
         }
 
-        text = "Review @{/tmp/folder} please"
+        text = "Review @{/mock/folder} please"
         result, err = resolve_placeholders(text, registry, folder_registry=folder_registry)
         self.assertIsNone(err)
 
         # Check that XML tags are present
-        self.assertIn('<file path="/tmp/folder/file1.txt">', result)
+        self.assertIn('<file path="/mock/folder/file1.txt">', result)
         self.assertIn('content1', result)
         self.assertIn('</file>', result)
-        self.assertIn('<file path="/tmp/folder/file2.txt">', result)
+        self.assertIn('<file path="/mock/folder/file2.txt">', result)
         self.assertIn('content2', result)
 
     def test_expands_folder_by_basename(self):
         """Test that folders can be referenced by basename."""
         registry = {
-            "/tmp/testfolder/file1.txt": {"content": "hello", "full_path": "/tmp/testfolder/file1.txt"},
+            "/mock/testfolder/file1.txt": {"content": "hello", "full_path": "/mock/testfolder/file1.txt"},
         }
         folder_registry = {
             "testfolder": {
-                "path": "/tmp/testfolder",
-                "files": ["/tmp/testfolder/file1.txt"]
+                "path": "/mock/testfolder",
+                "files": ["/mock/testfolder/file1.txt"]
             }
         }
 
         text = "Check @testfolder"
         result, err = resolve_placeholders(text, registry, folder_registry=folder_registry)
         self.assertIsNone(err)
-        self.assertIn('<file path="/tmp/testfolder/file1.txt">', result)
+        self.assertIn('<file path="/mock/testfolder/file1.txt">', result)
         self.assertIn('hello', result)
 
     def test_folder_takes_precedence_over_file_with_same_name(self):
         """Test that folder reference takes precedence when both exist."""
         registry = {
-            "data": {"content": "just a file", "full_path": "/tmp/data"},
-            "/tmp/data/file1.txt": {"content": "folder file", "full_path": "/tmp/data/file1.txt"},
+            "data": {"content": "just a file", "full_path": "/mock/data"},
+            "/mock/data/file1.txt": {"content": "folder file", "full_path": "/mock/data/file1.txt"},
         }
         folder_registry = {
             "data": {
-                "path": "/tmp/data",
-                "files": ["/tmp/data/file1.txt"]
+                "path": "/mock/data",
+                "files": ["/mock/data/file1.txt"]
             }
         }
 
@@ -1572,18 +1572,18 @@ class ResolvePlaceholdersTests(unittest.TestCase):
     def test_individual_files_in_folder_still_accessible(self):
         """Test that individual files can still be referenced after folder registration."""
         registry = {
-            "/tmp/folder/file1.txt": {"content": "content1", "full_path": "/tmp/folder/file1.txt"},
-            "/tmp/folder/file2.txt": {"content": "content2", "full_path": "/tmp/folder/file2.txt"},
+            "/mock/folder/file1.txt": {"content": "content1", "full_path": "/mock/folder/file1.txt"},
+            "/mock/folder/file2.txt": {"content": "content2", "full_path": "/mock/folder/file2.txt"},
         }
         folder_registry = {
-            "/tmp/folder": {
-                "path": "/tmp/folder",
-                "files": ["/tmp/folder/file1.txt", "/tmp/folder/file2.txt"]
+            "/mock/folder": {
+                "path": "/mock/folder",
+                "files": ["/mock/folder/file1.txt", "/mock/folder/file2.txt"]
             }
         }
 
         # Reference individual file
-        text = "Just show me @{/tmp/folder/file1.txt}"
+        text = "Just show me @{/mock/folder/file1.txt}"
         result, err = resolve_placeholders(text, registry, folder_registry=folder_registry)
         self.assertIsNone(err)
         self.assertEqual(result, "Just show me content1")
