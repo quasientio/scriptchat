@@ -56,9 +56,9 @@ class FakeApp:
     def __init__(self, state: AppState):
         self.state = state
         self.prompt_message = ""
-        self.messages = []
+        self.messages: list[str] = []
         self.last_callback = None
-        self.last_user_message = None
+        self.last_user_message: str | None = None
         self.script_queue = None
         self.updated = False
 

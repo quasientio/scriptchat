@@ -19,9 +19,9 @@ from scriptchat.core.provider_dispatcher import ProviderDispatcher
 
 
 class DummyClient:
-    def __init__(self, response: str = "ok", raise_on_unload: bool = False, raise_error: Exception = None):
+    def __init__(self, response: str = "ok", raise_on_unload: bool = False, raise_error: Exception | None = None):
         self.response = response
-        self.calls = []
+        self.calls: list[tuple[str | None, str, bool, list[dict[str, str]] | None]] = []
         self.unload_called = False
         self.raise_on_unload = raise_on_unload
         self.raise_error = raise_error

@@ -119,7 +119,7 @@ def generate_module(models: dict[str, int]) -> str:
     """Generate the model_defaults.py module content."""
 
     # Group models by provider (best effort based on naming)
-    providers = {
+    providers: dict[str, list[tuple[str, int]]] = {
         "OpenAI": [],
         "Anthropic": [],
         "DeepSeek": [],

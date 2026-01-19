@@ -53,7 +53,7 @@ def make_state(tmp_path: Path):
         providers=[provider],
     )
     # compatibility for /model index lookup
-    cfg.models = provider.models
+    setattr(cfg, "models", provider.models)
     convo = Conversation(
         id=None,
         provider_id="ollama",

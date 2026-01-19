@@ -13,7 +13,7 @@ from pathlib import Path
 
 def get_active_conversations(root: Path) -> set[str]:
     """Get set of active conversation IDs (directory names)."""
-    active = set()
+    active: set[str] = set()
     if not root.exists():
         return active
 
@@ -33,7 +33,7 @@ def get_active_conversations(root: Path) -> set[str]:
 
 def get_archived_conversations(root: Path) -> set[str]:
     """Get set of archived conversation IDs (from archive.zip)."""
-    archived = set()
+    archived: set[str] = set()
     archive_path = root / "archive.zip"
 
     if not archive_path.exists():

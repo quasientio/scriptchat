@@ -52,7 +52,7 @@ def make_config(root: Path):
         providers=[provider],
     )
     # Support legacy /model index handling
-    cfg.models = provider.models
+    setattr(cfg, "models", provider.models)
     return cfg
 
 

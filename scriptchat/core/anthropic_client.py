@@ -272,6 +272,7 @@ class AnthropicChatClient:
                 "Check your network or API URL."
             ) from e
         except requests.HTTPError as e:
+            assert resp is not None  # HTTPError comes from raise_for_status()
             raise self._http_error_with_body(resp, e)
 
         data = resp.json()
@@ -327,6 +328,7 @@ class AnthropicChatClient:
                 "Check your network or API URL."
             ) from e
         except requests.HTTPError as e:
+            assert resp is not None  # HTTPError comes from raise_for_status()
             raise self._http_error_with_body(resp, e)
 
         assistant_msg = Message(role='assistant', content="")

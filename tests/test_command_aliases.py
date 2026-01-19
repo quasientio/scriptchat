@@ -23,7 +23,7 @@ from scriptchat.core.config import Config, ModelConfig, ProviderConfig, load_con
 from scriptchat.core.conversations import Conversation
 
 
-def make_config(tmp_path: Path, command_aliases: dict = None):
+def make_config(tmp_path: Path, command_aliases: dict[str, str] | None = None):
     """Create a test config with optional command aliases."""
     provider = ProviderConfig(
         id="ollama",
@@ -54,7 +54,7 @@ def make_config(tmp_path: Path, command_aliases: dict = None):
     )
 
 
-def make_state(tmpdir: Path, command_aliases: dict = None):
+def make_state(tmpdir: Path, command_aliases: dict[str, str] | None = None):
     """Create a test AppState with optional command aliases."""
     cfg = make_config(tmpdir, command_aliases=command_aliases)
     convo = Conversation(

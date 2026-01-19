@@ -648,7 +648,7 @@ class ChatGptImportTests(unittest.TestCase):
 class ArchiveTests(unittest.TestCase):
     """Tests for archive/unarchive functionality."""
 
-    def _create_test_convo(self, root: Path, name: str, tags: dict = None) -> Conversation:
+    def _create_test_convo(self, root: Path, name: str, tags: dict[str, str] | None = None) -> Conversation:
         """Helper to create and save a test conversation."""
         convo = Conversation(
             id=None,

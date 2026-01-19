@@ -44,6 +44,7 @@ dev = [
     "pytest-cov>=4.0.0",
     "pytest-rerunfailures>=12.0",
     "coverage>=7.0.0",
+    "types-requests>=2.25.0",
 ]
 deepseek = [
     "transformers>=4.30.0",  # DeepSeek/Llama/open model tokenizers
