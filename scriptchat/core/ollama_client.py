@@ -18,7 +18,7 @@ import json
 import logging
 from typing import Optional
 
-import requests
+import requests  # type: ignore[import-untyped]
 
 from .config import Config
 from .conversations import Conversation, Message
@@ -57,7 +57,7 @@ class OllamaChatClient:
         """
         self.config = config
         self.api_url = api_url
-        self.current_model = None  # Track current model for cleanup
+        self.current_model: str | None = None  # Track current model for cleanup
 
         # Create session with authorization header if api_key is present
         self.session = requests.Session()
@@ -75,7 +75,7 @@ class OllamaChatClient:
         new_user_message: str,
         streaming: bool = False,
         on_chunk=None,
-        expanded_history: list = None
+        expanded_history: list | None = None
     ) -> str:
         """Send a chat message and get response from Ollama.
 
@@ -150,14 +150,15 @@ class OllamaChatClient:
             tools_payload.append(tool_def)
 
         # Build request payload with num_ctx to set context length per-request
-        payload = {
+        options: dict = {
+            'temperature': convo.temperature,
+            'num_ctx': context_length
+        }
+        payload: dict = {
             'model': convo.model_name,
             'messages': messages,
             'stream': False,
-            'options': {
-                'temperature': convo.temperature,
-                'num_ctx': context_length
-            }
+            'options': options
         }
 
         # Add tools if any are defined
@@ -172,9 +173,9 @@ class OllamaChatClient:
             url,
             payload.get('model'),
             payload.get('stream'),
-            len(payload.get('messages', [])),
-            payload['options'].get('temperature'),
-            payload['options'].get('num_ctx'),
+            len(messages),
+            options.get('temperature'),
+            options.get('num_ctx'),
         )
 
         if streaming:

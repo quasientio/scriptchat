@@ -14,15 +14,29 @@
 
 """Provider dispatcher for routing chat requests to the correct backend."""
 
-from typing import Optional
+from typing import Any, Callable, Optional, Protocol
 
 from .conversations import Conversation
+
+
+class ChatClient(Protocol):
+    """Protocol for chat client implementations."""
+
+    def chat(
+        self,
+        convo: Conversation,
+        new_user_message: str,
+        streaming: bool = False,
+        on_chunk: Callable[[str], None] | None = None,
+        expanded_history: list[Any] | None = None
+    ) -> str:
+        ...
 
 
 class ProviderDispatcher:
     """Dispatch chat calls to provider-specific clients."""
 
-    def __init__(self, clients: dict[str, object]):
+    def __init__(self, clients: dict[str, ChatClient]):
         self.clients = clients
 
     def chat(self, convo: Conversation, new_user_message: str, streaming: bool = False, on_chunk=None, expanded_history: list | None = None) -> str:

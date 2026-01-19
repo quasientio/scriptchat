@@ -19,7 +19,7 @@ import logging
 import os
 from typing import Optional
 
-import requests
+import requests  # type: ignore[import-untyped]
 
 from .config import Config, ProviderConfig
 from .conversations import Conversation, Message
@@ -82,7 +82,7 @@ class AnthropicChatClient:
         new_user_message: str,
         streaming: bool = False,
         on_chunk=None,
-        expanded_history: list = None
+        expanded_history: list | None = None
     ) -> str:
         if convo.provider_id != self.provider.id:
             raise ValueError(f"Provider mismatch: expected {self.provider.id} got {convo.provider_id}")
@@ -115,9 +115,10 @@ class AnthropicChatClient:
             system_text = convo.system_prompt
 
         # Build payload
-        payload = {
+        max_tokens = 8192  # Default max output tokens
+        payload: dict = {
             "model": convo.model_name,
-            "max_tokens": 8192,  # Default max output tokens
+            "max_tokens": max_tokens,
             "messages": messages_payload,
         }
 
@@ -168,7 +169,7 @@ class AnthropicChatClient:
                 "budget_tokens": thinking_budget
             }
             # When thinking is enabled, max_tokens must be > budget_tokens
-            payload["max_tokens"] = max(payload["max_tokens"], thinking_budget + 4096)
+            payload["max_tokens"] = max(max_tokens, thinking_budget + 4096)
             # Anthropic requires temperature=1 when thinking is enabled
             payload["temperature"] = 1.0
         else:

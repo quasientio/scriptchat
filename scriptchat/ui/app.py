@@ -93,11 +93,11 @@ def resolve_del_target_from_args(
             return None, None, "Usage: /del [index]", summaries_used, False
 
     # No arg: delete current
-    target_id = current_conversation_id
-    target_label = target_id or "current (unsaved) conversation"
+    del_target_id: str | None = current_conversation_id
+    target_label = del_target_id or "current (unsaved) conversation"
     prompt = f"Delete {target_label}? (y/N)"
     target_is_current = True
-    return target_id, prompt, None, summaries_used, target_is_current
+    return del_target_id, prompt, None, summaries_used, target_is_current
 
 
 class AnsiLexer(Lexer):
@@ -203,7 +203,7 @@ class ScriptChatUI:
         if self._custom_output is not None:
             app_kwargs['output'] = self._custom_output
 
-        self.app = Application(**app_kwargs)
+        self.app: Application = Application(**app_kwargs)  # type: ignore[arg-type]
 
         # Initialize conversation display (scroll to bottom initially)
         self.update_conversation_display()
@@ -543,13 +543,13 @@ class ScriptChatUI:
             self.conversation_buffer.cursor_position = max(0, len(doc.text) - 1)
 
         @kb.add('up', filter=Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)))
-        def handle_up(event):
+        def handle_up_conversation(event):  # type: ignore[no-redef]
             """Scroll conversation up with Up arrow when focused."""
             buff = self.conversation_buffer
             buff.cursor_up(count=1)
 
         @kb.add('down', filter=Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)))
-        def handle_down(event):
+        def handle_down_conversation(event):  # type: ignore[no-redef]
             """Scroll conversation down with Down arrow when focused."""
             buff = self.conversation_buffer
             buff.cursor_down(count=1)
@@ -568,7 +568,7 @@ class ScriptChatUI:
             event.app.exit()
 
         # Merge selection menu key bindings
-        return merge_key_bindings([kb, self.selection_menu.get_key_bindings()])
+        return merge_key_bindings([kb, self.selection_menu.get_key_bindings()])  # type: ignore[return-value]
 
 
     def _get_status_bar(self):
@@ -809,6 +809,7 @@ class ScriptChatUI:
                     self.add_system_message(err)
                     self.state.current_conversation.messages.pop()
                     return
+                assert expanded is not None, "expanded should be set when no error"
                 expanded_messages.append(Message(role=msg.role, content=expanded))
             else:
                 expanded_messages.append(msg)

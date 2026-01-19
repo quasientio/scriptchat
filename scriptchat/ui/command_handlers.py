@@ -608,7 +608,8 @@ class CommandHandlers:
         if args.strip():
             # Direct argument provided - use existing logic
             result = set_reasoning_level(self.app.state, args.strip())
-            self.app.add_system_message(result.message)
+            if result.message:
+                self.app.add_system_message(result.message)
             return
 
         # Check if reasoning is available for current model
@@ -649,7 +650,8 @@ class CommandHandlers:
         """Handle reason level selection from menu."""
         from ..core.commands import set_reasoning_level
         result = set_reasoning_level(self.app.state, level)
-        self.app.add_system_message(result.message)
+        if result.message:
+            self.app.add_system_message(result.message)
 
     def handle_log_level(self, args: str = ""):
         """Handle /log-level command with selection menu."""
@@ -1045,7 +1047,8 @@ class CommandHandlers:
         try:
             temp = float(temp_str)
             result = set_temperature(self.app.state, temp)
-            self.app.add_system_message(result.message)
+            if result.message:
+                self.app.add_system_message(result.message)
         except ValueError:
             self.app.add_system_message("Invalid temperature. Please enter a number.")
 
@@ -1069,6 +1072,7 @@ class CommandHandlers:
                 return
         self.pending_del_target_id = target_id
         self.pending_del_is_current = is_current
+        assert prompt is not None, "prompt should be set when there's no error"
         self.app.prompt_message = prompt
         self.app.prompt_for_input(self._del_callback, expect_single_key=True)
 
@@ -1142,6 +1146,9 @@ class CommandHandlers:
             return
 
         target_id = self.pending_clear_target_id
+        if target_id is None:
+            self.app.add_system_message("No conversation selected to clear")
+            return
         is_current = (target_id == self.app.state.current_conversation.id)
 
         try:

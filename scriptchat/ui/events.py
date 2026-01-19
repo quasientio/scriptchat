@@ -172,7 +172,7 @@ class UIEventEmitter:
         """Wait for an event (for use in tests)."""
         import threading
 
-        result = [None]
+        result: list[Optional[UIEvent]] = [None]
         found = threading.Event()
 
         def listener(event: UIEvent):

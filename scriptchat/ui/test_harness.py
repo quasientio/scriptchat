@@ -97,8 +97,8 @@ class MockLLMClient:
         convo: Conversation,
         new_user_message: str,
         streaming: bool = False,
-        on_chunk: Callable = None,
-        expanded_history: list = None
+        on_chunk: Callable | None = None,
+        expanded_history: list | None = None
     ) -> str:
         """Mock chat method."""
         self.calls.append({
@@ -134,7 +134,7 @@ class MockLLMClient:
         convo.tokens_out += len(response.split()) * 2
 
         # Handle streaming
-        if streaming and on_chunk:
+        if streaming and on_chunk is not None:
             for i in range(0, len(response), 10):
                 on_chunk(response[:i+10])
                 time.sleep(0.01)
@@ -173,10 +173,11 @@ class UITestHarness:
     """
 
     def __init__(self, state: AppState):
+        from .app import ScriptChatUI
         self.state = state
-        self.ui = None
-        self._pipe_input = None
-        self._pipe_input_context = None
+        self.ui: ScriptChatUI | None = None
+        self._pipe_input: Any = None
+        self._pipe_input_context: Any = None
         self._app_thread: Optional[threading.Thread] = None
         self._running = False
         self._headless = False
@@ -227,24 +228,24 @@ class UITestHarness:
             def invalidate(self): pass
             def exit(self): pass
 
-        self.ui.app = MockApp()
+        self.ui.app = MockApp()  # type: ignore[assignment]
 
         # Create events emitter
         self.ui.events = UIEventEmitter(log_events=True)
 
         # Create selection menu
-        self.ui.selection_menu = SelectionMenu(self.ui)
+        self.ui.selection_menu = SelectionMenu(self.ui)  # type: ignore[arg-type]
 
         # Create command handlers
-        self.ui.handlers = CommandHandlers(self.ui)
+        self.ui.handlers = CommandHandlers(self.ui)  # type: ignore[arg-type]
 
         # Bind methods from the real class
-        self.ui._build_conversation_text = lambda: ScriptChatUI._build_conversation_text(self.ui)
-        self.ui._get_status_bar = lambda: ScriptChatUI._get_status_bar(self.ui)
-        self.ui._get_prompt_prefix = lambda: ScriptChatUI._get_prompt_prefix(self.ui)
-        self.ui._markdown_to_ansi = lambda text: ScriptChatUI._markdown_to_ansi(self.ui, text)
-        self.ui.update_conversation_display = lambda: self._component_update_display()
-        self.ui.add_system_message = lambda text: self._component_add_system_message(text)
+        self.ui._build_conversation_text = lambda: ScriptChatUI._build_conversation_text(self.ui)  # type: ignore[method-assign,arg-type]
+        self.ui._get_status_bar = lambda: ScriptChatUI._get_status_bar(self.ui)  # type: ignore[method-assign,arg-type]
+        self.ui._get_prompt_prefix = lambda: ScriptChatUI._get_prompt_prefix(self.ui)  # type: ignore[method-assign,arg-type]
+        self.ui._markdown_to_ansi = lambda text: ScriptChatUI._markdown_to_ansi(self.ui, text)  # type: ignore[method-assign,arg-type]
+        self.ui.update_conversation_display = lambda: self._component_update_display()  # type: ignore[method-assign]
+        self.ui.add_system_message = lambda text: self._component_add_system_message(text)  # type: ignore[method-assign]
 
         self._headless = False
         return self
@@ -253,6 +254,7 @@ class UITestHarness:
         """Update conversation display in component mode."""
         from prompt_toolkit.document import Document
         text = self.ui._build_conversation_text()
+        assert self.ui is not None
         self.ui.conversation_buffer.reset(
             document=Document(text=text, cursor_position=len(text))
         )
@@ -266,7 +268,7 @@ class UITestHarness:
             Message(role='status', content=text)
         )
         self._component_update_display()
-        if self.ui.events:
+        if self.ui is not None and self.ui.events:
             self.ui.events.emit(UIEventType.SYSTEM_MESSAGE_ADDED, message=text)
 
     # =========================================================================
@@ -520,7 +522,7 @@ class UITestHarness:
     def _get_status_text(self) -> str:
         """Get status bar text without ANSI codes."""
         try:
-            parts = self.ui._get_status_bar()
+            parts = self.ui._get_status_bar()  # type: ignore[union-attr]
             return ''.join(text for style, text in parts)
         except Exception:
             return ""
@@ -583,7 +585,7 @@ class UITestHarness:
 
             time.sleep(0.05)
 
-        raise TimeoutError(f"UI not idle within {timeout}s (thinking={self.ui.thinking})")
+        raise TimeoutError(f"UI not idle within {timeout}s (thinking={self.ui.thinking})")  # type: ignore[union-attr]
 
     def wait_for_thinking(self, timeout: float = 5.0):
         """Wait for thinking to start.
@@ -628,7 +630,7 @@ class UITestHarness:
         self,
         event_type: UIEventType,
         timeout: float = 5.0,
-        predicate: Callable[[UIEvent], bool] = None
+        predicate: Callable[[UIEvent], bool] | None = None
     ) -> Optional[UIEvent]:
         """Wait for a specific UI event.
 
@@ -652,30 +654,30 @@ class UITestHarness:
     def set_input(self, text: str):
         """Set input buffer content (component mode)."""
         from prompt_toolkit.document import Document
-        self.ui.input_buffer.set_document(
+        self.ui.input_buffer.set_document(  # type: ignore[union-attr]
             Document(text=text, cursor_position=len(text))
         )
-        if self.ui.events:
-            self.ui.events.emit(UIEventType.INPUT_CHANGED, text=text)
+        if self.ui.events:  # type: ignore[union-attr]
+            self.ui.events.emit(UIEventType.INPUT_CHANGED, text=text)  # type: ignore[union-attr]
 
     def clear_input(self):
         """Clear input buffer."""
         self.set_input("")
-        if self.ui.events:
-            self.ui.events.emit(UIEventType.INPUT_CLEARED)
+        if self.ui.events:  # type: ignore[union-attr]
+            self.ui.events.emit(UIEventType.INPUT_CLEARED)  # type: ignore[union-attr]
 
-    def add_message(self, role: str, content: str, thinking: str = None):
+    def add_message(self, role: str, content: str, thinking: str | None = None):
         """Add a message to conversation and update display."""
         self.state.current_conversation.messages.append(
             Message(role=role, content=content, thinking=thinking)
         )
-        self.ui.update_conversation_display()
+        self.ui.update_conversation_display()  # type: ignore[union-attr]
 
     def execute_command(self, command: str):
         """Execute a command through the UI handlers (component mode)."""
-        self.ui.handlers.handle_command(command)
+        self.ui.handlers.handle_command(command)  # type: ignore[union-attr]
 
-    def simulate_user_message_flow(self, message: str, response: str, thinking: str = None):
+    def simulate_user_message_flow(self, message: str, response: str, thinking: str | None = None):
         """Simulate a complete user message -> response flow (component mode).
 
         This is useful for testing UI state after an exchange without
@@ -683,27 +685,27 @@ class UITestHarness:
         """
         # Add user message
         self.add_message('user', message)
-        if self.ui.events:
-            self.ui.events.emit(UIEventType.MESSAGE_SENT, content=message)
+        if self.ui.events:  # type: ignore[union-attr]
+            self.ui.events.emit(UIEventType.MESSAGE_SENT, content=message)  # type: ignore[union-attr]
 
         # Simulate thinking
-        self.ui.thinking = True
-        if self.ui.events:
-            self.ui.events.emit(UIEventType.THINKING_STARTED)
+        self.ui.thinking = True  # type: ignore[union-attr]
+        if self.ui.events:  # type: ignore[union-attr]
+            self.ui.events.emit(UIEventType.THINKING_STARTED)  # type: ignore[union-attr]
 
         # Add response
         self.add_message('assistant', response, thinking=thinking)
 
         # Stop thinking
-        self.ui.thinking = False
-        if self.ui.events:
-            self.ui.events.emit(UIEventType.THINKING_STOPPED)
-            self.ui.events.emit(UIEventType.RESPONSE_COMPLETE, content=response)
+        self.ui.thinking = False  # type: ignore[union-attr]
+        if self.ui.events:  # type: ignore[union-attr]
+            self.ui.events.emit(UIEventType.THINKING_STOPPED)  # type: ignore[union-attr]
+            self.ui.events.emit(UIEventType.RESPONSE_COMPLETE, content=response)  # type: ignore[union-attr]
 
     def show_selection_menu(
         self,
         items: list[tuple[Any, str]],
-        on_select: Callable[[Any], None] = None,
+        on_select: Callable[[Any], None] | None = None,
         initial_index: int = 0
     ):
         """Show selection menu with items (component mode).
@@ -713,7 +715,7 @@ class UITestHarness:
             on_select: Callback when item is selected
             initial_index: Initial selection index (default 0)
         """
-        self.ui.selection_menu.show(
+        self.ui.selection_menu.show(  # type: ignore[union-attr]
             items=items,
             on_select=on_select or (lambda x: None),
             on_cancel=lambda: None,
@@ -744,51 +746,51 @@ class UITestHarness:
     # Assertions
     # =========================================================================
 
-    def assert_conversation_contains(self, text: str, msg: str = None):
+    def assert_conversation_contains(self, text: str, msg: str | None = None):
         """Assert conversation display contains text."""
         content = self.get_conversation_text()
         assert text in content, msg or f"Expected '{text}' in conversation:\n{content[:500]}"
 
-    def assert_conversation_not_contains(self, text: str, msg: str = None):
+    def assert_conversation_not_contains(self, text: str, msg: str | None = None):
         """Assert conversation display does not contain text."""
         content = self.get_conversation_text()
         assert text not in content, msg or f"Unexpected '{text}' found in conversation"
 
-    def assert_status_contains(self, text: str, msg: str = None):
+    def assert_status_contains(self, text: str, msg: str | None = None):
         """Assert status bar contains text."""
         status = self._get_status_text()
         assert text in status, msg or f"Expected '{text}' in status: {status}"
 
-    def assert_thinking(self, expected: bool, msg: str = None):
+    def assert_thinking(self, expected: bool, msg: str | None = None):
         """Assert thinking state."""
         actual = self.is_thinking()
         assert actual == expected, msg or f"Expected thinking={expected}, got {actual}"
 
-    def assert_selection_menu_visible(self, expected: bool = True, msg: str = None):
+    def assert_selection_menu_visible(self, expected: bool = True, msg: str | None = None):
         """Assert selection menu visibility."""
         actual = self.is_menu_visible()
         assert actual == expected, msg or f"Expected menu visible={expected}, got {actual}"
 
-    def assert_menu_visible(self, expected: bool = True, msg: str = None):
+    def assert_menu_visible(self, expected: bool = True, msg: str | None = None):
         """Assert selection menu visibility (alias)."""
         return self.assert_selection_menu_visible(expected, msg)
 
-    def assert_input_equals(self, expected: str, msg: str = None):
+    def assert_input_equals(self, expected: str, msg: str | None = None):
         """Assert input buffer content."""
         actual = self.get_input_text()
         assert actual == expected, msg or f"Expected input '{expected}', got '{actual}'"
 
-    def assert_input_contains(self, text: str, msg: str = None):
+    def assert_input_contains(self, text: str, msg: str | None = None):
         """Assert input buffer contains text."""
         actual = self.get_input_text()
         assert text in actual, msg or f"Expected '{text}' in input: {actual}"
 
-    def assert_message_count(self, expected: int, msg: str = None):
+    def assert_message_count(self, expected: int, msg: str | None = None):
         """Assert number of messages in conversation."""
         actual = len(self.state.current_conversation.messages)
         assert actual == expected, msg or f"Expected {expected} messages, got {actual}"
 
-    def assert_last_message(self, role: str, content_contains: str = None, msg: str = None):
+    def assert_last_message(self, role: str, content_contains: str | None = None, msg: str | None = None):
         """Assert properties of the last message."""
         messages = self.get_conversation_messages()
         assert messages, msg or "No messages in conversation"
@@ -800,11 +802,11 @@ class UITestHarness:
             assert content_contains in last.content, \
                 msg or f"Expected '{content_contains}' in last message: {last.content[:100]}"
 
-    def assert_event_occurred(self, event_type: UIEventType, msg: str = None):
+    def assert_event_occurred(self, event_type: UIEventType, msg: str | None = None):
         """Assert that an event occurred."""
-        if not self.ui.events:
+        if not self.ui.events:  # type: ignore[union-attr]
             raise RuntimeError("Events not available")
-        events = self.ui.events.get_events(event_type)
+        events = self.ui.events.get_events(event_type)  # type: ignore[union-attr]
         assert len(events) > 0, msg or f"Expected event {event_type.name} did not occur"
 
     def assert_no_error(self):
@@ -824,7 +826,7 @@ class UITestResult:
     passed: bool
     test_name: str
     error: Optional[str] = None
-    events: list = None
+    events: list | None = None
     duration_ms: float = 0
 
 
@@ -863,7 +865,7 @@ def run_ui_test(
         return UITestResult(
             passed=True,
             test_name=name,
-            events=harness.ui.events.get_events() if harness.ui.events else [],
+            events=harness.ui.events.get_events() if harness.ui and harness.ui.events else [],
             duration_ms=duration
         )
     except AssertionError as e:
@@ -872,7 +874,7 @@ def run_ui_test(
             passed=False,
             test_name=name,
             error=str(e),
-            events=harness.ui.events.get_events() if harness.ui.events else [],
+            events=harness.ui.events.get_events() if harness.ui and harness.ui.events else [],
             duration_ms=duration
         )
     except Exception as e:
@@ -881,7 +883,7 @@ def run_ui_test(
             passed=False,
             test_name=name,
             error=f"Unexpected error: {e}",
-            events=harness.ui.events.get_events() if harness.ui.events else [],
+            events=harness.ui.events.get_events() if harness.ui and harness.ui.events else [],
             duration_ms=duration
         )
     finally:

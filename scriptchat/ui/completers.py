@@ -48,7 +48,7 @@ class ScriptChatCompleter(Completer):
     Command list is automatically derived from COMMAND_REGISTRY to maintain single source of truth.
     """
 
-    def __init__(self, file_registry: dict = None, folder_registry: dict = None):
+    def __init__(self, file_registry: dict | None = None, folder_registry: dict | None = None):
         """Initialize the completer.
 
         Args:
@@ -62,7 +62,7 @@ class ScriptChatCompleter(Completer):
         # Exclude batch-only commands (marked with "batch mode only" in description)
         command_list = []
         for cmd, info in COMMAND_REGISTRY.items():
-            desc = info.get('description', '').lower()
+            desc = str(info.get('description', '')).lower()
             # Skip commands marked as batch-only
             if 'batch mode only' not in desc and 'batch/script mode only' not in desc and 'scripts/batch mode only' not in desc:
                 command_list.append('/' + cmd)
@@ -157,7 +157,7 @@ class ScriptChatCompleter(Completer):
         Yields:
             Completion objects for paths
         """
-        cmd_config = PATH_COMMANDS[command]
+        cmd_config: dict = PATH_COMMANDS[command]  # type: ignore[assignment]
         after_flags = cmd_config.get('after_flags', [])
         only_directories = cmd_config.get('only_directories', False)
 

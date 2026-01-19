@@ -520,7 +520,7 @@ def _wrap_description(usage: str, description: str, max_width: int = 100) -> lis
 
     # Wrap description
     words = description.split()
-    current_line = []
+    current_line: list[str] = []
     current_length = 0
 
     for word in words:
@@ -559,9 +559,9 @@ def format_help_all() -> str:
     lines = ["", "Commands:"]
 
     # Group by category
-    by_category = {}
+    by_category: dict[str, list] = {}
     for cmd, info in COMMAND_REGISTRY.items():
-        cat = info["category"]
+        cat = str(info["category"])
         if cat not in by_category:
             by_category[cat] = []
         by_category[cat].append((cmd, info))
@@ -580,7 +580,7 @@ def format_help_all() -> str:
     return "\n".join(lines)
 
 
-def format_help_command(cmd: str) -> str:
+def format_help_command(cmd: str) -> str | None:
     """Format detailed help for a specific command."""
     info = COMMAND_REGISTRY.get(cmd)
     if not info:
@@ -607,7 +607,7 @@ def search_commands(query: str) -> str:
 
     for cmd, info in COMMAND_REGISTRY.items():
         # Match command name or description
-        if query_lower in cmd or query_lower in info["description"].lower():
+        if query_lower in cmd or query_lower in str(info["description"]).lower():
             matches.append((cmd, info))
 
     if not matches:
@@ -710,9 +710,11 @@ def create_new_conversation(state: AppState) -> Conversation:
             content=state.config.system_prompt
         ))
 
+    provider_id = state.current_conversation.provider_id if state.current_conversation else state.config.default_provider
+    assert provider_id is not None, "No provider configured"
     return Conversation(
         id=None,
-        provider_id=state.current_conversation.provider_id if state.current_conversation else state.config.default_provider,
+        provider_id=provider_id,
         model_name=state.current_conversation.model_name,
         temperature=state.current_conversation.temperature,
         reasoning_level=getattr(state.current_conversation, "reasoning_level", None) if state.current_conversation else None,
@@ -1664,11 +1666,14 @@ def handle_command(line: str, state: AppState) -> CommandResult:
 
     elif command == 'template':
         # Template management: save, insert, list, rm
+        if state.config.templates_dir is None:
+            return CommandResult(message="Templates directory not configured.")
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /template <save|insert|list|rm> [name]")
 
         subparts = parts[1].split(maxsplit=1)
         subcommand = subparts[0].lower()
+        templates_dir = state.config.templates_dir  # Now guaranteed non-None
 
         if subcommand == 'save':
             # Save last user message as template
@@ -1692,7 +1697,7 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 return CommandResult(message="No user message found to save as template.")
 
             # Save to templates directory
-            template_path = state.config.templates_dir / f"{template_name}.txt"
+            template_path = templates_dir / f"{template_name}.txt"
             try:
                 template_path.write_text(last_user_msg, encoding='utf-8')
                 return CommandResult(message=f"Template '{template_name}' saved to {template_path}")
@@ -1705,7 +1710,7 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 return CommandResult(message="Usage: /template insert <name>")
 
             template_name = subparts[1].strip()
-            template_path = state.config.templates_dir / f"{template_name}.txt"
+            template_path = templates_dir / f"{template_name}.txt"
 
             if not template_path.exists():
                 return CommandResult(message=f"Template '{template_name}' not found at {template_path}")
@@ -1722,15 +1727,15 @@ def handle_command(line: str, state: AppState) -> CommandResult:
 
         elif subcommand == 'list':
             # List all templates
-            if not state.config.templates_dir.exists():
-                return CommandResult(message=f"Templates directory not found: {state.config.templates_dir}")
+            if not templates_dir.exists():
+                return CommandResult(message=f"Templates directory not found: {templates_dir}")
 
             try:
-                template_files = sorted(state.config.templates_dir.glob('*.txt'))
+                template_files = sorted(templates_dir.glob('*.txt'))
                 if not template_files:
-                    return CommandResult(message=f"No templates found in {state.config.templates_dir}")
+                    return CommandResult(message=f"No templates found in {templates_dir}")
 
-                lines = [f"Templates in {state.config.templates_dir}:"]
+                lines = [f"Templates in {templates_dir}:"]
                 for tpl in template_files:
                     name = tpl.stem
                     # Show preview of first line
@@ -1753,7 +1758,7 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 return CommandResult(message="Usage: /template rm <name>")
 
             template_name = subparts[1].strip()
-            template_path = state.config.templates_dir / f"{template_name}.txt"
+            template_path = templates_dir / f"{template_name}.txt"
 
             if not template_path.exists():
                 return CommandResult(message=f"Template '{template_name}' not found at {template_path}")
@@ -1804,10 +1809,10 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             return CommandResult(message="Usage: /import-chatgpt [--dry-run] <zip-path>")
 
         # Parse args
-        args = parts[1].strip().split()
+        import_args = parts[1].strip().split()
         dry_run = False
         zip_arg = None
-        for arg in args:
+        for arg in import_args:
             if arg == '--dry-run':
                 dry_run = True
             elif not zip_arg:
@@ -2065,25 +2070,25 @@ def handle_command(line: str, state: AppState) -> CommandResult:
 
         import hashlib
 
-        for file_path in sorted(files):
+        for fp in sorted(files):
             try:
-                content = file_path.read_text(encoding='utf-8')
-                full_path_str = str(file_path.resolve())
+                content = fp.read_text(encoding='utf-8')
+                full_path_str = str(fp.resolve())
                 size = len(content.encode("utf-8"))
                 total_size += size
 
                 # Skip if file is too large and force not specified
                 if not force and size > threshold:
-                    skipped_files.append((file_path.name, size))
+                    skipped_files.append((fp.name, f"{size} bytes (too large)"))
                     continue
 
                 # Compute hash for the file content
                 content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
 
                 # Register by full path
-                state.file_registry[str(file_path)] = {"content": content, "full_path": full_path_str}
+                state.file_registry[str(fp)] = {"content": content, "full_path": full_path_str}
                 # Also register by basename if not already present
-                basename = file_path.name
+                basename = fp.name
                 if basename not in state.file_registry:
                     state.file_registry[basename] = {"content": content, "full_path": full_path_str}
 
@@ -2091,16 +2096,16 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 if not hasattr(state.current_conversation, "file_references") or state.current_conversation.file_references is None:
                     state.current_conversation.file_references = {}
                 file_ref_entry = {"path": full_path_str, "sha256": content_hash}
-                state.current_conversation.file_references[str(file_path)] = file_ref_entry
+                state.current_conversation.file_references[str(fp)] = file_ref_entry
                 if basename not in state.current_conversation.file_references:
                     state.current_conversation.file_references[basename] = file_ref_entry
 
-                registered_files.append(str(file_path))
+                registered_files.append(str(fp))
 
             except UnicodeDecodeError:
-                skipped_files.append((file_path.name, "not UTF-8"))
+                skipped_files.append((fp.name, "not UTF-8"))
             except Exception as e:
-                skipped_files.append((file_path.name, f"error: {str(e)}"))
+                skipped_files.append((fp.name, f"error: {str(e)}"))
 
         if not registered_files:
             if skipped_files:
@@ -2379,16 +2384,16 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             if subcommand_args.startswith('--file '):
                 # Load from file
                 file_path_str = subcommand_args[7:].strip()
-                file_path = Path(file_path_str).expanduser()
+                tool_file_path = Path(file_path_str).expanduser()
                 try:
-                    schema_json = file_path.read_text(encoding='utf-8')
+                    schema_json = tool_file_path.read_text(encoding='utf-8')
                     schema = json.loads(schema_json)
 
                     # Extract name from schema or filename
                     if 'name' in schema:
                         tool_name = schema['name']
                     else:
-                        tool_name = file_path.stem
+                        tool_name = tool_file_path.stem
 
                     # Validate schema has required fields
                     if 'description' not in schema and 'name' not in schema:
@@ -2817,7 +2822,7 @@ SUMMARY:"""
             )
 
             # Use the dispatcher to generate the summary
-            dispatcher = ProviderDispatcher({"temp": state.client})
+            dispatcher = ProviderDispatcher({"temp": state.client})  # type: ignore[dict-item]
             summary_convo.provider_id = "temp"
 
             # For summary generation, we need to use the actual client
@@ -2841,7 +2846,7 @@ SUMMARY:"""
 
                 # Restore original max_tokens
                 if original_max_tokens is not None:
-                    client.max_tokens = original_max_tokens
+                    client.max_tokens = original_max_tokens  # type: ignore[attr-defined]
 
                 # Display the summary
                 msg_count = len(selected_messages)
@@ -2926,9 +2931,9 @@ SUMMARY:"""
         return CommandResult(message="\n".join(lines))
 
     elif command == 'profile':
-        full = False
+        show_full = False
         if len(parts) > 1 and parts[1].strip():
-            full = parts[1].strip() in ("--full", "-f")
+            show_full = parts[1].strip() in ("--full", "-f")
         convo = state.current_conversation
         cfg = state.config
         conv_count = 0
@@ -2989,7 +2994,7 @@ SUMMARY:"""
         if cfg.exports_dir:
             lines.append(f"Exports dir: {cfg.exports_dir} ({exp_count} files)")
         if convo.system_prompt:
-            if full:
+            if show_full:
                 lines.append(f"System prompt:\n{convo.system_prompt}")
             else:
                 trimmed = convo.system_prompt.strip().replace("\n", " ")
@@ -3149,32 +3154,32 @@ SUMMARY:"""
     elif command == 'assert':
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /assert <pattern>")
-        passed, msg = assert_last_response(state.current_conversation, parts[1].strip())
-        return CommandResult(message=msg, assert_passed=passed)
+        passed, assert_msg = assert_last_response(state.current_conversation, parts[1].strip())
+        return CommandResult(message=assert_msg, assert_passed=passed)
 
     elif command == 'assert-not':
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /assert-not <pattern>")
-        passed, msg = assert_last_response(state.current_conversation, parts[1].strip(), negate=True)
-        return CommandResult(message=msg, assert_passed=passed)
+        passed, assert_msg = assert_last_response(state.current_conversation, parts[1].strip(), negate=True)
+        return CommandResult(message=assert_msg, assert_passed=passed)
 
     elif command == 'assert-output':
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /assert-output <pattern>")
-        passed, msg = assert_last_output(state.last_command_output, parts[1].strip())
-        return CommandResult(message=msg, assert_passed=passed)
+        passed, assert_msg = assert_last_output(state.last_command_output, parts[1].strip())
+        return CommandResult(message=assert_msg, assert_passed=passed)
 
     elif command == 'assert-output-not':
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /assert-output-not <pattern>")
-        passed, msg = assert_last_output(state.last_command_output, parts[1].strip(), negate=True)
-        return CommandResult(message=msg, assert_passed=passed)
+        passed, assert_msg = assert_last_output(state.last_command_output, parts[1].strip(), negate=True)
+        return CommandResult(message=assert_msg, assert_passed=passed)
 
     elif command == 'assert-json':
         # Optional JSONPath argument
         jsonpath = parts[1].strip() if len(parts) >= 2 and parts[1].strip() else None
-        passed, msg = assert_json_response(state.current_conversation, jsonpath)
-        return CommandResult(message=msg, assert_passed=passed)
+        passed, assert_msg = assert_json_response(state.current_conversation, jsonpath)
+        return CommandResult(message=assert_msg, assert_passed=passed)
 
     else:
         return CommandResult(
@@ -3485,8 +3490,8 @@ def apply_preset(state: AppState, preset_name: str) -> CommandResult:
             return CommandResult(message=f"Error: model '{model_spec}' is not a valid alias or provider/model")
 
     # Apply settings to current conversation
-    messages = []
-    applied = []
+    messages: list[str] = []
+    applied: list[str] = []
 
     # Switch model
     state.current_conversation.provider_id = provider_id
@@ -3612,6 +3617,7 @@ def retry_last_user_message(convo: Conversation) -> tuple[Optional[str], str]:
     if last_user_content is None:
         return None, "No user message found to retry."
 
+    assert last_user_idx is not None  # guaranteed if last_user_content is not None
     # Remove assistant message first (higher index), then user message
     convo.messages.pop(last_assistant)
     convo.messages.pop(last_user_idx)
@@ -3686,7 +3692,7 @@ def expand_variables(
     return re.sub(r'\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}', replace_var, text)
 
 
-def resolve_placeholders(text: str, registry: dict, max_depth: int = 2, folder_registry: dict = None) -> tuple[Optional[str], Optional[str]]:
+def resolve_placeholders(text: str, registry: dict, max_depth: int = 2, folder_registry: dict | None = None) -> tuple[Optional[str], Optional[str]]:
     """Expand @path placeholders using the file registry and folder registry.
 
     Supports @path or @{path}. Only expands references that exist in the registry;

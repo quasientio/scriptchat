@@ -695,22 +695,23 @@ def run_batch_lines(
             ))
 
             # Expand placeholders for sending
-            expanded_messages = []
-            for msg in state.current_conversation.messages:
-                if msg.role in ('user', 'system'):
-                    expanded, err = resolve_placeholders(msg.content, state.file_registry, folder_registry=state.folder_registry)
+            expanded_messages: list[Message] = []
+            for message in state.current_conversation.messages:
+                if message.role in ('user', 'system'):
+                    expanded, err = resolve_placeholders(message.content, state.file_registry, folder_registry=state.folder_registry)
                     if err:
                         print(f"[{i}] {err}", file=sys.stderr)
                         # remove the appended user message on error
                         state.current_conversation.messages.pop()
                         return 1
-                    expanded_messages.append(Message(role=msg.role, content=expanded))
+                    assert expanded is not None, "expanded should be set when no error"
+                    expanded_messages.append(Message(role=message.role, content=expanded))
                 else:
-                    expanded_messages.append(msg)
+                    expanded_messages.append(message)
 
             # Get response from model (non-streaming)
             try:
-                response = state.client.chat(
+                response = state.client.chat(  # type: ignore[attr-defined]
                     convo=state.current_conversation,
                     new_user_message=expanded_messages[-1].content,
                     expanded_history=expanded_messages[:-1],

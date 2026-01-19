@@ -694,6 +694,8 @@ def branch_conversation(
             new_save_name = 'untitled'
         convo = save_conversation(root, convo, save_name=new_save_name, system_prompt=system_prompt)
 
+    assert convo.id is not None, "Conversation must have an id after save"
+
     # Determine new save name
     if new_save_name is None:
         # Extract original save name and append "-branch"

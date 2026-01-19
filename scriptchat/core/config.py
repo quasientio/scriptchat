@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-import toml
+import toml  # type: ignore[import-untyped]
 
 
 # Alias must be alphanumeric with underscore, dash, or dot. No slashes allowed.
@@ -62,9 +62,9 @@ class ProviderConfig:
     type: str  # e.g., "ollama", "openai-compatible"
     api_url: str
     api_key: str = ""
-    models: list[ModelConfig] = None
+    models: list[ModelConfig] | None = None
     streaming: bool = True
-    headers: dict = None
+    headers: dict | None = None
     default_model: Optional[str] = None
     api_format: Optional[str] = None  # "responses" or "chat" (default: "responses" for openai, "chat" otherwise)
     auth_format: str = "bearer"  # "bearer" (default) or "api-key" (for Baseten)
@@ -80,7 +80,7 @@ class Config:
     exports_dir: Optional[Path]
     enable_streaming: bool
     system_prompt: Optional[str]
-    default_provider: str  # Derived from default_model (provider/model format)
+    default_provider: str | None  # Derived from default_model (provider/model format)
     default_model: str  # Model name only (without provider prefix)
     default_temperature: float
     timeout: Optional[int]  # API request timeout in seconds (None = no timeout)
@@ -183,6 +183,7 @@ def _setup_logging(config: Config) -> None:
     root_logger.handlers.clear()
 
     # Add appropriate handler based on config
+    handler: logging.Handler
     if config.log_file:
         # Ensure log directory exists
         config.log_file.parent.mkdir(parents=True, exist_ok=True)
@@ -632,25 +633,25 @@ def load_config(config_path: Path | str | None = None) -> Config:
         for entry in presets_raw:
             if not isinstance(entry, dict):
                 continue
-            name = entry.get('name')
-            model = entry.get('model')
-            if not name or not model:
+            preset_name = entry.get('name')
+            preset_model = entry.get('model')
+            if not preset_name or not preset_model:
                 raise ValueError("Each preset must have 'name' and 'model' fields")
 
             reason = entry.get('reason')
-            max_tokens = entry.get('max_tokens')
-            if max_tokens is not None:
+            preset_max_tokens = entry.get('max_tokens')
+            if preset_max_tokens is not None:
                 try:
-                    max_tokens = int(max_tokens)
+                    preset_max_tokens = int(preset_max_tokens)
                 except (ValueError, TypeError):
-                    raise ValueError(f"Preset '{name}': max_tokens must be an integer")
+                    raise ValueError(f"Preset '{preset_name}': max_tokens must be an integer")
 
-            timeout = entry.get('timeout')
-            if timeout is not None:
+            preset_timeout = entry.get('timeout')
+            if preset_timeout is not None:
                 try:
-                    timeout = int(timeout)
+                    preset_timeout = int(preset_timeout)
                 except (ValueError, TypeError):
-                    raise ValueError(f"Preset '{name}': timeout must be an integer")
+                    raise ValueError(f"Preset '{preset_name}': timeout must be an integer")
 
             stream = entry.get('stream')
             if stream is not None:
@@ -665,20 +666,20 @@ def load_config(config_path: Path | str | None = None) -> Config:
                 try:
                     temperature = float(temperature)
                 except (ValueError, TypeError):
-                    raise ValueError(f"Preset '{name}': temperature must be a number")
+                    raise ValueError(f"Preset '{preset_name}': temperature must be a number")
 
             vars_raw = entry.get('vars', {})
-            vars_dict = {}
+            vars_dict: dict[str, str] = {}
             if isinstance(vars_raw, dict):
                 for k, v in vars_raw.items():
                     vars_dict[str(k)] = str(v)
 
             presets.append(PresetConfig(
-                name=name,
-                model=model,
+                name=str(preset_name),
+                model=str(preset_model),
                 reason=reason,
-                max_tokens=max_tokens,
-                timeout=timeout,
+                max_tokens=preset_max_tokens,
+                timeout=preset_timeout,
                 stream=stream,
                 log_level=preset_log_level,
                 prompt=prompt,

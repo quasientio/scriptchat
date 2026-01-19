@@ -191,7 +191,7 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
 
             Returns (html_string, next_index).
             """
-            result = []
+            result: list[str] = []
             i = start_idx
             base_indent = None
 
@@ -413,6 +413,7 @@ def import_conversation_from_file(path: Path, conversations_root: Path) -> Conve
         return convo
 
     # Save using the chosen id
+    assert convo.id is not None, "convo.id must be set at this point"
     conversations_root.mkdir(parents=True, exist_ok=True)
     conv_dir = conversations_root / convo.id
     conv_dir.mkdir(parents=True, exist_ok=True)

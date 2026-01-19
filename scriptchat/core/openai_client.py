@@ -20,7 +20,7 @@ import os
 import sys
 from typing import Optional
 
-import requests
+import requests  # type: ignore[import-untyped]
 
 from .config import Config, ProviderConfig
 from .conversations import Conversation, Message
@@ -142,7 +142,7 @@ class OpenAIChatClient:
         new_user_message: str,
         streaming: bool = False,
         on_chunk=None,
-        expanded_history: list = None
+        expanded_history: list | None = None
     ) -> str:
         if convo.provider_id != self.provider.id:
             raise ValueError(f"Provider mismatch: expected {self.provider.id} got {convo.provider_id}")
