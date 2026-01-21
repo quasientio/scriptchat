@@ -17,6 +17,14 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Centered floating dialog system** for UI modals and alerts
+  - Dialogs are centered in the terminal viewport with a bordered frame
+  - Supports customizable title, content, and key hints
+  - Used for confirmation dialogs, informational popups, and other modal interactions
+- **Tool definitions preserved in JSON export/import**
+  - JSON exports now include the `tools` array from conversation metadata
+  - Importing a JSON conversation restores tool definitions automatically
+  - Enables sharing conversations with their tool configurations intact
 - **`/open` command now available in batch mode** for multi-turn conversations across process invocations
   - Essential for external applications that call scriptchat as a subprocess
   - Open by name: `/open my-conversation`
@@ -217,6 +225,11 @@ Types of changes:
 - `/export html` and `/export-all html` now automatically open the index.html in default browser
   - Uses webbrowser module as primary method with platform-specific fallbacks
   - Works in both TUI and batch mode
+
+### Security
+- Resolved Bandit medium/high severity warnings across the codebase
+  - Fixed shell injection risks by using list-based subprocess calls
+  - Addressed potential security issues flagged by static analysis
 
 ## [0.5.0] - 2025-12-23
 
