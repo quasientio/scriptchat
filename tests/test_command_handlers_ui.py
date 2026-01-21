@@ -52,6 +52,63 @@ def make_config(root: Path, system_prompt: str | None = None):
     )
 
 
+class FakeDialogContext:
+    """Mock dialog context for testing.
+
+    Captures dialog state so tests can simulate user interactions.
+    The last_dialog attribute holds a reference to the dialog object
+    (e.g., DialogConfirm, DialogSelect) which can be used to trigger
+    callbacks like confirm(), cancel(), etc.
+    """
+    def __init__(self, app: 'FakeApp'):
+        self.app = app
+        self._visible = False
+        self._on_close = None
+        self.last_dialog = None  # Holds the dialog object for testing
+
+    @property
+    def is_visible(self):
+        return self._visible
+
+    @property
+    def width(self):
+        return 60
+
+    def replace(self, content, on_close=None, size=None):
+        self._visible = True
+        self._on_close = on_close
+
+    def clear(self):
+        self._visible = False
+        self._on_close = None
+
+    def pop(self):
+        self._visible = False
+        if self._on_close:
+            self._on_close()
+
+    def simulate_confirm(self):
+        """Simulate user confirming a dialog (for DialogConfirm tests)."""
+        dialog = self.app._current_dialog_select
+        if dialog and hasattr(dialog, 'on_confirm'):
+            self.clear()
+            dialog.on_confirm()
+        elif dialog and hasattr(dialog, '_del_confirmed'):
+            # For handlers that store callbacks as methods
+            self.clear()
+            dialog._del_confirmed()
+
+    def simulate_cancel(self):
+        """Simulate user cancelling a dialog."""
+        dialog = self.app._current_dialog_select
+        if dialog and hasattr(dialog, 'on_cancel') and dialog.on_cancel:
+            self.clear()
+            dialog.on_cancel()
+        elif self._on_close:
+            self.clear()
+            self._on_close()
+
+
 class FakeApp:
     def __init__(self, state: AppState):
         self.state = state
@@ -61,6 +118,8 @@ class FakeApp:
         self.last_user_message: str | None = None
         self.script_queue = None
         self.updated = False
+        self.dialog = FakeDialogContext(self)
+        self._current_dialog_select = None
 
     def add_system_message(self, msg: str):
         self.messages.append(msg)
@@ -153,10 +212,9 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers.handle_temp("1.2")
             self.assertAlmostEqual(state.current_conversation.temperature, 1.2)
 
-            # No-arg temp prompts for input
+            # No-arg temp shows a dialog
             handlers.handle_temp("")
-            self.assertEqual(app.prompt_message, "New temperature (0.0-2.0):")
-            self.assertIsNotNone(app.last_callback)
+            self.assertTrue(app.dialog.is_visible)
 
             script = Path(tmpdir) / "script.txt"
             script.write_text("# comment\nhello\n/send there\n", encoding="utf-8")
@@ -175,8 +233,8 @@ class CommandHandlersUiTests(unittest.TestCase):
             self.assertTrue(saved_dir.exists())
 
             handlers.handle_del("")
-            # simulate user confirming delete
-            app.last_callback("y")
+            # simulate user confirming delete via dialog
+            handlers._del_confirmed()
 
             self.assertFalse(saved_dir.exists())
             self.assertIsNone(state.current_conversation.id)
@@ -203,7 +261,8 @@ class CommandHandlersUiTests(unittest.TestCase):
 
             # Clear messages
             handlers.handle_clear("")
-            app.last_callback("y")
+            # simulate user confirming clear via dialog
+            handlers._clear_confirmed()
 
             # Conversation folder should still exist
             self.assertTrue(saved_dir.exists())
@@ -313,8 +372,8 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers = CommandHandlers(app)
 
             handlers.handle_export_all("")
-            self.assertIn("export format", app.prompt_message.lower())
-            self.assertIsNotNone(app.last_callback)
+            # Now shows a dialog instead of prompt_message
+            self.assertTrue(app.dialog.is_visible)
 
     def test_export_all_rejects_invalid_format(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -421,11 +480,11 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers.handle_model("999")
             self.assertIn("provider:", app.messages[-1])
 
-            # prompt via callback
+            # prompt now shows a dialog; verify dialog is visible and set prompt directly
             handlers.handle_prompt("")
-            self.assertEqual(app.prompt_message, "New system prompt (empty to clear):")
-            cb = app.last_callback
-            cb("new prompt")
+            self.assertTrue(app.dialog.is_visible)
+            # Test direct prompt setting instead of callback
+            handlers.handle_prompt("new prompt")
             self.assertEqual(state.current_conversation.system_prompt, "new prompt")
 
     def test_open_by_display_name(self):

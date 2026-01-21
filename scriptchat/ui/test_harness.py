@@ -195,7 +195,7 @@ class UITestHarness:
         """
         from prompt_toolkit.buffer import Buffer
         from .app import ScriptChatUI
-        from .selection_menu import SelectionMenu
+        from .dialog import DialogContext
         from .command_handlers import CommandHandlers
 
         # Create UI object without full init
@@ -223,8 +223,13 @@ class UITestHarness:
         self.ui.conversation_buffer = Buffer()
 
         # Create mock app for invalidation
+        class MockLayout:
+            current_window = None
+            def focus(self, window): pass
+
         class MockApp:
             is_running = False
+            layout = MockLayout()
             def invalidate(self): pass
             def exit(self): pass
 
@@ -233,8 +238,9 @@ class UITestHarness:
         # Create events emitter
         self.ui.events = UIEventEmitter(log_events=True)
 
-        # Create selection menu
-        self.ui.selection_menu = SelectionMenu(self.ui)  # type: ignore[arg-type]
+        # Create dialog context
+        self.ui.dialog = DialogContext(self.ui)  # type: ignore[arg-type]
+        self.ui._current_dialog_select = None
 
         # Create command handlers
         self.ui.handlers = CommandHandlers(self.ui)  # type: ignore[arg-type]
@@ -478,8 +484,9 @@ class UITestHarness:
         if self._headless:
             self.send_key('enter')
         else:
-            # In component mode, call the selection menu directly
-            self.ui.selection_menu.select_current()
+            # In component mode, call the dialog directly
+            if self.ui._current_dialog_select and hasattr(self.ui._current_dialog_select, 'select_current'):
+                self.ui._current_dialog_select.select_current()
 
     # =========================================================================
     # State Queries
@@ -506,9 +513,9 @@ class UITestHarness:
             thinking=self.ui.thinking,
             multiline_mode=self.ui.multiline_mode,
             streaming=self.state.config.enable_streaming,
-            selection_menu_visible=self.ui.selection_menu.is_visible,
-            selection_menu_items=list(self.ui.selection_menu.items),
-            selection_menu_index=self.ui.selection_menu.selected_index,
+            selection_menu_visible=self.ui.dialog.is_visible,
+            selection_menu_items=self._get_dialog_items(),
+            selection_menu_index=self._get_dialog_index(),
             prompt_message=self.ui.prompt_message,
             has_pending_callback=self.ui.pending_callback is not None,
             expecting_single_key=self.ui.expecting_single_key,
@@ -518,6 +525,30 @@ class UITestHarness:
             script_queue_length=len(self.ui.script_queue),
             message_queue_length=len(self.ui.message_queue),
         )
+
+    def _get_dialog_items(self) -> list[tuple]:
+        """Get selection items from the dialog system."""
+        if self.ui.dialog.is_visible and self.ui._current_dialog_select:
+            dialog = self.ui._current_dialog_select
+            if hasattr(dialog, '_filtered_options'):
+                # DialogSelect stores options as DialogSelectOption objects
+                # Combine title and description to match legacy format
+                items = []
+                for opt in dialog._filtered_options:
+                    display = opt.title
+                    if opt.description:
+                        display = f"{display} {opt.description}"
+                    items.append((opt.value, display))
+                return items
+        return []
+
+    def _get_dialog_index(self) -> int:
+        """Get selected index from the dialog system."""
+        if self.ui.dialog.is_visible and self.ui._current_dialog_select:
+            dialog = self.ui._current_dialog_select
+            if hasattr(dialog, 'selected_index'):
+                return dialog.selected_index
+        return 0
 
     def _get_status_text(self) -> str:
         """Get status bar text without ANSI codes."""
@@ -544,16 +575,16 @@ class UITestHarness:
         return self.ui.thinking if self.ui else False
 
     def is_menu_visible(self) -> bool:
-        """Check if selection menu is visible."""
-        return self.ui.selection_menu.is_visible if self.ui else False
+        """Check if dialog is visible."""
+        return self.ui.dialog.is_visible if self.ui else False
 
     def get_menu_items(self) -> list[tuple[Any, str]]:
-        """Get current selection menu items."""
-        return list(self.ui.selection_menu.items) if self.ui else []
+        """Get current dialog items."""
+        return self._get_dialog_items() if self.ui else []
 
     def get_menu_index(self) -> int:
-        """Get current selection menu index."""
-        return self.ui.selection_menu.selected_index if self.ui else 0
+        """Get current dialog selection index."""
+        return self._get_dialog_index() if self.ui else 0
 
     # =========================================================================
     # Synchronization
@@ -708,39 +739,54 @@ class UITestHarness:
         on_select: Callable[[Any], None] | None = None,
         initial_index: int = 0
     ):
-        """Show selection menu with items (component mode).
+        """Show dialog with items (component mode).
 
         Args:
             items: List of (value, display_label) tuples
             on_select: Callback when item is selected
             initial_index: Initial selection index (default 0)
         """
-        self.ui.selection_menu.show(  # type: ignore[union-attr]
-            items=items,
-            on_select=on_select or (lambda x: None),
-            on_cancel=lambda: None,
-            initial_index=initial_index
+        from .dialog_select import DialogSelectOption, show_select_dialog
+
+        options = [
+            DialogSelectOption(value=value, title=label)
+            for value, label in items
+        ]
+
+        def handle_select(opt: DialogSelectOption):
+            if on_select:
+                on_select(opt.value)
+
+        show_select_dialog(
+            app=self.ui,  # type: ignore[arg-type]
+            title="Selection",
+            options=options,
+            on_select=handle_select,
         )
 
     def navigate_menu_down(self):
-        """Navigate selection menu down (component mode)."""
-        self.ui.selection_menu.move_down()
+        """Navigate dialog down (component mode)."""
+        if self.ui._current_dialog_select and hasattr(self.ui._current_dialog_select, 'move_down'):
+            self.ui._current_dialog_select.move_down()
 
     def navigate_menu_up(self):
-        """Navigate selection menu up (component mode)."""
-        self.ui.selection_menu.move_up()
+        """Navigate dialog up (component mode)."""
+        if self.ui._current_dialog_select and hasattr(self.ui._current_dialog_select, 'move_up'):
+            self.ui._current_dialog_select.move_up()
 
     def navigate_menu_page_down(self):
-        """Navigate selection menu page down (component mode)."""
-        self.ui.selection_menu.page_down()
+        """Navigate dialog page down (component mode)."""
+        if self.ui._current_dialog_select and hasattr(self.ui._current_dialog_select, 'page_down'):
+            self.ui._current_dialog_select.page_down()
 
     def navigate_menu_page_up(self):
-        """Navigate selection menu page up (component mode)."""
-        self.ui.selection_menu.page_up()
+        """Navigate dialog page up (component mode)."""
+        if self.ui._current_dialog_select and hasattr(self.ui._current_dialog_select, 'page_up'):
+            self.ui._current_dialog_select.page_up()
 
     def cancel_menu(self):
-        """Cancel selection menu (component mode)."""
-        self.ui.selection_menu.cancel()
+        """Cancel dialog (component mode)."""
+        self.ui.dialog.clear()  # type: ignore[union-attr]
 
     # =========================================================================
     # Assertions

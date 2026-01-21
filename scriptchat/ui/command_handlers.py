@@ -20,6 +20,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
 from ..core.commands import handle_command, set_model, set_temperature, expand_variables
+from .dialog_select import DialogSelectOption, show_select_dialog
+from .dialog_confirm import show_confirm_dialog
+from .dialog_prompt import show_prompt_dialog
 from ..core.conversations import (
     list_conversations, load_conversation, save_conversation,
     branch_conversation, delete_conversation, rename_conversation, ConversationSummary,
@@ -177,8 +180,12 @@ class CommandHandlers:
                 )
             return
 
-        # Build options list for selection menu
-        options = []
+        # Build options list for selection dialog
+        options: list[DialogSelectOption[tuple[str, str]]] = []
+        current_provider = self.app.state.current_conversation.provider_id
+        current_model = self.app.state.current_conversation.model_name
+        current_value: tuple[str, str] | None = None
+
         for provider in self.app.state.config.providers:
             names = [m.name for m in (provider.models or [])]
             if not names and provider.default_model:
@@ -188,35 +195,39 @@ class CommandHandlers:
                 models = provider.models or []
                 for m in models:
                     if m.name == name and m.context:
-                        ctx_display = f" (ctx: {m.context})"
+                        ctx_display = f"ctx: {m.context}"
                         break
-                display = f"{provider.id}/{name}{ctx_display}"
-                options.append(((provider.id, name), display))
+
+                value = (provider.id, name)
+                is_current = provider.id == current_provider and name == current_model
+                if is_current:
+                    current_value = value
+
+                options.append(DialogSelectOption(
+                    value=value,
+                    title=name,
+                    category=provider.id.capitalize(),
+                    footer=ctx_display,
+                ))
 
         if not options:
             self.app.add_system_message("No models configured")
             return
 
-        # Find the index of the currently selected model
-        current_provider = self.app.state.current_conversation.provider_id
-        current_model = self.app.state.current_conversation.model_name
-        initial_index = 0
-        for i, ((provider_id, model_name), _) in enumerate(options):
-            if provider_id == current_provider and model_name == current_model:
-                initial_index = i
-                break
-
-        # Show selection menu
-        self.app.selection_menu.show(
-            items=options,
+        # Show selection dialog
+        show_select_dialog(
+            app=self.app,
+            title="Select Model",
+            options=options,
             on_select=self._on_model_selected,
             on_cancel=lambda: self.app.add_system_message("Model selection cancelled"),
-            initial_index=initial_index
+            current=current_value,
+            size="medium",
         )
 
-    def _on_model_selected(self, value: tuple):
-        """Handle model selection from menu."""
-        provider_id, model_name = value
+    def _on_model_selected(self, option: DialogSelectOption[tuple[str, str]]) -> None:
+        """Handle model selection from dialog."""
+        provider_id, model_name = option.value
         self._apply_model_selection(provider_id, model_name)
 
     def _apply_model_selection(self, provider_id: str, model_name: str):
@@ -250,8 +261,14 @@ class CommandHandlers:
             return
 
         if not save_name:
-            self.app.prompt_message = "Save name:"
-            self.app.prompt_for_input(self._save_callback)
+            show_prompt_dialog(
+                app=self.app,
+                title="Save Conversation",
+                message="Enter a name for this conversation:",
+                on_submit=self._save_callback,
+                on_cancel=lambda: self.app.add_system_message("Save cancelled"),
+                size="medium",
+            )
         else:
             self._save_callback(save_name)
 
@@ -343,29 +360,38 @@ class CommandHandlers:
             self._open_by_name(name_arg, from_archived=from_archived)
             return
 
-        # Build options for selection menu
-        options = []
+        # Build options for selection dialog
+        options: list[DialogSelectOption[str]] = []
         for summary in summaries:
-            meta_parts = [summary.model_name]
+            date_str = ""
             if summary.last_modified:
-                meta_parts.append(summary.last_modified.split("T", 1)[0])
-            display = f"{summary.display_name} ({' - '.join(meta_parts)})"
-            options.append((summary.dir_name, display))
+                date_str = summary.last_modified.split("T", 1)[0]
+
+            options.append(DialogSelectOption(
+                value=summary.dir_name,
+                title=summary.display_name,
+                description=summary.model_name,
+                footer=date_str,
+            ))
 
         # Store from_archived state for callback
         self._open_from_archived = from_archived
 
-        # Show selection menu
-        self.app.selection_menu.show(
-            items=options,
+        # Show selection dialog
+        title = "Open Archived Conversation" if from_archived else "Open Conversation"
+        show_select_dialog(
+            app=self.app,
+            title=title,
+            options=options,
             on_select=self._on_open_selected,
-            on_cancel=lambda: self.app.add_system_message("Open cancelled")
+            on_cancel=lambda: self.app.add_system_message("Open cancelled"),
+            size="large",
         )
 
-    def _on_open_selected(self, dir_name: str):
-        """Handle conversation selection from menu."""
+    def _on_open_selected(self, option: DialogSelectOption[str]) -> None:
+        """Handle conversation selection from dialog."""
         from_archived = getattr(self, '_open_from_archived', False)
-        self._open_by_name(dir_name, from_archived=from_archived)
+        self._open_by_name(option.value, from_archived=from_archived)
 
     def _open_by_name(self, name: str, from_archived: bool = False):
         filter_mode = "archived" if from_archived else "active"
@@ -427,8 +453,15 @@ class CommandHandlers:
         else:
             # Prompt for name with default
             default_name = self._get_default_branch_name()
-            self.app.prompt_message = f"Branch name [{default_name}]:"
-            self.app.prompt_for_input(lambda name: self._branch_callback(name or default_name))
+            show_prompt_dialog(
+                app=self.app,
+                title="Branch Conversation",
+                message="Enter a name for the new branch:",
+                on_submit=lambda name: self._branch_callback(name or default_name),
+                on_cancel=lambda: self.app.add_system_message("Branch cancelled"),
+                default_value=default_name,
+                size="medium",
+            )
 
     def _get_default_branch_name(self) -> str:
         """Generate default branch name based on current conversation."""
@@ -472,15 +505,19 @@ class CommandHandlers:
             self.app.add_system_message(f"Error branching: {str(e)}")
 
     def handle_rename(self, args: str = ""):
-        try:
-            new_name = args.strip()
-            if new_name:
-                self._rename_callback(new_name)
-                return
-        except Exception:
-            pass
-        self.app.prompt_message = "New name:"
-        self.app.prompt_for_input(self._rename_callback)
+        new_name = args.strip()
+        if new_name:
+            self._rename_callback(new_name)
+            return
+
+        show_prompt_dialog(
+            app=self.app,
+            title="Rename Conversation",
+            message="Enter a new name:",
+            on_submit=self._rename_callback,
+            on_cancel=lambda: self.app.add_system_message("Rename cancelled"),
+            size="medium",
+        )
 
     def _rename_callback(self, new_name: str):
         if not new_name.strip():
@@ -601,7 +638,7 @@ class CommandHandlers:
         self.app.add_system_message('\n'.join(lines))
 
     def handle_reason(self, args: str = ""):
-        """Handle /reason command with selection menu."""
+        """Handle /reason command with selection dialog."""
         from ..core.commands import set_reasoning_level
         from ..core.config import reasoning_levels_for_model
 
@@ -624,37 +661,42 @@ class CommandHandlers:
             return
 
         # Build options
-        options = [(level, level.capitalize()) for level in available]
-        options.append(("clear", "Clear (provider default)"))
-
-        # Find the index of the currently selected reasoning level
+        options: list[DialogSelectOption[str]] = []
         current_level = self.app.state.current_conversation.reasoning_level
-        initial_index = 0
-        if current_level:
-            for i, (level, _) in enumerate(options):
-                if level == current_level:
-                    initial_index = i
-                    break
-        # If no reasoning level is set (None), default to "clear" option (last item)
-        elif current_level is None:
-            initial_index = len(options) - 1
 
-        self.app.selection_menu.show(
-            items=options,
+        for level in available:
+            options.append(DialogSelectOption(
+                value=level,
+                title=level.capitalize(),
+                description=f"Set reasoning to {level}",
+            ))
+
+        options.append(DialogSelectOption(
+            value="clear",
+            title="Clear",
+            description="Use provider default",
+        ))
+
+        show_select_dialog(
+            app=self.app,
+            title="Reasoning Level",
+            options=options,
             on_select=self._on_reason_selected,
             on_cancel=lambda: self.app.add_system_message("Reason selection cancelled"),
-            initial_index=initial_index
+            current=current_level,
+            skip_filter=True,  # No need to search for just a few options
+            size="small",
         )
 
-    def _on_reason_selected(self, level: str):
-        """Handle reason level selection from menu."""
+    def _on_reason_selected(self, option: DialogSelectOption[str]) -> None:
+        """Handle reason level selection from dialog."""
         from ..core.commands import set_reasoning_level
-        result = set_reasoning_level(self.app.state, level)
+        result = set_reasoning_level(self.app.state, option.value)
         if result.message:
             self.app.add_system_message(result.message)
 
     def handle_log_level(self, args: str = ""):
-        """Handle /log-level command with selection menu."""
+        """Handle /log-level command with selection dialog."""
         if args.strip():
             # Direct argument provided
             level = args.strip().upper()
@@ -672,39 +714,45 @@ class CommandHandlers:
             self.app.add_system_message(f"Log level set to {level}")
             return
 
-        # Show selection menu
-        levels = [
-            ("DEBUG", "Debug - Detailed diagnostic information"),
-            ("INFO", "Info - General operational messages"),
-            ("WARNING", "Warning - Potential issues"),
-            ("ERROR", "Error - Error conditions"),
-            ("CRITICAL", "Critical - Severe errors"),
+        # Build options for selection dialog
+        levels_data = [
+            ("DEBUG", "Debug", "Detailed diagnostic information"),
+            ("INFO", "Info", "General operational messages"),
+            ("WARNING", "Warning", "Potential issues"),
+            ("ERROR", "Error", "Error conditions"),
+            ("CRITICAL", "Critical", "Severe errors"),
         ]
 
-        # Find the index of the currently set log level
+        options: list[DialogSelectOption[str]] = []
         current_level = self.app.state.config.log_level.upper() if self.app.state.config.log_level else "INFO"
-        initial_index = 0
-        for i, (level, _) in enumerate(levels):
-            if level == current_level:
-                initial_index = i
-                break
 
-        self.app.selection_menu.show(
-            items=levels,
+        for level, title, desc in levels_data:
+            options.append(DialogSelectOption(
+                value=level,
+                title=title,
+                description=desc,
+            ))
+
+        show_select_dialog(
+            app=self.app,
+            title="Log Level",
+            options=options,
             on_select=self._on_log_level_selected,
             on_cancel=lambda: self.app.add_system_message("Log level selection cancelled"),
-            initial_index=initial_index
+            current=current_level,
+            skip_filter=True,  # No need to search for just a few options
+            size="small",
         )
 
-    def _on_log_level_selected(self, level: str):
-        """Handle log level selection from menu."""
+    def _on_log_level_selected(self, option: DialogSelectOption[str]) -> None:
+        """Handle log level selection from dialog."""
         import logging
         root_logger = logging.getLogger()
-        root_logger.setLevel(level)
+        root_logger.setLevel(option.value)
         for handler in root_logger.handlers:
-            handler.setLevel(level)
-        self.app.state.config.log_level = level
-        self.app.add_system_message(f"Log level set to {level}")
+            handler.setLevel(option.value)
+        self.app.state.config.log_level = option.value
+        self.app.add_system_message(f"Log level set to {option.value}")
 
     def handle_archive(self, args: str):
         """Archive conversations by index, name, range, or tag filter."""
@@ -867,8 +915,21 @@ class CommandHandlers:
         elif fmt == 'html':
             self._export_html()
         else:
-            self.app.prompt_message = "Export format (available: md, json, html):"
-            self.app.prompt_for_input(self._export_format_callback)
+            # Show format selection dialog
+            options: list[DialogSelectOption[str]] = [
+                DialogSelectOption(value='md', title='Markdown', description='Export as .md file'),
+                DialogSelectOption(value='json', title='JSON', description='Export as .json file'),
+                DialogSelectOption(value='html', title='HTML', description='Export as .html file (opens in browser)'),
+            ]
+            show_select_dialog(
+                app=self.app,
+                title="Export Format",
+                options=options,
+                on_select=lambda opt: self._export_format_callback(opt.value),
+                on_cancel=lambda: self.app.add_system_message("Export cancelled"),
+                skip_filter=True,
+                size="small",
+            )
 
     def _export_format_callback(self, fmt: str):
         fmt = fmt.strip().lower()
@@ -923,8 +984,21 @@ class CommandHandlers:
         if fmt:
             self._export_all(fmt)
         else:
-            self.app.prompt_message = "Export format (available: md, json, html):"
-            self.app.prompt_for_input(self._export_all_format_callback)
+            # Show format selection dialog
+            options: list[DialogSelectOption[str]] = [
+                DialogSelectOption(value='md', title='Markdown', description='Export all as .md files'),
+                DialogSelectOption(value='json', title='JSON', description='Export all as .json files'),
+                DialogSelectOption(value='html', title='HTML', description='Export all as .html files (opens index)'),
+            ]
+            show_select_dialog(
+                app=self.app,
+                title="Export All - Select Format",
+                options=options,
+                on_select=lambda opt: self._export_all_format_callback(opt.value),
+                on_cancel=lambda: self.app.add_system_message("Export cancelled"),
+                skip_filter=True,
+                size="small",
+            )
 
     def _export_all_format_callback(self, fmt: str):
         fmt = fmt.strip().lower()
@@ -1013,8 +1087,18 @@ class CommandHandlers:
                 self._set_system_prompt(arg)
                 self.app.add_system_message("System prompt set for this conversation.")
             return
-        self.app.prompt_message = "New system prompt (empty to clear):"
-        self.app.prompt_for_input(self._prompt_callback)
+
+        # Get current system prompt as default
+        current_prompt = self.app.state.current_conversation.system_prompt or ""
+        show_prompt_dialog(
+            app=self.app,
+            title="System Prompt",
+            message="Enter a system prompt (leave empty to clear):",
+            on_submit=self._prompt_callback,
+            on_cancel=lambda: self.app.add_system_message("Prompt cancelled"),
+            default_value=current_prompt,
+            size="large",
+        )
 
     def _prompt_callback(self, prompt_text: str):
         text = prompt_text.strip()
@@ -1039,9 +1123,15 @@ class CommandHandlers:
             self._temp_callback(args.strip())
         else:
             current_temp = self.app.state.current_conversation.temperature
-            self.app.add_system_message(f"Current temperature: {current_temp:.2f}")
-            self.app.prompt_message = "New temperature (0.0-2.0):"
-            self.app.prompt_for_input(self._temp_callback)
+            show_prompt_dialog(
+                app=self.app,
+                title="Temperature",
+                message=f"Current: {current_temp:.2f}. Enter new temperature (0.0-2.0):",
+                on_submit=self._temp_callback,
+                on_cancel=lambda: self.app.add_system_message("Temperature change cancelled"),
+                default_value=f"{current_temp:.1f}",
+                size="small",
+            )
 
     def _temp_callback(self, temp_str: str):
         try:
@@ -1055,7 +1145,7 @@ class CommandHandlers:
     def handle_del(self, args: str = ""):
         from .app import resolve_del_target_from_args
         self.pending_del_index = None
-        target_id, prompt, error, summaries_used, is_current = resolve_del_target_from_args(
+        target_id, prompt_msg, error, summaries_used, is_current = resolve_del_target_from_args(
             args,
             self.app.state.conversations_root,
             self.app.state.current_conversation.id
@@ -1072,17 +1162,21 @@ class CommandHandlers:
                 return
         self.pending_del_target_id = target_id
         self.pending_del_is_current = is_current
-        assert prompt is not None, "prompt should be set when there's no error"
-        self.app.prompt_message = prompt
-        self.app.prompt_for_input(self._del_callback, expect_single_key=True)
 
-    def _del_callback(self, confirm: str):
-        if confirm.lower() != 'y':
-            self.app.add_system_message("Delete cancelled")
-            self.pending_del_index = None
-            self.pending_del_target_id = None
-            self.pending_del_is_current = False
-            return
+        # Show confirmation dialog
+        show_confirm_dialog(
+            app=self.app,
+            title="Delete Conversation",
+            message=prompt_msg or "Delete this conversation?",
+            on_confirm=self._del_confirmed,
+            on_cancel=self._del_cancelled,
+            confirm_label="Delete",
+            cancel_label="Cancel",
+            size="small",
+        )
+
+    def _del_confirmed(self) -> None:
+        """Handle confirmed deletion."""
         target_id = self.pending_del_target_id
         is_current = self.pending_del_is_current
         if is_current:
@@ -1095,11 +1189,21 @@ class CommandHandlers:
             except Exception as e:
                 logger.error(f"Error deleting conversation: {e}")
                 self.app.add_system_message(f"Error deleting: {str(e)}")
+                self._del_cleanup()
                 return
         if is_current:
             self.app.add_system_message("Conversation deleted")
         else:
             self.app.add_system_message(f"Conversation deleted: {target_id}")
+        self._del_cleanup()
+
+    def _del_cancelled(self) -> None:
+        """Handle cancelled deletion."""
+        self.app.add_system_message("Delete cancelled")
+        self._del_cleanup()
+
+    def _del_cleanup(self) -> None:
+        """Clean up deletion state."""
         self.pending_del_index = None
         self.pending_del_target_id = None
         self.pending_del_is_current = False
@@ -1121,7 +1225,7 @@ class CommandHandlers:
                     self.app.add_system_message("Invalid conversation index.")
                     return
                 target_id = summaries[idx].dir_name
-                prompt = f"Clear all messages from conversation #{idx} ({summaries[idx].display_name})? (y/N)"
+                message = f"Clear all messages from conversation #{idx} ({summaries[idx].display_name})?"
                 self.pending_clear_index = idx
             except ValueError:
                 self.app.add_system_message("Usage: /clear [index]")
@@ -1132,22 +1236,28 @@ class CommandHandlers:
                 self.app.add_system_message("Cannot clear unsaved conversation. Use /save first, or use /new to start fresh.")
                 return
             target_id = self.app.state.current_conversation.id
-            prompt = f"Clear all messages from current conversation ({target_id})? (y/N)"
+            message = "Clear all messages from current conversation?"
 
         self.pending_clear_target_id = target_id
-        self.app.prompt_message = prompt
-        self.app.prompt_for_input(self._clear_callback, expect_single_key=True)
 
-    def _clear_callback(self, confirm: str):
-        if confirm.lower() != 'y':
-            self.app.add_system_message("Clear cancelled")
-            self.pending_clear_index = None
-            self.pending_clear_target_id = None
-            return
+        # Show confirmation dialog
+        show_confirm_dialog(
+            app=self.app,
+            title="Clear Messages",
+            message=message,
+            on_confirm=self._clear_confirmed,
+            on_cancel=self._clear_cancelled,
+            confirm_label="Clear",
+            cancel_label="Cancel",
+            size="small",
+        )
 
+    def _clear_confirmed(self) -> None:
+        """Handle confirmed clear."""
         target_id = self.pending_clear_target_id
         if target_id is None:
             self.app.add_system_message("No conversation selected to clear")
+            self._clear_cleanup()
             return
         is_current = (target_id == self.app.state.current_conversation.id)
 
@@ -1156,6 +1266,7 @@ class CommandHandlers:
         except Exception as e:
             logger.error(f"Error clearing conversation messages: {e}")
             self.app.add_system_message(f"Error clearing messages: {str(e)}")
+            self._clear_cleanup()
             return
 
         # If clearing current conversation, reload it (will have no messages)
@@ -1174,11 +1285,20 @@ class CommandHandlers:
         else:
             self.app.add_system_message(f"Messages cleared from conversation: {target_id}")
 
+        self._clear_cleanup()
+
+    def _clear_cancelled(self) -> None:
+        """Handle cancelled clear."""
+        self.app.add_system_message("Clear cancelled")
+        self._clear_cleanup()
+
+    def _clear_cleanup(self) -> None:
+        """Clean up clear state."""
         self.pending_clear_index = None
         self.pending_clear_target_id = None
 
     def handle_search(self, args: str):
-        """Handle /search command with selection menu."""
+        """Handle /search command with selection dialog."""
         from ..core.commands import search_conversation
 
         pattern = args.strip()
@@ -1193,24 +1313,29 @@ class CommandHandlers:
             self.app.add_system_message(f"No matches found for: {pattern}")
             return
 
-        # Build options for selection menu
-        options = []
+        # Build options for selection dialog
+        options: list[DialogSelectOption[int]] = []
         for msg_idx, role, snippet in matches:
-            # Format: [#12 user] ...matched text with context...
-            display = f"[#{msg_idx} {role}] {snippet}"
-            # Store message index as value
-            options.append((msg_idx, display))
+            options.append(DialogSelectOption(
+                value=msg_idx,
+                title=f"#{msg_idx} {role}",
+                description=snippet[:60] + "..." if len(snippet) > 60 else snippet,
+            ))
 
-        # Show selection menu
-        self.app.selection_menu.show(
-            items=options,
+        # Show selection dialog
+        show_select_dialog(
+            app=self.app,
+            title=f"Search: {pattern}",
+            options=options,
             on_select=self._on_search_result_selected,
-            on_cancel=lambda: self.app.add_system_message("Search cancelled")
+            on_cancel=lambda: self.app.add_system_message("Search cancelled"),
+            skip_filter=True,  # Already searched, no need to filter again
+            size="large",
         )
 
-    def _on_search_result_selected(self, msg_idx: int):
+    def _on_search_result_selected(self, option: DialogSelectOption[int]) -> None:
         """Handle search result selection - scroll to message in conversation."""
-        self._scroll_to_message(msg_idx)
+        self._scroll_to_message(option.value)
 
     def handle_goto(self, args: str):
         """Handle /goto command - navigate to bookmark or message index."""

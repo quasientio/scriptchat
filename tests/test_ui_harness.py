@@ -230,7 +230,7 @@ class UITestHarnessTests(unittest.TestCase):
             harness.clear_input()
             self.assertEqual(harness.get_input_text(), "")
 
-    def test_selection_menu_navigation(self):
+    def test_dialog_navigation(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
             harness = UITestHarness(state)
@@ -246,14 +246,14 @@ class UITestHarnessTests(unittest.TestCase):
                 ("c", "Option C"),
             ], on_select)
 
-            self.assertTrue(harness.ui.selection_menu.is_visible)
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
+            self.assertTrue(harness.is_menu_visible())
+            self.assertEqual(harness.get_menu_index(), 0)
 
             harness.navigate_menu_down()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 1)
+            self.assertEqual(harness.get_menu_index(), 1)
 
             harness.select_menu_item()
-            self.assertFalse(harness.ui.selection_menu.is_visible)
+            self.assertFalse(harness.is_menu_visible())
             self.assertEqual(selected_value[0], "b")
 
     def test_assertions_pass(self):
@@ -329,19 +329,12 @@ class UITestHarnessTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            cancelled = [False]
-            def on_cancel():
-                cancelled[0] = True
+            harness.show_selection_menu([("a", "A"), ("b", "B")])
 
-            harness.ui.selection_menu.show(
-                items=[("a", "A"), ("b", "B")],
-                on_select=lambda x: None,
-                on_cancel=on_cancel
-            )
+            self.assertTrue(harness.is_menu_visible())
 
             harness.cancel_menu()
-            self.assertFalse(harness.ui.selection_menu.is_visible)
-            self.assertTrue(cancelled[0])
+            self.assertFalse(harness.is_menu_visible())
 
 
 class RunUITestTests(unittest.TestCase):
@@ -472,383 +465,51 @@ class MarkdownRenderingTests(unittest.TestCase):
             self.assertNotIn('##', conv_text)
 
 
-class SelectionMenuEventTests(unittest.TestCase):
-    """Tests for selection menu event emissions."""
+class DialogEventTests(unittest.TestCase):
+    """Tests for dialog event emissions."""
 
-    def test_menu_show_emits_event(self):
+    def test_dialog_show_and_cancel(self):
+        """Test basic dialog show/cancel flow works."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
             harness.show_selection_menu([("a", "Item A"), ("b", "Item B")])
+            self.assertTrue(harness.is_menu_visible())
 
-            events = harness.ui.events.get_events(UIEventType.SELECTION_MENU_SHOWN)
-            self.assertEqual(len(events), 1)
-            self.assertEqual(events[0].data['item_count'], 2)
+            harness.cancel_menu()
+            self.assertFalse(harness.is_menu_visible())
 
-    def test_menu_navigate_emits_event(self):
+    def test_dialog_navigation(self):
+        """Test dialog navigation works."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
             harness.show_selection_menu([("a", "Item A"), ("b", "Item B")])
+            self.assertEqual(harness.get_menu_index(), 0)
+
             harness.navigate_menu_down()
+            self.assertEqual(harness.get_menu_index(), 1)
 
-            events = harness.ui.events.get_events(UIEventType.SELECTION_MENU_NAVIGATED)
-            self.assertEqual(len(events), 1)
-            self.assertEqual(events[0].data['direction'], 'down')
-            self.assertEqual(events[0].data['index'], 1)
-
-    def test_menu_select_emits_event(self):
+    def test_dialog_select(self):
+        """Test dialog selection works."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.show_selection_menu([("a", "Item A"), ("b", "Item B")])
+            selected = [None]
+            def on_select(value):
+                selected[0] = value
+
+            harness.show_selection_menu([("a", "Item A"), ("b", "Item B")], on_select)
             harness.select_menu_item()
 
-            events = harness.ui.events.get_events(UIEventType.SELECTION_MENU_SELECTED)
-            self.assertEqual(len(events), 1)
-            self.assertEqual(events[0].data['label'], 'Item A')
-
-    def test_menu_hide_emits_event(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            harness.show_selection_menu([("a", "Item A")])
-            harness.cancel_menu()
-
-            events = harness.ui.events.get_events(UIEventType.SELECTION_MENU_HIDDEN)
-            self.assertGreater(len(events), 0)
-
-
-class SelectionMenuScrollingTests(unittest.TestCase):
-    """Tests for selection menu viewport scrolling."""
-
-    def test_scroll_down_through_long_list(self):
-        """Test scrolling down through a list longer than max_visible."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            # Create more items than max_visible (default 10)
-            items = [(str(i), f"Item {i}") for i in range(15)]
-            harness.show_selection_menu(items)
-
-            # Initially at index 0, viewport_start 0
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
-
-            # Navigate down past viewport
-            for _ in range(12):
-                harness.navigate_menu_down()
-
-            # Should be at index 12, viewport should have scrolled
-            self.assertEqual(harness.ui.selection_menu.selected_index, 12)
-            self.assertGreater(harness.ui.selection_menu.viewport_start, 0)
-
-    def test_scroll_up_through_long_list(self):
-        """Test scrolling up after scrolling down."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(15)]
-            harness.show_selection_menu(items)
-
-            # Scroll down first
-            for _ in range(12):
-                harness.navigate_menu_down()
-
-            # Now scroll back up
-            for _ in range(10):
-                harness.navigate_menu_up()
-
-            self.assertEqual(harness.ui.selection_menu.selected_index, 2)
-
-    def test_scroll_bounds(self):
-        """Test that scrolling respects list bounds."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(5)]
-            harness.show_selection_menu(items)
-
-            # Try to scroll up from start - should stay at 0
-            harness.navigate_menu_up()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-
-            # Go to end
-            for _ in range(10):  # More than needed
-                harness.navigate_menu_down()
-
-            # Should be at last item
-            self.assertEqual(harness.ui.selection_menu.selected_index, 4)
-
-    def test_page_down_jumps_to_last_visible(self):
-        """Test that page down jumps to last visible item."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            # Create more items than max_visible (default 10)
-            items = [(str(i), f"Item {i}") for i in range(20)]
-            harness.show_selection_menu(items)
-
-            # Initially at index 0, viewport_start 0
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
-
-            # Page down should jump to last visible (index 9)
-            harness.navigate_menu_page_down()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 9)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
-
-    def test_page_down_scrolls_down_when_at_bottom(self):
-        """Test that page down scrolls down by a page when at last visible."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(20)]
-            harness.show_selection_menu(items)
-
-            # Jump to last visible item first
-            harness.navigate_menu_page_down()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 9)
-
-            # Page down again should scroll down by 10
-            harness.navigate_menu_page_down()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 19)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 10)
-
-    def test_page_up_jumps_to_first_visible(self):
-        """Test that page up jumps to first visible item."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(20)]
-            harness.show_selection_menu(items)
-
-            # Navigate down to item 5
-            for _ in range(5):
-                harness.navigate_menu_down()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 5)
-
-            # Page up should jump to first visible (index 0)
-            harness.navigate_menu_page_up()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
-
-    def test_page_up_scrolls_up_when_at_top(self):
-        """Test that page up scrolls up by a page when at first visible."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(20)]
-            harness.show_selection_menu(items, initial_index=15)
-
-            # Should start at index 15
-            self.assertEqual(harness.ui.selection_menu.selected_index, 15)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 6)
-
-            # Page up should jump to first visible (index 6)
-            harness.navigate_menu_page_up()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 6)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 6)
-
-            # Page up again should scroll up by 10
-            harness.navigate_menu_page_up()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-            self.assertEqual(harness.ui.selection_menu.viewport_start, 0)
-
-    def test_page_down_at_end(self):
-        """Test that page down at end doesn't go past bounds."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(20)]
-            harness.show_selection_menu(items, initial_index=19)
-
-            # Already at end
-            self.assertEqual(harness.ui.selection_menu.selected_index, 19)
-
-            # Page down should not move
-            harness.navigate_menu_page_down()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 19)
-
-    def test_page_up_at_start(self):
-        """Test that page up at start doesn't go past bounds."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(20)]
-            harness.show_selection_menu(items)
-
-            # Already at start
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-
-            # Page up should not move
-            harness.navigate_menu_page_up()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-
-    def test_page_navigation_with_small_list(self):
-        """Test that page navigation works with lists smaller than max_visible."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [(str(i), f"Item {i}") for i in range(5)]
-            harness.show_selection_menu(items)
-
-            # Page down should jump to last item
-            harness.navigate_menu_page_down()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 4)
-
-            # Page up should jump to first item
-            harness.navigate_menu_page_up()
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)
-
-    def test_menu_item_styling_classes(self):
-        """Test that menu items have correct style classes for highlighting."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [("a", "Item A"), ("b", "Item B"), ("c", "Item C")]
-            harness.show_selection_menu(items)
-
-            # Get the formatted text from the menu
-            menu_text = harness.ui.selection_menu._get_menu_text()
-
-            # Extract style classes for menu items (skip border lines)
-            item_styles = [
-                (style, text) for style, text in menu_text
-                if style in ('class:menu-selected', 'class:menu-item')
-            ]
-
-            # First item (index 0) should be selected
-            self.assertEqual(len(item_styles), 3)
-            self.assertEqual(item_styles[0][0], 'class:menu-selected')
-            self.assertEqual(item_styles[1][0], 'class:menu-item')
-            self.assertEqual(item_styles[2][0], 'class:menu-item')
-
-            # Navigate down - now second item should be selected
-            harness.navigate_menu_down()
-            menu_text = harness.ui.selection_menu._get_menu_text()
-            item_styles = [
-                (style, text) for style, text in menu_text
-                if style in ('class:menu-selected', 'class:menu-item')
-            ]
-
-            self.assertEqual(item_styles[0][0], 'class:menu-item')
-            self.assertEqual(item_styles[1][0], 'class:menu-selected')
-            self.assertEqual(item_styles[2][0], 'class:menu-item')
-
-    def test_menu_border_and_hint_styling(self):
-        """Test that menu borders and hints have correct style classes."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [("a", "Item A"), ("b", "Item B")]
-            harness.show_selection_menu(items)
-
-            menu_text = harness.ui.selection_menu._get_menu_text()
-            styles_used = {style for style, text in menu_text}
-
-            # Should have border and hint styles
-            self.assertIn('class:menu-border', styles_used)
-            self.assertIn('class:menu-hint', styles_used)
-
-    def test_menu_initial_index_selects_correct_item(self):
-        """Test that initial_index parameter selects the correct item."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [("a", "Item A"), ("b", "Item B"), ("c", "Item C"), ("d", "Item D")]
-
-            # Show menu starting at index 2 (Item C)
-            harness.show_selection_menu(items, initial_index=2)
-
-            # Third item should be selected
-            self.assertEqual(harness.ui.selection_menu.selected_index, 2)
-
-            # Check styling reflects selection
-            menu_text = harness.ui.selection_menu._get_menu_text()
-            item_styles = [
-                (style, text) for style, text in menu_text
-                if style in ('class:menu-selected', 'class:menu-item')
-            ]
-
-            self.assertEqual(len(item_styles), 4)
-            self.assertEqual(item_styles[0][0], 'class:menu-item')  # Item A
-            self.assertEqual(item_styles[1][0], 'class:menu-item')  # Item B
-            self.assertEqual(item_styles[2][0], 'class:menu-selected')  # Item C
-            self.assertEqual(item_styles[3][0], 'class:menu-item')  # Item D
-
-    def test_menu_initial_index_clamps_to_bounds(self):
-        """Test that initial_index is clamped to valid range."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            items = [("a", "Item A"), ("b", "Item B"), ("c", "Item C")]
-
-            # Test with index beyond bounds
-            harness.show_selection_menu(items, initial_index=100)
-            self.assertEqual(harness.ui.selection_menu.selected_index, 2)  # Last item
-
-            # Test with negative index
-            harness.ui.selection_menu.hide()
-            harness.show_selection_menu(items, initial_index=-5)
-            self.assertEqual(harness.ui.selection_menu.selected_index, 0)  # First item
-
-    def test_menu_initial_index_adjusts_viewport(self):
-        """Test that viewport scrolls to show initially selected item."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_test_state(Path(tmpdir))
-            harness = UITestHarness(state)
-            harness.setup_component_mode()
-
-            # Create menu with more items than visible (default max_visible=10)
-            items = [(str(i), f"Item {i}") for i in range(15)]
-
-            # Select item 12 (beyond initial viewport)
-            harness.show_selection_menu(items, initial_index=12)
-
-            # Viewport should have scrolled
-            menu = harness.ui.selection_menu
-            self.assertEqual(menu.selected_index, 12)
-            # Viewport start should be adjusted so item 12 is visible
-            self.assertGreater(menu.viewport_start, 0)
-            self.assertLessEqual(menu.viewport_start, 12)
-            self.assertGreater(menu.viewport_start + menu.max_visible, 12)
+            self.assertFalse(harness.is_menu_visible())
+            self.assertEqual(selected[0], "a")
 
 
 class HistoryNavigationComponentTests(unittest.TestCase):

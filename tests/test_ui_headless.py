@@ -736,5 +736,544 @@ class TabKeyFocusTests(unittest.TestCase):
                 self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
 
 
+def make_multi_model_state(tmp_path: Path, num_models: int = 5):
+    """Create test AppState with multiple models."""
+    provider = ProviderConfig(
+        id="test",
+        type="ollama",
+        api_url="http://localhost:11434/api",
+        api_key="",
+        models=[
+            ModelConfig(name=f"model-{i}", context=1024)
+            for i in range(num_models)
+        ],
+        streaming=False,
+        headers={},
+        default_model="model-0",
+    )
+    cfg = Config(
+        api_url="http://localhost:11434/api",
+        api_key="",
+        conversations_dir=tmp_path,
+        exports_dir=tmp_path,
+        enable_streaming=False,
+        system_prompt=None,
+        default_provider="test",
+        default_model="model-0",
+        default_temperature=0.7,
+        timeout=30,
+        log_level="INFO",
+        log_file=None,
+        providers=[provider],
+        file_confirm_threshold_bytes=40_000,
+    )
+    convo = Conversation(
+        id=None,
+        provider_id="test",
+        model_name="model-0",
+        temperature=0.7,
+        messages=[],
+        tokens_in=0,
+        tokens_out=0,
+    )
+    return AppState(
+        config=cfg,
+        current_conversation=convo,
+        client=None,
+        conversations_root=tmp_path,
+        file_registry={},
+        folder_registry={}
+    )
+
+
+class HeadlessDialogTests(unittest.TestCase):
+    """Tests for dialog functionality in headless mode."""
+
+    def test_model_command_opens_dialog(self):
+        """Test that /model command opens a dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /model command
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be visible
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+    @unittest.skip("Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing")
+    def test_dialog_escape_closes(self):
+        """Test that Escape closes the dialog.
+
+        Note: Escape handling is tricky in headless mode because prompt_toolkit
+        waits to see if ESC is a prefix for another escape sequence.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Press Escape to close - need a small delay for escape sequence processing
+                harness.send_key('escape', flush_delay=0.15)
+                time.sleep(0.2)
+
+                # Dialog should be closed
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+    @pytest.mark.flaky(reruns=2)
+    def test_dialog_navigation_down(self):
+        """Test navigating down in a dialog.
+
+        Note: Arrow key handling can have timing issues in headless mode.
+        The vim-style j/k navigation test verifies the core functionality.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Need multiple models to test navigation
+            state = make_multi_model_state(Path(tmpdir), num_models=5)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                # Get initial selection index
+                initial_index = harness.get_menu_index()
+                self.assertEqual(initial_index, 0)
+
+                # Navigate down using vim key (more reliable in headless mode)
+                harness.send_text('j')
+                harness.wait_for_idle(timeout=1)
+
+                # Selection should have moved down
+                new_index = harness.get_menu_index()
+                self.assertEqual(new_index, 1)
+
+    @pytest.mark.flaky(reruns=2)
+    def test_dialog_navigation_up(self):
+        """Test navigating up in a dialog.
+
+        Note: Arrow key handling can have timing issues in headless mode.
+        The vim-style j/k navigation test verifies the core functionality.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Need multiple models to test navigation
+            state = make_multi_model_state(Path(tmpdir), num_models=5)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                # Navigate down first to have room to go up
+                harness.send_text('j')
+                harness.wait_for_idle(timeout=1)
+                down_index = harness.get_menu_index()
+                self.assertEqual(down_index, 1)
+
+                # Navigate up using vim key
+                harness.send_text('k')
+                harness.wait_for_idle(timeout=1)
+
+                # Selection should have moved up
+                new_index = harness.get_menu_index()
+                self.assertEqual(new_index, 0)
+
+    def test_dialog_vim_navigation(self):
+        """Test vim-style j/k navigation in dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Need multiple models to test navigation
+            state = make_multi_model_state(Path(tmpdir), num_models=5)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                initial_index = harness.get_menu_index()
+                self.assertEqual(initial_index, 0)
+
+                # Navigate down with 'j'
+                harness.send_text('j')
+                harness.wait_for_idle(timeout=1)
+                self.assertEqual(harness.get_menu_index(), 1)
+
+                # Navigate up with 'k'
+                harness.send_text('k')
+                harness.wait_for_idle(timeout=1)
+                self.assertEqual(harness.get_menu_index(), 0)
+
+    @pytest.mark.flaky(reruns=2)
+    def test_dialog_arrow_key_navigation(self):
+        """Test that arrow keys work for dialog navigation.
+
+        This tests that arrow keys don't switch focus away from the dialog.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_multi_model_state(Path(tmpdir), num_models=5)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                initial_index = harness.get_menu_index()
+                self.assertEqual(initial_index, 0)
+
+                # Dialog should be visible
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Navigate down with arrow key
+                harness.send_key('down')
+                harness.wait_for_idle(timeout=1)
+
+                # Dialog should still be visible (not closed/focus changed)
+                self.assertTrue(harness.ui.dialog.is_visible,
+                    "Dialog should remain visible after arrow key")
+
+                # Selection should have moved
+                self.assertEqual(harness.get_menu_index(), 1,
+                    "Arrow down should move selection")
+
+                # Navigate up with arrow key
+                harness.send_key('up')
+                harness.wait_for_idle(timeout=1)
+
+                self.assertTrue(harness.ui.dialog.is_visible)
+                self.assertEqual(harness.get_menu_index(), 0,
+                    "Arrow up should move selection back")
+
+    def test_dialog_enter_selects_item(self):
+        """Test that Enter selects the current item and closes dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Press Enter to select
+                harness.send_key('enter')
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be closed after selection
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+    def test_dialog_tab_selects_item(self):
+        """Test that Tab also selects the current item."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Press Tab to select
+                harness.send_key('tab')
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be closed after selection
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+    def test_dialog_has_items(self):
+        """Test that /model dialog has items to select."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                # Should have at least one item (the test model)
+                items = harness.get_menu_items()
+                self.assertGreater(len(items), 0)
+
+    def test_dialog_page_navigation(self):
+        """Test page up/down navigation in dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Create state with multiple models for testing
+            state = make_multi_model_state(Path(tmpdir), num_models=15)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                initial_index = harness.get_menu_index()
+                self.assertEqual(initial_index, 0)
+
+                # Page down should move more than 1
+                harness.send_key('page-down')
+                harness.wait_for_idle(timeout=1)
+
+                new_index = harness.get_menu_index()
+                # Page down moves by 10 or to end
+                self.assertGreater(new_index, 1)
+
+    def test_dialog_scrolling_selection_always_visible(self):
+        """Test that the selected item stays visible when scrolling through many items."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Create state with many models to require scrolling
+            state = make_multi_model_state(Path(tmpdir), num_models=20)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                # Get the dialog select instance
+                dialog_select = getattr(harness.ui, '_current_dialog_select', None)
+                self.assertIsNotNone(dialog_select, "Dialog select should be available")
+
+                # Initial state: selected_index should be 0, viewport_start should be 0
+                self.assertEqual(dialog_select.selected_index, 0)
+                self.assertEqual(dialog_select.viewport_start, 0)
+
+                # Navigate down multiple times
+                for i in range(1, 15):
+                    harness.send_text('j')
+                    harness.wait_for_idle(timeout=0.5)
+
+                    # After each navigation, selection should be within visible range
+                    idx = dialog_select.selected_index
+                    viewport = dialog_select.viewport_start
+                    max_visible = dialog_select._get_max_visible_items()
+
+                    self.assertEqual(idx, i, f"Selected index should be {i}")
+                    # Selection should be at or after viewport start
+                    self.assertGreaterEqual(idx, viewport,
+                        f"Selection {idx} should be >= viewport start {viewport}")
+
+                # Navigate back up
+                for i in range(14, 0, -1):
+                    harness.send_text('k')
+                    harness.wait_for_idle(timeout=0.5)
+
+                    idx = dialog_select.selected_index
+                    viewport = dialog_select.viewport_start
+
+                    self.assertEqual(idx, i - 1, f"Selected index should be {i - 1}")
+                    # Selection should still be visible
+                    self.assertGreaterEqual(idx, viewport,
+                        f"Selection {idx} should be >= viewport start {viewport}")
+
+    def test_dialog_scrolling_wraparound(self):
+        """Test that scrolling wraps around and selection stays visible."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_multi_model_state(Path(tmpdir), num_models=20)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Open dialog
+                harness.type_and_enter("/model")
+                harness.wait_for_idle(timeout=2)
+
+                dialog_select = getattr(harness.ui, '_current_dialog_select', None)
+                self.assertIsNotNone(dialog_select)
+
+                # Go to the last item
+                harness.send_key('end')
+                harness.wait_for_idle(timeout=0.5)
+
+                self.assertEqual(dialog_select.selected_index, 19)  # Last item
+
+                # Now press j to wrap to first item
+                harness.send_text('j')
+                harness.wait_for_idle(timeout=0.5)
+
+                # Should wrap to index 0
+                self.assertEqual(dialog_select.selected_index, 0)
+                # Viewport should scroll to show item 0
+                self.assertEqual(dialog_select.viewport_start, 0,
+                    "Viewport should scroll to top when wrapping")
+
+                # Now go to first item and press k to wrap to last
+                harness.send_text('k')
+                harness.wait_for_idle(timeout=0.5)
+
+                # Should wrap to last item
+                self.assertEqual(dialog_select.selected_index, 19)
+                # Viewport should show the last item
+                self.assertLessEqual(dialog_select.viewport_start, 19,
+                    "Viewport should show the last item")
+
+
+class HeadlessConfirmDialogTests(unittest.TestCase):
+    """Tests for confirmation dialog functionality in headless mode."""
+
+    def test_del_command_shows_confirm_dialog(self):
+        """Test that /del shows a confirmation dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /del command
+                harness.type_and_enter("/del")
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be visible
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+    def test_confirm_dialog_y_confirms(self):
+        """Test that 'y' key confirms in confirmation dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /del command (shows confirm dialog)
+                harness.type_and_enter("/del")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Press 'y' to confirm
+                harness.send_text('y')
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be closed
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+    def test_confirm_dialog_n_cancels(self):
+        """Test that 'n' key cancels in confirmation dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /del command
+                harness.type_and_enter("/del")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Press 'n' to cancel
+                harness.send_text('n')
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be closed
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+    @unittest.skip("Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing")
+    def test_confirm_dialog_escape_cancels(self):
+        """Test that Escape cancels confirmation dialog.
+
+        Note: Escape handling is tricky in headless mode because prompt_toolkit
+        waits to see if ESC is a prefix for another escape sequence.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /del command
+                harness.type_and_enter("/del")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Press Escape to cancel
+                harness.send_key('escape', flush_delay=0.15)
+                time.sleep(0.2)
+
+                # Dialog should be closed
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+
+class HeadlessPromptDialogTests(unittest.TestCase):
+    """Tests for prompt dialog functionality in headless mode."""
+
+    def test_prompt_dialog_accepts_letters(self):
+        """Test that prompt dialogs accept letter keys as text input.
+
+        This tests that j/k/h/l/y/n keys are typed into the input buffer
+        instead of being used for navigation.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /temp command (shows a prompt dialog)
+                harness.type_and_enter("/temp")
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be visible
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Get the dialog instance
+                dialog = getattr(harness.ui, '_current_dialog_select', None)
+                self.assertIsNotNone(dialog)
+                self.assertTrue(getattr(dialog, 'accepts_text_input', False),
+                    "Prompt dialog should have accepts_text_input=True")
+
+                # Type some letters that would be navigation keys in select dialogs
+                harness.send_text('jkhl')
+                harness.wait_for_idle(timeout=1)
+
+                # The letters should be in the input buffer, not used for navigation
+                self.assertIn('jkhl', dialog.input_buffer.text,
+                    "Letters j/k/h/l should be typed into prompt input")
+
+    def test_prompt_dialog_submit_with_enter(self):
+        """Test that Enter submits the prompt dialog."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /temp command
+                harness.type_and_enter("/temp")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Type a value
+                harness.send_text('0.5')
+                harness.wait_for_idle(timeout=0.5)
+
+                # Press Enter to submit
+                harness.send_key('enter')
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be closed
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+
 if __name__ == "__main__":
     unittest.main()

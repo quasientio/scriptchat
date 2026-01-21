@@ -19,7 +19,7 @@ import shutil
 import threading
 import logging
 from pathlib import Path
-from typing import Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from prompt_toolkit.input import Input
@@ -44,20 +44,42 @@ from ..core.conversations import (
     list_conversations, Message
 )
 from .command_handlers import CommandHandlers
+from .dialog import DialogContext
 from .events import UIEventEmitter, UIEventType, UIState
-from .selection_menu import SelectionMenu
 
 logger = logging.getLogger(__name__)
 
 # Style definitions for the application
 APP_STYLE = Style.from_dict({
-    # Selection menu styles
+    # Selection menu styles (legacy - kept for backward compatibility)
     'menu-selected': 'reverse',  # Highlighted/selected item
     'menu-item': '',  # Regular menu item
     'menu-border': 'fg:ansigray',  # Menu border characters
     'menu-hint': 'fg:ansigray italic',  # Navigation hint text
     'menu-scroll': 'fg:ansigray',  # Scroll indicators
     'selection-menu': '',  # Menu container
+
+    # New dialog system styles
+    'dialog-overlay': 'bg:#1a1a1a',  # Dimmed background overlay
+    'dialog-panel': 'bg:#2d2d2d',  # Dialog panel background
+    'dialog-title-bar': 'bg:#2d2d2d',  # Title bar background
+    'dialog-title': 'bold',  # Title text
+    'dialog-hint': 'fg:#666666',  # "esc" hint text
+    'dialog-content': 'bg:#2d2d2d',  # Dialog content area
+    'dialog-input': 'bg:#3d3d3d',  # Search/text input background
+    'dialog-options': 'bg:#2d2d2d',  # Options list area
+    'dialog-category': 'fg:#7aa2f7 bold',  # Category headers (accent color)
+    'dialog-item': '',  # Normal item text
+    'dialog-item-selected': 'bg:#7aa2f7 fg:#1a1a1a bold',  # Selected item
+    'dialog-item-current': 'fg:#7aa2f7',  # Currently active item marker
+    'dialog-muted': 'fg:#666666',  # Muted/secondary text
+    'dialog-footer': 'fg:#666666',  # Footer keybind hints
+    'dialog-footer-label': 'fg:#aaaaaa bold',  # Footer keybind labels
+    'dialog-hint-bar': 'fg:#666666',  # Bottom hint bar
+    'dialog-hint-key': 'fg:#888888 bold',  # Key hints in hint bar
+    'dialog-buttons': 'bg:#2d2d2d',  # Button area
+    'dialog-button': 'bg:#3d3d3d',  # Inactive button
+    'dialog-button-active': 'bg:#7aa2f7 fg:#1a1a1a bold',  # Active button
 })
 
 
@@ -160,8 +182,9 @@ class ScriptChatUI:
         # Create command handlers
         self.handlers = CommandHandlers(self)
 
-        # Create selection menu for interactive command selection
-        self.selection_menu = SelectionMenu(self)
+        # Create dialog context for dialogs
+        self.dialog = DialogContext(self)
+        self._current_dialog_select: Any = None  # Current dialog for key bindings
 
         # Create custom completer with path support
         self.command_completer = ScriptChatCompleter(
@@ -218,12 +241,15 @@ class ScriptChatUI:
         Returns:
             Layout object with conversation, status, and input panes
         """
+        # Condition to prevent focusing main UI elements when dialog is visible
+        ui_focusable = Condition(lambda: not self.dialog.is_visible)
+
         # Conversation pane (top) - using buffer for scroll control with ANSI lexer
         self.conversation_window = Window(
             content=BufferControl(
                 buffer=self.conversation_buffer,
                 lexer=AnsiLexer(),
-                focusable=True  # Allow focus for scrolling
+                focusable=ui_focusable  # Allow focus for scrolling, but not when dialog open
             ),
             wrap_lines=True
         )
@@ -267,7 +293,10 @@ class ScriptChatUI:
             return min(max_height, max(1, total_lines))
 
         self.input_window = Window(
-            content=BufferControl(buffer=self.input_buffer),
+            content=BufferControl(
+                buffer=self.input_buffer,
+                focusable=ui_focusable,  # Prevent focusing when dialog open
+            ),
             wrap_lines=True,
             scroll_offsets=ScrollOffsets(top=1, bottom=1)  # Allow scrolling within input
         )
@@ -285,7 +314,7 @@ class ScriptChatUI:
             input_container
         ])
 
-        # Wrap in FloatContainer to support completion menu popup and selection menu
+        # Wrap in FloatContainer to support completion menu popup and dialogs
         float_container = FloatContainer(
             content=root_container,
             floats=[
@@ -294,12 +323,10 @@ class ScriptChatUI:
                     ycursor=True,
                     content=CompletionsMenu(max_height=10)
                 ),
-                # Selection menu for interactive command selection
+                # Dialog overlay (full-screen centered)
                 Float(
-                    bottom=2,
-                    left=1,
-                    content=self.selection_menu.get_container()
-                )
+                    content=self.dialog.get_container()
+                ),
             ]
         )
 
@@ -316,6 +343,9 @@ class ScriptChatUI:
         """
         kb = KeyBindings()
 
+        # Condition to check if dialog is NOT visible (for filtering main key bindings)
+        dialog_not_visible = Condition(lambda: not self.dialog.is_visible)
+
         @kb.add('escape', 'enter')  # Alt+Enter (escape sequence)
         @kb.add('c-j')  # Ctrl+J as alternative
         def handle_newline_insert(event):
@@ -323,7 +353,7 @@ class ScriptChatUI:
             if event.current_buffer == self.input_buffer:
                 self.input_buffer.insert_text('\n')
 
-        @kb.add('enter')
+        @kb.add('enter', filter=dialog_not_visible)
         def handle_enter(event):
             """Handle Enter key press."""
             text = self.input_buffer.text.strip()
@@ -402,9 +432,9 @@ class ScriptChatUI:
             """Handle Escape to cancel inference or return focus to input."""
             import time
 
-            # If selection menu is visible, let its handler deal with it
-            if self.selection_menu.is_visible:
-                self.selection_menu.cancel()
+            # If dialog is visible, let its handler deal with it
+            if self.dialog.is_visible:
+                self.dialog.pop()
                 return
 
             # If LLM is thinking, handle cancellation with confirmation
@@ -433,7 +463,7 @@ class ScriptChatUI:
             if buff != self.input_buffer:
                 event.app.layout.focus(self.input_window)
 
-        @kb.add('tab')
+        @kb.add('tab', filter=dialog_not_visible)
         def handle_tab(event):
             """Handle Tab key for completion or focus switch."""
             buff = event.current_buffer
@@ -473,7 +503,7 @@ class ScriptChatUI:
             callback(key)
             return
 
-        @kb.add('up')
+        @kb.add('up', filter=dialog_not_visible)
         def handle_up(event):
             """Navigate within multiline text or recall history."""
             buff = event.current_buffer
@@ -487,7 +517,7 @@ class ScriptChatUI:
                     # Single line - history navigation
                     self._history_previous()
 
-        @kb.add('down')
+        @kb.add('down', filter=dialog_not_visible)
         def handle_down(event):
             """Navigate within multiline text or recall history."""
             buff = event.current_buffer
@@ -538,13 +568,13 @@ class ScriptChatUI:
             # Position slightly before end to allow scrolling
             self.conversation_buffer.cursor_position = max(0, len(doc.text) - 1)
 
-        @kb.add('up', filter=Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)))
+        @kb.add('up', filter=dialog_not_visible & Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)))
         def handle_up_conversation(event):  # type: ignore[no-redef]
             """Scroll conversation up with Up arrow when focused."""
             buff = self.conversation_buffer
             buff.cursor_up(count=1)
 
-        @kb.add('down', filter=Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)))
+        @kb.add('down', filter=dialog_not_visible & Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)))
         def handle_down_conversation(event):  # type: ignore[no-redef]
             """Scroll conversation down with Down arrow when focused."""
             buff = self.conversation_buffer
@@ -563,8 +593,141 @@ class ScriptChatUI:
             """Handle Ctrl+C or Ctrl+D to exit."""
             event.app.exit()
 
-        # Merge selection menu key bindings
-        return merge_key_bindings([kb, self.selection_menu.get_key_bindings()])  # type: ignore[return-value]
+        # Create dynamic key bindings for dialogs
+        dialog_kb = KeyBindings()
+        dialog_visible = Condition(lambda: self.dialog.is_visible)
+
+        # Condition for dialogs that don't accept text input (navigation-only dialogs)
+        # This allows letter keys (j/k/h/l/y/n) to be used for navigation in select/confirm dialogs
+        # but allows them to be typed in prompt dialogs
+        dialog_no_text_input = Condition(
+            lambda: self.dialog.is_visible
+            and self._current_dialog_select
+            and not getattr(self._current_dialog_select, 'accepts_text_input', False)
+        )
+
+        @dialog_kb.add('escape', filter=dialog_visible)
+        def handle_dialog_escape(event: Any) -> None:
+            """Close dialog on escape."""
+            self.dialog.pop()
+
+        # Forward keys to current dialog when visible
+        # Arrow keys work for all dialogs, but j/k only for non-text-input dialogs
+        @dialog_kb.add('up', filter=dialog_visible)
+        @dialog_kb.add('c-p', filter=dialog_visible)
+        def handle_dialog_up(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'move_up'):
+                self._current_dialog_select.move_up()
+
+        @dialog_kb.add('k', filter=dialog_no_text_input)
+        def handle_dialog_up_vim(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'move_up'):
+                self._current_dialog_select.move_up()
+
+        @dialog_kb.add('down', filter=dialog_visible)
+        @dialog_kb.add('c-n', filter=dialog_visible)
+        def handle_dialog_down(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'move_down'):
+                self._current_dialog_select.move_down()
+
+        @dialog_kb.add('j', filter=dialog_no_text_input)
+        def handle_dialog_down_vim(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'move_down'):
+                self._current_dialog_select.move_down()
+
+        @dialog_kb.add('pageup', filter=dialog_visible)
+        def handle_dialog_page_up(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'page_up'):
+                self._current_dialog_select.page_up()
+
+        @dialog_kb.add('pagedown', filter=dialog_visible)
+        def handle_dialog_page_down(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'page_down'):
+                self._current_dialog_select.page_down()
+
+        @dialog_kb.add('home', filter=dialog_visible)
+        def handle_dialog_home(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'move_home'):
+                self._current_dialog_select.move_home()
+
+        @dialog_kb.add('end', filter=dialog_visible)
+        def handle_dialog_end(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'move_end'):
+                self._current_dialog_select.move_end()
+
+        @dialog_kb.add('enter', filter=dialog_visible)
+        def handle_dialog_enter(event: Any) -> None:
+            if self._current_dialog_select:
+                if hasattr(self._current_dialog_select, 'select_current'):
+                    self._current_dialog_select.select_current()
+                elif hasattr(self._current_dialog_select, 'confirm'):
+                    self._current_dialog_select.confirm()
+                elif hasattr(self._current_dialog_select, 'submit'):
+                    self._current_dialog_select.submit()
+
+        @dialog_kb.add('tab', filter=dialog_visible)
+        def handle_dialog_tab(event: Any) -> None:
+            if self._current_dialog_select:
+                if hasattr(self._current_dialog_select, 'select_current'):
+                    self._current_dialog_select.select_current()
+                elif hasattr(self._current_dialog_select, 'switch_button'):
+                    self._current_dialog_select.switch_button()
+
+        # Space only for non-text-input dialogs (confirm/select)
+        @dialog_kb.add('space', filter=dialog_no_text_input)
+        def handle_dialog_space(event: Any) -> None:
+            if self._current_dialog_select:
+                if hasattr(self._current_dialog_select, 'confirm'):
+                    self._current_dialog_select.confirm()
+                elif hasattr(self._current_dialog_select, 'activate'):
+                    self._current_dialog_select.activate()
+
+        # Yes/No shortcuts for confirm dialogs (only when not accepting text input)
+        @dialog_kb.add('y', filter=dialog_no_text_input)
+        def handle_dialog_yes(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'confirm'):
+                self._current_dialog_select.confirm()
+
+        @dialog_kb.add('n', filter=dialog_no_text_input)
+        def handle_dialog_no(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'cancel'):
+                self._current_dialog_select.cancel()
+
+        # Left/Right for button navigation in confirm dialogs
+        # Arrow keys work for all dialogs, but h/l only for non-text-input dialogs
+        @dialog_kb.add('left', filter=dialog_visible)
+        def handle_dialog_left(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'switch_button'):
+                if self._current_dialog_select.active_button == "confirm":
+                    self._current_dialog_select.switch_button()
+
+        @dialog_kb.add('h', filter=dialog_no_text_input)
+        def handle_dialog_left_vim(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'switch_button'):
+                if self._current_dialog_select.active_button == "confirm":
+                    self._current_dialog_select.switch_button()
+
+        @dialog_kb.add('right', filter=dialog_visible)
+        def handle_dialog_right(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'switch_button'):
+                if self._current_dialog_select.active_button == "cancel":
+                    self._current_dialog_select.switch_button()
+
+        @dialog_kb.add('l', filter=dialog_no_text_input)
+        def handle_dialog_right_vim(event: Any) -> None:
+            if self._current_dialog_select and hasattr(self._current_dialog_select, 'switch_button'):
+                if self._current_dialog_select.active_button == "cancel":
+                    self._current_dialog_select.switch_button()
+
+        # Catch-all: block all other keys when a non-text-input dialog is visible
+        # This prevents unhandled keys from being typed into the input buffer
+        @dialog_kb.add('<any>', filter=dialog_no_text_input)
+        def handle_dialog_catchall(event: Any) -> None:
+            # Consume the key event - do nothing
+            pass
+
+        # Merge all key bindings (dialog bindings take priority when dialog is visible)
+        return merge_key_bindings([dialog_kb, kb])  # type: ignore[return-value]
 
 
     def _get_status_bar(self):
@@ -639,7 +802,7 @@ class ScriptChatUI:
             thinking=self.thinking,
             multiline_mode=self.multiline_mode,
             streaming=self.state.config.enable_streaming,
-            selection_menu_visible=self.selection_menu.is_visible,
+            selection_menu_visible=self.dialog.is_visible,
             prompt_message=self.prompt_message,
             has_pending_callback=self.pending_callback is not None,
             expecting_single_key=self.expecting_single_key,
@@ -648,9 +811,31 @@ class ScriptChatUI:
             running_script=self.running_script,
             script_queue_length=len(self.script_queue),
             message_queue_length=len(self.message_queue),
-            selection_menu_items=list(self.selection_menu.items),
-            selection_menu_index=self.selection_menu.selected_index,
+            selection_menu_items=self._get_dialog_items(),
+            selection_menu_index=self._get_dialog_index(),
         )
+
+    def _get_dialog_items(self) -> list[tuple]:
+        """Get items from the current dialog."""
+        if self.dialog.is_visible and self._current_dialog_select:
+            dialog = self._current_dialog_select
+            if hasattr(dialog, '_filtered_options'):
+                items = []
+                for opt in dialog._filtered_options:
+                    display = opt.title
+                    if opt.description:
+                        display = f"{display} {opt.description}"
+                    items.append((opt.value, display))
+                return items
+        return []
+
+    def _get_dialog_index(self) -> int:
+        """Get selected index from the current dialog."""
+        if self.dialog.is_visible and self._current_dialog_select:
+            dialog = self._current_dialog_select
+            if hasattr(dialog, 'selected_index'):
+                return dialog.selected_index
+        return 0
 
     def _markdown_to_ansi(self, text: str) -> str:
         """Convert basic markdown formatting to ANSI codes.
