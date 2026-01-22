@@ -30,7 +30,8 @@ def pytest_addoption(parser):
 def pytest_configure(config):
     """Register custom markers."""
     config.addinivalue_line(
-        "markers", "browser: mark test as requiring browser (skipped unless --browser is passed)"
+        "markers",
+        "browser: mark test as requiring browser (skipped unless --browser is passed)",
     )
 
 

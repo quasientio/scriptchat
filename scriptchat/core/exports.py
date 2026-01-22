@@ -56,11 +56,11 @@ def open_html_in_browser(path: Path) -> bool:
     except Exception:
         # Fallback to platform-specific commands
         try:
-            if sys.platform.startswith('linux'):
-                subprocess.run(['xdg-open', str(path)], check=True)
-            elif sys.platform == 'darwin':  # macOS
-                subprocess.run(['open', str(path)], check=True)
-            elif sys.platform == 'win32':  # Windows
+            if sys.platform.startswith("linux"):
+                subprocess.run(["xdg-open", str(path)], check=True)
+            elif sys.platform == "darwin":  # macOS
+                subprocess.run(["open", str(path)], check=True)
+            elif sys.platform == "win32":  # Windows
                 os.startfile(path)
             else:
                 return False
@@ -69,7 +69,9 @@ def open_html_in_browser(path: Path) -> bool:
             return False
 
 
-def export_conversation_md(convo: Conversation, export_dir: Path, filename: Optional[str] = None) -> Path:
+def export_conversation_md(
+    convo: Conversation, export_dir: Path, filename: Optional[str] = None
+) -> Path:
     """Export a conversation to a Markdown file."""
     export_dir.mkdir(parents=True, exist_ok=True)
 
@@ -88,12 +90,12 @@ def export_conversation_md(convo: Conversation, export_dir: Path, filename: Opti
         f"- Model: {convo.model_name}",
         f"- Temperature: {convo.temperature:.2f}",
         f"- Exported: {datetime.now().isoformat()}",
-        ""
+        "",
     ]
 
     for msg in convo.messages:
         # Skip system messages (status prompts, system prompt snapshots, etc.)
-        if msg.role == 'system':
+        if msg.role == "system":
             continue
         heading = msg.role.capitalize()
         lines.append(f"## {heading}")
@@ -101,11 +103,13 @@ def export_conversation_md(convo: Conversation, export_dir: Path, filename: Opti
         lines.append(msg.content)
         lines.append("")
 
-    export_path.write_text('\n'.join(lines), encoding='utf-8')
+    export_path.write_text("\n".join(lines), encoding="utf-8")
     return export_path
 
 
-def export_conversation_json(convo: Conversation, export_dir: Path, filename: Optional[str] = None) -> Path:
+def export_conversation_json(
+    convo: Conversation, export_dir: Path, filename: Optional[str] = None
+) -> Path:
     """Export a conversation to a JSON file."""
     export_dir.mkdir(parents=True, exist_ok=True)
 
@@ -134,16 +138,17 @@ def export_conversation_json(convo: Conversation, export_dir: Path, filename: Op
         "tool_definitions": getattr(convo, "tool_definitions", None) or {},
         "exported_at": datetime.now().isoformat(),
         "messages": [
-            {"role": msg.role, "content": msg.content}
-            for msg in convo.messages
+            {"role": msg.role, "content": msg.content} for msg in convo.messages
         ],
     }
 
-    export_path.write_text(json.dumps(payload, indent=2), encoding='utf-8')
+    export_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return export_path
 
 
-def export_conversation_html(convo: Conversation, export_dir: Path, filename: Optional[str] = None) -> Path:
+def export_conversation_html(
+    convo: Conversation, export_dir: Path, filename: Optional[str] = None
+) -> Path:
     """Export a conversation to an HTML file."""
     export_dir.mkdir(parents=True, exist_ok=True)
 
@@ -198,7 +203,7 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
 
             while i < len(lines):
                 line = lines[i]
-                match = re.match(r'^(\s*)([\*\-+])\s+(.*)$', line)
+                match = re.match(r"^(\s*)([\*\-+])\s+(.*)$", line)
                 if not match:
                     break
 
@@ -216,7 +221,9 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
                     nested_html, i = parse_nested_list(lines, i)
                     # Append nested list to last item
                     if result:
-                        result[-1] = result[-1][:-5] + nested_html + "</li>"  # Insert before </li>
+                        result[-1] = (
+                            result[-1][:-5] + nested_html + "</li>"
+                        )  # Insert before </li>
                     else:
                         result.append(f"<li>{nested_html}</li>")
                 else:
@@ -235,7 +242,14 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
             # Code fences
             if line.strip().startswith("```"):
                 if in_code:
-                    out.append("<pre><code>" + "\n".join(html.escape(code_line, quote=False) for code_line in code_lines) + "</code></pre>")
+                    out.append(
+                        "<pre><code>"
+                        + "\n".join(
+                            html.escape(code_line, quote=False)
+                            for code_line in code_lines
+                        )
+                        + "</code></pre>"
+                    )
                     code_lines = []
                     in_code = False
                 else:
@@ -260,7 +274,9 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
                 list_buf = []
                 paragraph_buf = []
                 level = min(len(heading_match.group(1)), 6)
-                out.append(f"<h{level}>" + inline(heading_match.group(2)) + f"</h{level}>")
+                out.append(
+                    f"<h{level}>" + inline(heading_match.group(2)) + f"</h{level}>"
+                )
                 i += 1
                 continue
 
@@ -272,11 +288,20 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
                     flush_list(list_buf)
                     list_buf = []
                     paragraph_buf = []
-                    headers = [inline(h.strip()) for h in line.strip().strip("|").split("|")]
+                    headers = [
+                        inline(h.strip()) for h in line.strip().strip("|").split("|")
+                    ]
                     i += 2
                     rows = []
-                    while i < len(lines) and "|" in lines[i] and not lines[i].strip().startswith("#"):
-                        row_cells = [inline(c.strip()) for c in lines[i].strip().strip("|").split("|")]
+                    while (
+                        i < len(lines)
+                        and "|" in lines[i]
+                        and not lines[i].strip().startswith("#")
+                    ):
+                        row_cells = [
+                            inline(c.strip())
+                            for c in lines[i].strip().strip("|").split("|")
+                        ]
                         rows.append(row_cells)
                         i += 1
                     table_html = ["<table><thead><tr>"]
@@ -317,7 +342,13 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
         flush_paragraph(paragraph_buf)
         flush_list(list_buf)
         if in_code:
-            out.append("<pre><code>" + "\n".join(html.escape(code_line, quote=False) for code_line in code_lines) + "</code></pre>")
+            out.append(
+                "<pre><code>"
+                + "\n".join(
+                    html.escape(code_line, quote=False) for code_line in code_lines
+                )
+                + "</code></pre>"
+            )
 
         return "".join(out)
 
@@ -327,16 +358,18 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
         f"<li><strong>Exported:</strong> {datetime.now().isoformat()}</li>",
     ]
     if convo.system_prompt:
-        meta_items.append(f"<li><strong>System prompt:</strong> {esc(convo.system_prompt)}</li>")
+        meta_items.append(
+            f"<li><strong>System prompt:</strong> {esc(convo.system_prompt)}</li>"
+        )
 
     message_blocks = []
     for msg in convo.messages:
-        if msg.role == 'system':
+        if msg.role == "system":
             continue
         role = esc(msg.role.capitalize())
         content = render_content(msg.content)
         message_blocks.append(
-            f"<div class=\"message role-{msg.role}\"><div class=\"role\">{role}</div><div class=\"content\">{content}</div></div>"
+            f'<div class="message role-{msg.role}"><div class="role">{role}</div><div class="content">{content}</div></div>'
         )
 
     html_body = f"""<!DOCTYPE html>
@@ -370,7 +403,7 @@ def export_conversation_html(convo: Conversation, export_dir: Path, filename: Op
 </body>
 </html>
 """
-    export_path.write_text(html_body, encoding='utf-8')
+    export_path.write_text(html_body, encoding="utf-8")
     return export_path
 
 
@@ -391,9 +424,9 @@ def import_conversation_from_file(path: Path, conversations_root: Path) -> Conve
         raise FileNotFoundError(f"File not found: {path}")
 
     suffix = path.suffix.lower()
-    if suffix == '.json':
+    if suffix == ".json":
         convo, desired_id = _conversation_from_json_export(path)
-    elif suffix == '.md':
+    elif suffix == ".md":
         convo, desired_id = _conversation_from_md_export(path)
     else:
         raise ValueError("Unsupported import format. Expected .json or .md")
@@ -406,11 +439,21 @@ def import_conversation_from_file(path: Path, conversations_root: Path) -> Conve
         if dir_name != desired_id:
             save_name = _slugify_save_name(dir_name)
             convo.id = None
-            convo = save_conversation(conversations_root, convo, save_name=save_name, system_prompt=convo.system_prompt)
+            convo = save_conversation(
+                conversations_root,
+                convo,
+                save_name=save_name,
+                system_prompt=convo.system_prompt,
+            )
             return convo
     else:
         save_name = _slugify_save_name(path.stem or "imported")
-        convo = save_conversation(conversations_root, convo, save_name=save_name, system_prompt=convo.system_prompt)
+        convo = save_conversation(
+            conversations_root,
+            convo,
+            save_name=save_name,
+            system_prompt=convo.system_prompt,
+        )
         return convo
 
     # Save using the chosen id
@@ -418,17 +461,19 @@ def import_conversation_from_file(path: Path, conversations_root: Path) -> Conve
     conversations_root.mkdir(parents=True, exist_ok=True)
     conv_dir = conversations_root / convo.id
     conv_dir.mkdir(parents=True, exist_ok=True)
-    convo = save_conversation(conversations_root, convo, system_prompt=convo.system_prompt)
+    convo = save_conversation(
+        conversations_root, convo, system_prompt=convo.system_prompt
+    )
     return convo
 
 
 def _conversation_from_json_export(path: Path) -> tuple[Conversation, Optional[str]]:
     """Build Conversation from JSON export and return desired id."""
-    data = json.loads(path.read_text(encoding='utf-8'))
+    data = json.loads(path.read_text(encoding="utf-8"))
     system_prompt = data.get("system_prompt")
     messages = []
     if system_prompt:
-        messages.append(Message(role='system', content=system_prompt))
+        messages.append(Message(role="system", content=system_prompt))
     for msg in data.get("messages", []):
         role = msg.get("role")
         content = msg.get("content", "")
@@ -460,7 +505,7 @@ def _conversation_from_json_export(path: Path) -> tuple[Conversation, Optional[s
 
 def _conversation_from_md_export(path: Path) -> tuple[Conversation, Optional[str]]:
     """Build Conversation from Markdown export and return desired id."""
-    text = path.read_text(encoding='utf-8')
+    text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     desired_id = None
     model = "unknown"
@@ -541,16 +586,26 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
     # Get all HTML exports (excluding index.html)
     html_files = sorted(
         [f for f in export_dir.glob("*.html") if f.name != "index.html"],
-        reverse=True  # Newest first by filename
+        reverse=True,  # Newest first by filename
     )
 
     # Load conversation summaries for metadata (both active and archived)
-    active_summaries = list_conversations(conversations_root, filter="active") if conversations_root.exists() else []
-    archived_summaries = list_conversations(conversations_root, filter="archived") if conversations_root.exists() else []
+    active_summaries = (
+        list_conversations(conversations_root, filter="active")
+        if conversations_root.exists()
+        else []
+    )
+    archived_summaries = (
+        list_conversations(conversations_root, filter="archived")
+        if conversations_root.exists()
+        else []
+    )
 
     # Combine and create lookup dict
     all_summaries = active_summaries + archived_summaries
-    summary_by_id: dict[str, ConversationSummary] = {s.dir_name: s for s in all_summaries}
+    summary_by_id: dict[str, ConversationSummary] = {
+        s.dir_name: s for s in all_summaries
+    }
 
     # Track which conversations are archived
     archived_ids = {s.dir_name for s in archived_summaries}
@@ -602,7 +657,11 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
             meta += f" - {date_str}"
         tag_str = ""
         if exp["tags"]:
-            tag_str = " <span class=\"tags\">" + ", ".join(f"{k}={v}" for k, v in exp["tags"].items()) + "</span>"
+            tag_str = (
+                ' <span class="tags">'
+                + ", ".join(f"{k}={v}" for k, v in exp["tags"].items())
+                + "</span>"
+            )
         return f'{indent}<li><a href="{esc(exp["filename"])}">{esc(exp["display_name"])}</a> <span class="meta">({meta})</span>{tag_str}</li>'
 
     def render_tree(exp: dict, depth: int = 0) -> list[str]:
@@ -616,7 +675,7 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
             lines.append(f'{indent}<ul class="branches">')
             for child in children_map[exp["convo_id"]]:
                 lines.extend(render_tree(child, depth + 1))
-            lines.append(f'{indent}</ul>')
+            lines.append(f"{indent}</ul>")
 
         return lines
 
@@ -636,11 +695,13 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
         # Root if no parent or parent not exported
         if not exp["parent_id"] or exp["parent_id"] not in export_by_id:
             active_convos_html.extend(render_tree(exp))
+
             # Mark all descendants as rendered
             def mark_rendered(e: dict):
                 rendered_ids.add(e["convo_id"])
                 for child in children_map.get(e["convo_id"], []):
                     mark_rendered(child)
+
             mark_rendered(exp)
 
     # Render archived conversations section (as tree)
@@ -655,16 +716,18 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
         # Root if no parent or parent not exported
         if not exp["parent_id"] or exp["parent_id"] not in archived_export_by_id:
             archived_convos_html.extend(render_tree(exp))
+
             # Mark all descendants as rendered
             def mark_archived_rendered(e: dict):
                 archived_rendered_ids.add(e["convo_id"])
                 for child in children_map.get(e["convo_id"], []):
                     mark_archived_rendered(child)
+
             mark_archived_rendered(exp)
 
     # Helper to create URL-safe IDs from tag strings
     def slugify_id(text: str) -> str:
-        return re.sub(r'[^a-zA-Z0-9]+', '-', text).strip('-').lower()
+        return re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()
 
     # Render tag sections with IDs for navigation
     tag_sections_html = []
@@ -690,14 +753,14 @@ def generate_html_index(export_dir: Path, conversations_root: Path) -> Path:
     if archived_convos_html:
         nav_items_html.append('<a href="#archived" class="nav-link">Archived</a>')
     if tag_nav_items:
-        tag_links = ''.join(
+        tag_links = "".join(
             f'<a href="#{section_id}" class="dropdown-item">{esc(tag_str)}</a>'
             for tag_str, section_id in tag_nav_items
         )
-        nav_items_html.append(f'''<div class="dropdown">
+        nav_items_html.append(f"""<div class="dropdown">
           <span class="nav-link dropdown-toggle">Tags ▼</span>
           <div class="dropdown-content">{tag_links}</div>
-        </div>''')
+        </div>""")
 
     # Generate the full HTML
     index_html = f"""<!DOCTYPE html>

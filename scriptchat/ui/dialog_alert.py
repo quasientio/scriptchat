@@ -20,7 +20,7 @@ Provides a centered dialog with a message and OK button.
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from prompt_toolkit.key_binding import KeyBindings
-from prompt_toolkit.layout import Container, HSplit, VSplit, Window
+from prompt_toolkit.layout import Container, HSplit, Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 
 from .dialog import DialogSize

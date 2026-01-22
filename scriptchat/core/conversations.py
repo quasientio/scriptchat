@@ -48,24 +48,32 @@ def parse_date_filter(date_str: str) -> Optional[datetime]:
         return datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     elif date_str == "yesterday":
         from datetime import timedelta
-        return (datetime.now() - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+        return (datetime.now() - timedelta(days=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
 
     # Handle "Nd" format (N days ago)
-    if date_str.endswith('d'):
+    if date_str.endswith("d"):
         try:
             from datetime import timedelta
+
             days = int(date_str[:-1])
-            return (datetime.now() - timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
+            return (datetime.now() - timedelta(days=days)).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
         except ValueError:
             pass
 
     # Try ISO format
     try:
         # Handle date only (YYYY-MM-DD)
-        if 'T' not in date_str and len(date_str) == 10:
-            return datetime.fromisoformat(date_str).replace(hour=0, minute=0, second=0, microsecond=0)
+        if "T" not in date_str and len(date_str) == 10:
+            return datetime.fromisoformat(date_str).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
         # Handle full ISO datetime
-        return datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+        return datetime.fromisoformat(date_str.replace("Z", "+00:00"))
     except ValueError:
         pass
 
@@ -75,14 +83,18 @@ def parse_date_filter(date_str: str) -> Optional[datetime]:
 @dataclass
 class Message:
     """A single message in a conversation."""
+
     role: str  # "system", "user", or "assistant"
     content: str
-    thinking: Optional[str] = None  # Reasoning/thinking content (not sent to API by default)
+    thinking: Optional[str] = (
+        None  # Reasoning/thinking content (not sent to API by default)
+    )
 
 
 @dataclass
 class Conversation:
     """A conversation with an LLM."""
+
     id: Optional[str]  # Directory name, or None if unsaved
     provider_id: str
     model_name: str
@@ -92,20 +104,31 @@ class Conversation:
     tokens_in: int = 0
     tokens_out: int = 0
     reasoning_level: Optional[str] = None
-    thinking_budget: Optional[int] = None  # Explicit thinking budget (tokens) for Anthropic
-    context_length_configured: Optional[int] = None  # Max context length model is running with
-    context_length_used: Optional[int] = None  # Current context length used (last tokens_in)
+    thinking_budget: Optional[int] = (
+        None  # Explicit thinking budget (tokens) for Anthropic
+    )
+    context_length_configured: Optional[int] = (
+        None  # Max context length model is running with
+    )
+    context_length_used: Optional[int] = (
+        None  # Current context length used (last tokens_in)
+    )
     tags: dict = field(default_factory=dict)
-    file_references: dict[str, dict] = field(default_factory=dict)  # key -> {"path": str, "sha256": str}
+    file_references: dict[str, dict] = field(
+        default_factory=dict
+    )  # key -> {"path": str, "sha256": str}
     parent_id: Optional[str] = None  # ID of parent conversation if this is a branch
     branched_at: Optional[str] = None  # ISO timestamp when branch was created
     bookmarks: dict[str, int] = field(default_factory=dict)  # name -> message_index
-    tool_definitions: dict[str, dict] = field(default_factory=dict)  # tool_name -> {schema: dict, enabled: bool}
+    tool_definitions: dict[str, dict] = field(
+        default_factory=dict
+    )  # tool_name -> {schema: dict, enabled: bool}
 
 
 @dataclass
 class ConversationSummary:
     """Summary information about a saved conversation."""
+
     dir_name: str
     created_at: str
     model_name: str
@@ -125,7 +148,7 @@ def _slugify_model_name(model_name: str) -> str:
     Returns:
         Slugified version (e.g., "llama3.1:8b-instruct" -> "llama318binstruct")
     """
-    return re.sub(r'[^a-z0-9]', '', model_name.lower())
+    return re.sub(r"[^a-z0-9]", "", model_name.lower())
 
 
 def _slugify_save_name(save_name: str) -> str:
@@ -140,16 +163,18 @@ def _slugify_save_name(save_name: str) -> str:
     # Trim whitespace
     cleaned = save_name.strip()
     # Replace spaces with hyphens
-    cleaned = cleaned.replace(' ', '-')
+    cleaned = cleaned.replace(" ", "-")
     # Remove non-alphanumeric, non-hyphen, non-underscore characters
-    cleaned = re.sub(r'[^a-zA-Z0-9\-_]', '', cleaned)
+    cleaned = re.sub(r"[^a-zA-Z0-9\-_]", "", cleaned)
     # Default to "untitled" if empty
     if not cleaned:
-        cleaned = 'untitled'
+        cleaned = "untitled"
     return cleaned
 
 
-def _create_dir_name(model_name: str, save_name: str, timestamp: Optional[datetime] = None) -> str:
+def _create_dir_name(
+    model_name: str, save_name: str, timestamp: Optional[datetime] = None
+) -> str:
     """Create directory name in format: yyyymmddhhmm_modelname_savename.
 
     Args:
@@ -177,7 +202,7 @@ def list_conversations(
     model_filter: Optional[str] = None,
     since: Optional[datetime] = None,
     before: Optional[datetime] = None,
-    untagged_only: bool = False
+    untagged_only: bool = False,
 ) -> list[ConversationSummary]:
     """List saved conversations in the conversations directory.
 
@@ -208,7 +233,7 @@ def list_conversations(
                 if not conv_dir.is_dir():
                     continue
                 # Skip hidden directories (e.g., .git, .archive)
-                if conv_dir.name.startswith('.'):
+                if conv_dir.name.startswith("."):
                     continue
 
                 summary = _load_conversation_summary(conv_dir, is_archived=False)
@@ -220,12 +245,12 @@ def list_conversations(
         archive_path = root / ARCHIVE_ZIP
         if archive_path.exists():
             try:
-                with zipfile.ZipFile(archive_path, 'r') as zf:
+                with zipfile.ZipFile(archive_path, "r") as zf:
                     # Get all directories in the zip (conversation folders)
                     dirs_in_zip = set()
                     for name in zf.namelist():
                         # Extract dir name (first path component)
-                        parts = name.split('/')
+                        parts = name.split("/")
                         if len(parts) > 1:
                             dirs_in_zip.add(parts[0])
 
@@ -260,7 +285,7 @@ def list_conversations(
             date_str = summary.last_modified or summary.created_at
             if date_str:
                 try:
-                    conv_date = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+                    conv_date = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
                     if since and conv_date < since:
                         continue
                     if before and conv_date >= before:
@@ -274,12 +299,16 @@ def list_conversations(
     summaries = filtered_summaries
 
     # Sort by last modified (or created_at, or dir_name as fallback) in reverse
-    summaries.sort(key=lambda s: s.last_modified or s.created_at or s.dir_name, reverse=True)
+    summaries.sort(
+        key=lambda s: s.last_modified or s.created_at or s.dir_name, reverse=True
+    )
 
     return summaries
 
 
-def _load_conversation_summary(conv_dir: Path, is_archived: bool = False) -> Optional[ConversationSummary]:
+def _load_conversation_summary(
+    conv_dir: Path, is_archived: bool = False
+) -> Optional[ConversationSummary]:
     """Load summary information from a conversation directory.
 
     Args:
@@ -293,30 +322,30 @@ def _load_conversation_summary(conv_dir: Path, is_archived: bool = False) -> Opt
     meta_path = conv_dir / "meta.json"
     if meta_path.exists():
         try:
-            with open(meta_path, 'r') as f:
+            with open(meta_path, "r") as f:
                 meta = json.load(f)
-            created_at = meta.get('created_at', '')
-            model_name = meta.get('model', 'unknown')
-            tags = meta.get('tags', {}) or {}
-            last_modified = meta.get('last_modified', '')
-            parent_id = meta.get('parent_id')
+            created_at = meta.get("created_at", "")
+            model_name = meta.get("model", "unknown")
+            tags = meta.get("tags", {}) or {}
+            last_modified = meta.get("last_modified", "")
+            parent_id = meta.get("parent_id")
         except (json.JSONDecodeError, IOError):
-            created_at = ''
-            model_name = 'unknown'
+            created_at = ""
+            model_name = "unknown"
             tags = {}
-            last_modified = ''
+            last_modified = ""
             parent_id = None
     else:
-        created_at = ''
-        model_name = 'unknown'
+        created_at = ""
+        model_name = "unknown"
         tags = {}
-        last_modified = ''
+        last_modified = ""
         parent_id = None
 
     # Parse directory name for display
     dir_name = conv_dir.name
     # Extract savename from directory name (after second underscore)
-    parts = dir_name.split('_', 2)
+    parts = dir_name.split("_", 2)
     if len(parts) >= 3:
         display_name = parts[2]
     else:
@@ -334,11 +363,13 @@ def _load_conversation_summary(conv_dir: Path, is_archived: bool = False) -> Opt
         last_modified=last_modified,
         tags=tags,
         parent_id=parent_id,
-        is_archived=is_archived
+        is_archived=is_archived,
     )
 
 
-def _load_conversation_summary_from_zip(zf: zipfile.ZipFile, dir_name: str) -> Optional[ConversationSummary]:
+def _load_conversation_summary_from_zip(
+    zf: zipfile.ZipFile, dir_name: str
+) -> Optional[ConversationSummary]:
     """Load summary information from a conversation inside a zip file.
 
     Args:
@@ -353,20 +384,20 @@ def _load_conversation_summary_from_zip(zf: zipfile.ZipFile, dir_name: str) -> O
     try:
         with zf.open(meta_path_in_zip) as f:
             meta = json.load(f)
-        created_at = meta.get('created_at', '')
-        model_name = meta.get('model', 'unknown')
-        tags = meta.get('tags', {}) or {}
-        last_modified = meta.get('last_modified', '')
-        parent_id = meta.get('parent_id')
+        created_at = meta.get("created_at", "")
+        model_name = meta.get("model", "unknown")
+        tags = meta.get("tags", {}) or {}
+        last_modified = meta.get("last_modified", "")
+        parent_id = meta.get("parent_id")
     except (KeyError, json.JSONDecodeError, IOError):
-        created_at = ''
-        model_name = 'unknown'
+        created_at = ""
+        model_name = "unknown"
         tags = {}
-        last_modified = ''
+        last_modified = ""
         parent_id = None
 
     # Parse directory name for display
-    parts = dir_name.split('_', 2)
+    parts = dir_name.split("_", 2)
     if len(parts) >= 3:
         display_name = parts[2]
     else:
@@ -383,11 +414,13 @@ def _load_conversation_summary_from_zip(zf: zipfile.ZipFile, dir_name: str) -> O
         last_modified=last_modified,
         tags=tags,
         parent_id=parent_id,
-        is_archived=True
+        is_archived=True,
     )
 
 
-def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> Conversation:
+def load_conversation(
+    root: Path, dir_name: str, from_archive: bool = False
+) -> Conversation:
     """Load a conversation from disk or archive.
 
     Args:
@@ -413,30 +446,30 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
     # Load meta.json if present
     meta_path = conv_dir / "meta.json"
     if meta_path.exists():
-        with open(meta_path, 'r') as f:
+        with open(meta_path, "r") as f:
             meta = json.load(f)
-        model_name = meta.get('model', 'unknown')
-        provider_id = meta.get('provider_id', 'ollama')
-        temperature = meta.get('temperature', 0.7)
-        context_length_configured = meta.get('context_length_configured', None)
-        context_length_used = meta.get('context_length_used', None)
-        system_prompt = meta.get('system_prompt') or meta.get('system_prompt_snapshot')
-        tags = meta.get('tags', {}) or {}
-        reasoning_level = meta.get('reasoning_level')
-        file_references = meta.get('file_references', {}) or {}
-        parent_id = meta.get('parent_id')
-        branched_at = meta.get('branched_at')
-        bookmarks = meta.get('bookmarks', {}) or {}
-        tool_definitions = meta.get('tool_definitions', {}) or {}
+        model_name = meta.get("model", "unknown")
+        provider_id = meta.get("provider_id", "ollama")
+        temperature = meta.get("temperature", 0.7)
+        context_length_configured = meta.get("context_length_configured", None)
+        context_length_used = meta.get("context_length_used", None)
+        system_prompt = meta.get("system_prompt") or meta.get("system_prompt_snapshot")
+        tags = meta.get("tags", {}) or {}
+        reasoning_level = meta.get("reasoning_level")
+        file_references = meta.get("file_references", {}) or {}
+        parent_id = meta.get("parent_id")
+        branched_at = meta.get("branched_at")
+        bookmarks = meta.get("bookmarks", {}) or {}
+        tool_definitions = meta.get("tool_definitions", {}) or {}
     else:
         # Try to infer from directory name
-        parts = dir_name.split('_', 2)
+        parts = dir_name.split("_", 2)
         if len(parts) >= 2:
             model_name = parts[1]
         else:
-            model_name = 'unknown'
+            model_name = "unknown"
         temperature = 0.7
-        provider_id = 'ollama'
+        provider_id = "ollama"
         context_length_configured = None
         context_length_used = None
         system_prompt = None
@@ -454,7 +487,9 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
 
     # Find all message files matching pattern NNNN_(user|llm|note).txt (not thinking files)
     for file_path in conv_dir.iterdir():
-        if file_path.is_file() and re.match(r'^\d+_(user|llm|note)\.txt$', file_path.name):
+        if file_path.is_file() and re.match(
+            r"^\d+_(user|llm|note)\.txt$", file_path.name
+        ):
             message_files.append(file_path)
 
     # Sort lexicographically
@@ -464,32 +499,32 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
     for file_path in message_files:
         filename = file_path.name
         # Extract role from filename
-        if filename.endswith('_user.txt'):
-            role = 'user'
-        elif filename.endswith('_llm.txt'):
-            role = 'assistant'
-        elif filename.endswith('_note.txt'):
-            role = 'note'
+        if filename.endswith("_user.txt"):
+            role = "user"
+        elif filename.endswith("_llm.txt"):
+            role = "assistant"
+        elif filename.endswith("_note.txt"):
+            role = "note"
         else:
             continue  # Skip unknown roles
 
-        with open(file_path, 'r') as f:
+        with open(file_path, "r") as f:
             content = f.read()
 
         # Check for corresponding thinking file (assistant messages only)
         thinking = None
-        if role == 'assistant':
-            msg_num = filename.split('_')[0]
+        if role == "assistant":
+            msg_num = filename.split("_")[0]
             thinking_path = conv_dir / f"{msg_num}_llm_thinking.txt"
             if thinking_path.exists():
-                with open(thinking_path, 'r') as f:
+                with open(thinking_path, "r") as f:
                     thinking = f.read()
 
         messages.append(Message(role=role, content=content, thinking=thinking))
 
     # Prepend system prompt if present in metadata
     if system_prompt:
-        messages.insert(0, Message(role='system', content=system_prompt))
+        messages.insert(0, Message(role="system", content=system_prompt))
 
     convo = Conversation(
         id=dir_name,
@@ -508,7 +543,7 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
         parent_id=parent_id,
         branched_at=branched_at,
         bookmarks=bookmarks,
-        tool_definitions=tool_definitions
+        tool_definitions=tool_definitions,
     )
 
     # Rehydrate file registry strictly from meta file references
@@ -522,14 +557,21 @@ def load_conversation(root: Path, dir_name: str, from_archive: bool = False) -> 
         p = Path(path_str).expanduser()
         if p.exists() and p.is_file():
             try:
-                content = p.read_text(encoding='utf-8')
+                content = p.read_text(encoding="utf-8")
                 full_path = str(p.resolve())
                 file_registry[key] = {"content": content, "full_path": full_path}
                 basename = Path(full_path).name
                 if basename not in file_registry:
-                    file_registry[basename] = {"content": content, "full_path": full_path}
+                    file_registry[basename] = {
+                        "content": content,
+                        "full_path": full_path,
+                    }
             except Exception:
-                file_registry[key] = {"content": "", "full_path": str(p), "missing": True}
+                file_registry[key] = {
+                    "content": "",
+                    "full_path": str(p),
+                    "missing": True,
+                }
         else:
             file_registry[key] = {"content": "", "full_path": str(p), "missing": True}
 
@@ -541,7 +583,7 @@ def save_conversation(
     root: Path,
     convo: Conversation,
     save_name: Optional[str] = None,
-    system_prompt: Optional[str] = None
+    system_prompt: Optional[str] = None,
 ) -> Conversation:
     """Save a conversation to disk.
 
@@ -585,49 +627,49 @@ def save_conversation(
 
     # Write meta.json
     created_at_val = None
-    meta_path = conv_dir / 'meta.json'
+    meta_path = conv_dir / "meta.json"
     if meta_path.exists():
         try:
             existing_meta = json.loads(meta_path.read_text())
-            created_at_val = existing_meta.get('created_at')
+            created_at_val = existing_meta.get("created_at")
         except Exception:
             created_at_val = None
     now = datetime.now()
     meta = {
-        'model': convo.model_name,
-        'provider_id': convo.provider_id,
-        'temperature': convo.temperature,
-        'created_at': created_at_val or now.isoformat(),
-        'last_modified': now.isoformat()
+        "model": convo.model_name,
+        "provider_id": convo.provider_id,
+        "temperature": convo.temperature,
+        "created_at": created_at_val or now.isoformat(),
+        "last_modified": now.isoformat(),
     }
     if convo.reasoning_level:
-        meta['reasoning_level'] = convo.reasoning_level
+        meta["reasoning_level"] = convo.reasoning_level
     if convo.file_references:
-        meta['file_references'] = convo.file_references
+        meta["file_references"] = convo.file_references
     prompt_snapshot = system_prompt or convo.system_prompt
     if prompt_snapshot:
-        meta['system_prompt'] = prompt_snapshot
+        meta["system_prompt"] = prompt_snapshot
     if convo.context_length_configured is not None:
-        meta['context_length_configured'] = convo.context_length_configured
+        meta["context_length_configured"] = convo.context_length_configured
     if convo.context_length_used is not None:
-        meta['context_length_used'] = convo.context_length_used
+        meta["context_length_used"] = convo.context_length_used
     if convo.tags:
-        meta['tags'] = convo.tags
+        meta["tags"] = convo.tags
     if convo.parent_id:
-        meta['parent_id'] = convo.parent_id
+        meta["parent_id"] = convo.parent_id
     if convo.branched_at:
-        meta['branched_at'] = convo.branched_at
+        meta["branched_at"] = convo.branched_at
     if convo.bookmarks:
-        meta['bookmarks'] = convo.bookmarks
+        meta["bookmarks"] = convo.bookmarks
     if convo.tool_definitions:
-        meta['tool_definitions'] = convo.tool_definitions
+        meta["tool_definitions"] = convo.tool_definitions
 
-    meta_path = conv_dir / 'meta.json'
-    with open(meta_path, 'w') as f:
+    meta_path = conv_dir / "meta.json"
+    with open(meta_path, "w") as f:
         json.dump(meta, f, indent=2)
 
     # Remove existing message files before writing (handles undo/retry scenarios)
-    msg_pattern = re.compile(r'^\d{4}_(user|llm|llm_thinking|note)\.txt$')
+    msg_pattern = re.compile(r"^\d{4}_(user|llm|llm_thinking|note)\.txt$")
     for existing_file in conv_dir.iterdir():
         if msg_pattern.match(existing_file.name):
             existing_file.unlink()
@@ -638,30 +680,30 @@ def save_conversation(
     for message in convo.messages:
         # Skip system messages (not saved to files in minimal implementation)
         # Skip status/echo messages (display-only, not persisted)
-        if message.role in ('system', 'status', 'echo'):
+        if message.role in ("system", "status", "echo"):
             continue
 
         # Determine suffix based on role
-        if message.role == 'user':
-            suffix = 'user.txt'
-        elif message.role == 'assistant':
-            suffix = 'llm.txt'
-        elif message.role == 'note':
-            suffix = 'note.txt'
+        if message.role == "user":
+            suffix = "user.txt"
+        elif message.role == "assistant":
+            suffix = "llm.txt"
+        elif message.role == "note":
+            suffix = "note.txt"
         else:
             continue  # Skip unknown roles
 
         filename = f"{msg_num:04d}_{suffix}"
         file_path = conv_dir / filename
 
-        with open(file_path, 'w') as f:
+        with open(file_path, "w") as f:
             f.write(message.content)
 
         # Save thinking content to separate file if present (assistant messages only)
-        if message.role == 'assistant' and message.thinking:
+        if message.role == "assistant" and message.thinking:
             thinking_filename = f"{msg_num:04d}_llm_thinking.txt"
             thinking_path = conv_dir / thinking_filename
-            with open(thinking_path, 'w') as f:
+            with open(thinking_path, "w") as f:
                 f.write(message.thinking)
 
         msg_num += 1
@@ -673,7 +715,7 @@ def branch_conversation(
     root: Path,
     convo: Conversation,
     new_save_name: Optional[str] = None,
-    system_prompt: Optional[str] = None
+    system_prompt: Optional[str] = None,
 ) -> Conversation:
     """Create a branch (copy) of a conversation.
 
@@ -689,19 +731,21 @@ def branch_conversation(
     # Ensure original is saved first
     if convo.id is None:
         if new_save_name is None:
-            new_save_name = 'untitled'
-        convo = save_conversation(root, convo, save_name=new_save_name, system_prompt=system_prompt)
+            new_save_name = "untitled"
+        convo = save_conversation(
+            root, convo, save_name=new_save_name, system_prompt=system_prompt
+        )
 
     assert convo.id is not None, "Conversation must have an id after save"
 
     # Determine new save name
     if new_save_name is None:
         # Extract original save name and append "-branch"
-        parts = convo.id.split('_', 2)
+        parts = convo.id.split("_", 2)
         if len(parts) >= 3:
             original_save_name = parts[2]
         else:
-            original_save_name = 'untitled'
+            original_save_name = "untitled"
         new_save_name = f"{original_save_name}-branch"
 
     # Create new directory name with new timestamp
@@ -713,18 +757,18 @@ def branch_conversation(
     shutil.copytree(old_conv_dir, new_conv_dir)
 
     # Update meta.json with new timestamp and parent info
-    meta_path = new_conv_dir / 'meta.json'
+    meta_path = new_conv_dir / "meta.json"
     now = datetime.now()
     parent_id = convo.id
     branched_at = now.isoformat()
     if meta_path.exists():
-        with open(meta_path, 'r') as f:
+        with open(meta_path, "r") as f:
             meta = json.load(f)
-        meta['created_at'] = now.isoformat()
-        meta['last_modified'] = now.isoformat()
-        meta['parent_id'] = parent_id
-        meta['branched_at'] = branched_at
-        with open(meta_path, 'w') as f:
+        meta["created_at"] = now.isoformat()
+        meta["last_modified"] = now.isoformat()
+        meta["parent_id"] = parent_id
+        meta["branched_at"] = branched_at
+        with open(meta_path, "w") as f:
             json.dump(meta, f, indent=2)
 
     # Create new conversation object
@@ -741,7 +785,7 @@ def branch_conversation(
         tags=convo.tags.copy(),
         file_references=convo.file_references.copy() if convo.file_references else {},
         parent_id=parent_id,
-        branched_at=branched_at
+        branched_at=branched_at,
     )
 
     return new_convo
@@ -796,7 +840,7 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
     if not archive_path.exists():
         raise FileNotFoundError(f"Archive not found: {archive_path}")
 
-    with zipfile.ZipFile(archive_path, 'r') as zf:
+    with zipfile.ZipFile(archive_path, "r") as zf:
         # Check if conversation exists in zip
         meta_path_in_zip = f"{dir_name}/meta.json"
         if meta_path_in_zip not in zf.namelist():
@@ -806,19 +850,19 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
         with zf.open(meta_path_in_zip) as f:
             meta = json.load(f)
 
-        model_name = meta.get('model', 'unknown')
-        provider_id = meta.get('provider_id', 'ollama')
-        temperature = meta.get('temperature', 0.7)
-        context_length_configured = meta.get('context_length_configured', None)
-        context_length_used = meta.get('context_length_used', None)
-        system_prompt = meta.get('system_prompt') or meta.get('system_prompt_snapshot')
-        tags = meta.get('tags', {}) or {}
-        reasoning_level = meta.get('reasoning_level')
-        file_references = meta.get('file_references', {}) or {}
-        parent_id = meta.get('parent_id')
-        branched_at = meta.get('branched_at')
-        bookmarks = meta.get('bookmarks', {}) or {}
-        tool_definitions = meta.get('tool_definitions', {}) or {}
+        model_name = meta.get("model", "unknown")
+        provider_id = meta.get("provider_id", "ollama")
+        temperature = meta.get("temperature", 0.7)
+        context_length_configured = meta.get("context_length_configured", None)
+        context_length_used = meta.get("context_length_used", None)
+        system_prompt = meta.get("system_prompt") or meta.get("system_prompt_snapshot")
+        tags = meta.get("tags", {}) or {}
+        reasoning_level = meta.get("reasoning_level")
+        file_references = meta.get("file_references", {}) or {}
+        parent_id = meta.get("parent_id")
+        branched_at = meta.get("branched_at")
+        bookmarks = meta.get("bookmarks", {}) or {}
+        tool_definitions = meta.get("tool_definitions", {}) or {}
 
         # Load message files
         messages = []
@@ -827,7 +871,9 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
         # Find all message files in the conversation directory
         prefix = f"{dir_name}/"
         for name in zf.namelist():
-            if name.startswith(prefix) and re.match(r'^[^/]+/\d+_(user|llm|note)\.txt$', name):
+            if name.startswith(prefix) and re.match(
+                r"^[^/]+/\d+_(user|llm|note)\.txt$", name
+            ):
                 message_files.append(name)
 
         # Sort lexicographically
@@ -835,34 +881,34 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
 
         # Load each message
         for file_name in message_files:
-            basename = file_name.split('/')[-1]
+            basename = file_name.split("/")[-1]
             # Extract role from filename
-            if basename.endswith('_user.txt'):
-                role = 'user'
-            elif basename.endswith('_llm.txt'):
-                role = 'assistant'
-            elif basename.endswith('_note.txt'):
-                role = 'note'
+            if basename.endswith("_user.txt"):
+                role = "user"
+            elif basename.endswith("_llm.txt"):
+                role = "assistant"
+            elif basename.endswith("_note.txt"):
+                role = "note"
             else:
                 continue
 
             with zf.open(file_name) as f:
-                content = f.read().decode('utf-8')
+                content = f.read().decode("utf-8")
 
             # Check for corresponding thinking file
             thinking = None
-            if role == 'assistant':
-                msg_num = basename.split('_')[0]
+            if role == "assistant":
+                msg_num = basename.split("_")[0]
                 thinking_name = f"{dir_name}/{msg_num}_llm_thinking.txt"
                 if thinking_name in zf.namelist():
                     with zf.open(thinking_name) as f:
-                        thinking = f.read().decode('utf-8')
+                        thinking = f.read().decode("utf-8")
 
             messages.append(Message(role=role, content=content, thinking=thinking))
 
     # Prepend system prompt if present
     if system_prompt:
-        messages.insert(0, Message(role='system', content=system_prompt))
+        messages.insert(0, Message(role="system", content=system_prompt))
 
     convo = Conversation(
         id=dir_name,
@@ -881,7 +927,7 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
         parent_id=parent_id,
         branched_at=branched_at,
         bookmarks=bookmarks,
-        tool_definitions=tool_definitions
+        tool_definitions=tool_definitions,
     )
 
     # Rehydrate file registry
@@ -894,14 +940,21 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
         p = Path(path_str).expanduser()
         if p.exists() and p.is_file():
             try:
-                content = p.read_text(encoding='utf-8')
+                content = p.read_text(encoding="utf-8")
                 full_path = str(p.resolve())
                 file_registry[key] = {"content": content, "full_path": full_path}
                 basename = Path(full_path).name
                 if basename not in file_registry:
-                    file_registry[basename] = {"content": content, "full_path": full_path}
+                    file_registry[basename] = {
+                        "content": content,
+                        "full_path": full_path,
+                    }
             except Exception:
-                file_registry[key] = {"content": "", "full_path": str(p), "missing": True}
+                file_registry[key] = {
+                    "content": "",
+                    "full_path": str(p),
+                    "missing": True,
+                }
         else:
             file_registry[key] = {"content": "", "full_path": str(p), "missing": True}
 
@@ -928,15 +981,15 @@ def archive_conversation(root: Path, dir_name: str) -> None:
 
     # Check if already archived
     if archive_path.exists():
-        with zipfile.ZipFile(archive_path, 'r') as zf:
+        with zipfile.ZipFile(archive_path, "r") as zf:
             # Check if conversation already exists in archive
             if any(name.startswith(f"{dir_name}/") for name in zf.namelist()):
                 raise FileExistsError(f"Conversation already archived: {dir_name}")
 
     # Add conversation to zip archive
-    with zipfile.ZipFile(archive_path, 'a', zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(archive_path, "a", zipfile.ZIP_DEFLATED) as zf:
         # Add all files in the conversation directory
-        for file_path in conv_dir.rglob('*'):
+        for file_path in conv_dir.rglob("*"):
             if file_path.is_file():
                 arcname = f"{dir_name}/{file_path.relative_to(conv_dir)}"
                 zf.write(file_path, arcname)
@@ -958,10 +1011,11 @@ def _remove_from_archive(root: Path, dir_name: str) -> None:
 
     # Create a temporary zip file without the conversation
     import tempfile
-    temp_fd, temp_path = tempfile.mkstemp(suffix='.zip')
+
+    temp_fd, temp_path = tempfile.mkstemp(suffix=".zip")
     try:
-        with zipfile.ZipFile(archive_path, 'r') as zf_old:
-            with zipfile.ZipFile(temp_path, 'w', zipfile.ZIP_DEFLATED) as zf_new:
+        with zipfile.ZipFile(archive_path, "r") as zf_old:
+            with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zf_new:
                 prefix = f"{dir_name}/"
                 for item in zf_old.namelist():
                     if not item.startswith(prefix):
@@ -973,6 +1027,7 @@ def _remove_from_archive(root: Path, dir_name: str) -> None:
     finally:
         try:
             import os
+
             os.close(temp_fd)
         except Exception:
             pass
@@ -999,7 +1054,7 @@ def unarchive_conversation(root: Path, dir_name: str) -> None:
 
     # Check if conversation exists in archive
     found = False
-    with zipfile.ZipFile(archive_path, 'r') as zf:
+    with zipfile.ZipFile(archive_path, "r") as zf:
         prefix = f"{dir_name}/"
         files_to_extract = [name for name in zf.namelist() if name.startswith(prefix)]
         if not files_to_extract:
@@ -1010,11 +1065,11 @@ def unarchive_conversation(root: Path, dir_name: str) -> None:
         dest.mkdir(parents=True, exist_ok=True)
         for file_name in files_to_extract:
             # Remove the dir_name prefix to get the relative path within the conversation
-            relative_path = file_name[len(prefix):]
+            relative_path = file_name[len(prefix) :]
             if relative_path:  # Skip the directory entry itself
                 target_path = dest / relative_path
                 target_path.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(file_name) as source, open(target_path, 'wb') as target:
+                with zf.open(file_name) as source, open(target_path, "wb") as target:
                     target.write(source.read())
 
     # Remove conversation from archive by rebuilding the zip without it
@@ -1022,7 +1077,9 @@ def unarchive_conversation(root: Path, dir_name: str) -> None:
         _remove_from_archive(root, dir_name)
 
 
-def rename_conversation(root: Path, convo: Conversation, new_save_name: str) -> Conversation:
+def rename_conversation(
+    root: Path, convo: Conversation, new_save_name: str
+) -> Conversation:
     """Rename a saved conversation by renaming its directory.
 
     Also updates parent_id references in any child conversations (branches).
@@ -1050,7 +1107,7 @@ def rename_conversation(root: Path, convo: Conversation, new_save_name: str) -> 
     save_slug = _slugify_save_name(new_save_name)
 
     # Preserve original timestamp and model slug when possible
-    parts = convo.id.split('_', 2)
+    parts = convo.id.split("_", 2)
     if len(parts) >= 3:
         new_dir_name = f"{parts[0]}_{parts[1]}_{save_slug}"
     else:
@@ -1071,7 +1128,9 @@ def rename_conversation(root: Path, convo: Conversation, new_save_name: str) -> 
     return convo
 
 
-def _update_children_parent_id(root: Path, old_parent_id: str, new_parent_id: str) -> None:
+def _update_children_parent_id(
+    root: Path, old_parent_id: str, new_parent_id: str
+) -> None:
     """Update parent_id references in child conversations after a rename.
 
     Args:
@@ -1082,15 +1141,15 @@ def _update_children_parent_id(root: Path, old_parent_id: str, new_parent_id: st
     for conv_dir in root.iterdir():
         if not conv_dir.is_dir():
             continue
-        meta_path = conv_dir / 'meta.json'
+        meta_path = conv_dir / "meta.json"
         if not meta_path.exists():
             continue
         try:
-            with open(meta_path, 'r') as f:
+            with open(meta_path, "r") as f:
                 meta = json.load(f)
-            if meta.get('parent_id') == old_parent_id:
-                meta['parent_id'] = new_parent_id
-                with open(meta_path, 'w') as f:
+            if meta.get("parent_id") == old_parent_id:
+                meta["parent_id"] = new_parent_id
+                with open(meta_path, "w") as f:
                     json.dump(meta, f, indent=2)
         except Exception:
             # Skip any conversations we can't read/write
@@ -1098,8 +1157,7 @@ def _update_children_parent_id(root: Path, old_parent_id: str, new_parent_id: st
 
 
 def parse_chatgpt_export(
-    zip_path: Path,
-    default_provider_id: str = "openai"
+    zip_path: Path, default_provider_id: str = "openai"
 ) -> list[tuple[Conversation, str, Optional[datetime]]]:
     """Parse conversations from a ChatGPT export ZIP file without saving.
 
@@ -1121,11 +1179,11 @@ def parse_chatgpt_export(
 
     parsed = []
 
-    with zipfile.ZipFile(zip_path, 'r') as zf:
-        if 'conversations.json' not in zf.namelist():
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        if "conversations.json" not in zf.namelist():
             raise ValueError("ZIP file does not contain conversations.json")
 
-        with zf.open('conversations.json') as f:
+        with zf.open("conversations.json") as f:
             data = json.load(f)
 
         for conv_data in data:
@@ -1134,7 +1192,7 @@ def parse_chatgpt_export(
                 if result:
                     convo, timestamp = result
                     if convo.messages:
-                        title = conv_data.get('title', 'untitled')
+                        title = conv_data.get("title", "untitled")
                         parsed.append((convo, title, timestamp))
             except Exception:
                 # Skip conversations that fail to parse
@@ -1144,9 +1202,7 @@ def parse_chatgpt_export(
 
 
 def import_chatgpt_export(
-    zip_path: Path,
-    root: Path,
-    default_provider_id: str = "openai"
+    zip_path: Path, root: Path, default_provider_id: str = "openai"
 ) -> list[Conversation]:
     """Import conversations from a ChatGPT export ZIP file.
 
@@ -1178,7 +1234,7 @@ def save_conversation_with_timestamp(
     root: Path,
     convo: Conversation,
     save_name: str,
-    timestamp: Optional[datetime] = None
+    timestamp: Optional[datetime] = None,
 ) -> Conversation:
     """Save a new conversation with a specific timestamp in the directory name.
 
@@ -1210,7 +1266,9 @@ def save_conversation_with_timestamp(
     return save_conversation(root, convo, system_prompt=convo.system_prompt)
 
 
-def _parse_chatgpt_conversation(data: dict, provider_id: str) -> Optional[tuple[Conversation, Optional[datetime]]]:
+def _parse_chatgpt_conversation(
+    data: dict, provider_id: str
+) -> Optional[tuple[Conversation, Optional[datetime]]]:
     """Parse a single ChatGPT conversation from export data.
 
     Args:
@@ -1220,27 +1278,27 @@ def _parse_chatgpt_conversation(data: dict, provider_id: str) -> Optional[tuple[
     Returns:
         Tuple of (Conversation, original_timestamp) or None if parsing fails
     """
-    mapping = data.get('mapping', {})
+    mapping = data.get("mapping", {})
     if not mapping:
         return None
 
     # Walk the tree to get messages in order
-    messages = _walk_chatgpt_messages(mapping, data.get('current_node'))
+    messages = _walk_chatgpt_messages(mapping, data.get("current_node"))
 
     # Extract model name
-    model_slug = data.get('default_model_slug', 'gpt-4')
+    model_slug = data.get("default_model_slug", "gpt-4")
 
     # Extract system prompt if present
     system_prompt = None
     filtered_messages = []
     for msg in messages:
-        if msg.role == 'system' and not system_prompt:
+        if msg.role == "system" and not system_prompt:
             system_prompt = msg.content
-        elif msg.role in ('user', 'assistant'):
+        elif msg.role in ("user", "assistant"):
             filtered_messages.append(msg)
 
     # Get creation time for the conversation
-    create_time = data.get('create_time')
+    create_time = data.get("create_time")
     original_timestamp = None
     if create_time:
         original_timestamp = datetime.fromtimestamp(create_time)
@@ -1277,7 +1335,7 @@ def _walk_chatgpt_messages(mapping: dict, current_node: Optional[str]) -> list[M
     node_id = current_node
     while node_id and node_id in mapping:
         path.append(node_id)
-        parent = mapping[node_id].get('parent')
+        parent = mapping[node_id].get("parent")
         if parent == node_id:  # Prevent infinite loop
             break
         node_id = parent
@@ -1289,15 +1347,15 @@ def _walk_chatgpt_messages(mapping: dict, current_node: Optional[str]) -> list[M
     messages = []
     for node_id in path:
         node = mapping[node_id]
-        msg_data = node.get('message')
+        msg_data = node.get("message")
         if not msg_data:
             continue
 
-        role = msg_data.get('author', {}).get('role')
-        if role not in ('user', 'assistant', 'system'):
+        role = msg_data.get("author", {}).get("role")
+        if role not in ("user", "assistant", "system"):
             continue  # Skip tool messages etc.
 
-        content = msg_data.get('content', {})
+        content = msg_data.get("content", {})
         text = _extract_chatgpt_content(content)
 
         if text:
@@ -1317,7 +1375,7 @@ def _extract_chatgpt_content(content: dict) -> str:
     Returns:
         Extracted text content
     """
-    parts = content.get('parts', [])
+    parts = content.get("parts", [])
 
     if not parts:
         return ""
@@ -1329,8 +1387,8 @@ def _extract_chatgpt_content(content: dict) -> str:
             text_parts.append(part)
         elif isinstance(part, dict):
             # Handle multimodal content - extract any text
-            if 'text' in part:
-                text_parts.append(part['text'])
+            if "text" in part:
+                text_parts.append(part["text"])
             # Skip images, files, etc.
 
-    return '\n'.join(text_parts)
+    return "\n".join(text_parts)

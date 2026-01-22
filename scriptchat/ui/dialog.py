@@ -18,7 +18,7 @@ Provides a centered overlay dialog system inspired by opencode's implementation.
 Supports a dialog stack for nested dialogs, multiple sizes, and themed styling.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Literal, Optional
 
 from prompt_toolkit.filters import Condition
@@ -27,11 +27,7 @@ from prompt_toolkit.layout import (
     ConditionalContainer,
     Container,
     Dimension,
-    HSplit,
-    VSplit,
-    Window,
 )
-from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.screen import Char
 
 from .events import UIEventType
@@ -120,12 +116,16 @@ class DialogContext:
         if size:
             self._size = size
 
-        self._stack.append(DialogEntry(content=content, on_close=on_close, size=self._size))
+        self._stack.append(
+            DialogEntry(content=content, on_close=on_close, size=self._size)
+        )
         self.app.app.invalidate()
 
         # Emit event
         if hasattr(self.app, "events"):
-            self.app.events.emit(UIEventType.SELECTION_MENU_SHOWN, dialog_count=len(self._stack))
+            self.app.events.emit(
+                UIEventType.SELECTION_MENU_SHOWN, dialog_count=len(self._stack)
+            )
 
     def replace(
         self,
@@ -178,7 +178,9 @@ class DialogContext:
 
             # Emit event
             if hasattr(self.app, "events"):
-                self.app.events.emit(UIEventType.SELECTION_MENU_HIDDEN, dialog_count=len(self._stack))
+                self.app.events.emit(
+                    UIEventType.SELECTION_MENU_HIDDEN, dialog_count=len(self._stack)
+                )
 
     def clear(self) -> None:
         """Close all dialogs.
@@ -277,7 +279,7 @@ class DialogOverlay(Container):
         z_index: Optional[int],
     ) -> None:
         """Render the overlay to the screen."""
-        from prompt_toolkit.mouse_events import MouseEvent, MouseEventType
+        from prompt_toolkit.mouse_events import MouseEvent
 
         # Get dimensions
         width = write_position.width
@@ -357,7 +359,9 @@ class DialogOverlay(Container):
             z_index=(z_index or 0) + 1,
         )
 
-    def _estimate_content_height(self, content: Container, width: int, max_height: int) -> int:
+    def _estimate_content_height(
+        self, content: Container, width: int, max_height: int
+    ) -> int:
         """Estimate the height needed for the content."""
         # Try to get preferred height from content
         try:

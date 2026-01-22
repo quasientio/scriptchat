@@ -35,8 +35,8 @@ class DelTargetTests(unittest.TestCase):
             c1 = make_convo_dir(root, "202401010900_model_a")
             _c2 = make_convo_dir(root, "202401011000_model_b")  # newest -> index 0
 
-            target_id, prompt, err, summaries, is_current = resolve_del_target_from_args(
-                "1", root, None
+            target_id, prompt, err, summaries, is_current = (
+                resolve_del_target_from_args("1", root, None)
             )
 
             self.assertIsNone(err)
@@ -50,8 +50,8 @@ class DelTargetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             make_convo_dir(root, "202401010900_model_a")
-            target_id, prompt, err, summaries, is_current = resolve_del_target_from_args(
-                "", root, "current-id"
+            target_id, prompt, err, summaries, is_current = (
+                resolve_del_target_from_args("", root, "current-id")
             )
             self.assertIsNone(err)
             self.assertEqual(target_id, "current-id")
@@ -62,8 +62,8 @@ class DelTargetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             make_convo_dir(root, "202401010900_model_a")
-            target_id, prompt, err, summaries, is_current = resolve_del_target_from_args(
-                "0", root, "202401010900_model_a"
+            target_id, prompt, err, summaries, is_current = (
+                resolve_del_target_from_args("0", root, "202401010900_model_a")
             )
 
             self.assertTrue(is_current)

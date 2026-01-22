@@ -24,10 +24,17 @@ from .dialog_select import DialogSelectOption, show_select_dialog
 from .dialog_confirm import show_confirm_dialog
 from .dialog_prompt import show_prompt_dialog
 from ..core.conversations import (
-    list_conversations, load_conversation, save_conversation,
-    branch_conversation, delete_conversation, rename_conversation, ConversationSummary,
-    archive_conversation, unarchive_conversation, clear_conversation_messages,
-    parse_date_filter
+    list_conversations,
+    load_conversation,
+    save_conversation,
+    branch_conversation,
+    delete_conversation,
+    rename_conversation,
+    ConversationSummary,
+    archive_conversation,
+    unarchive_conversation,
+    clear_conversation_messages,
+    parse_date_filter,
 )
 from ..core.exports import (
     export_conversation_md,
@@ -47,7 +54,7 @@ logger = logging.getLogger(__name__)
 class CommandHandlers:
     """Handles all command processing for the UI."""
 
-    def __init__(self, app: 'ScriptChatUI'):
+    def __init__(self, app: "ScriptChatUI"):
         """Initialize command handlers.
 
         Args:
@@ -75,7 +82,7 @@ class CommandHandlers:
         args = parts[1] if len(parts) > 1 else ""
 
         # Handle /echo specially - display without adding to conversation
-        if cmd == 'echo':
+        if cmd == "echo":
             message = args if args else ""
             # Expand variables in the message
             message = expand_variables(
@@ -87,8 +94,9 @@ class CommandHandlers:
             # Display echo message directly in conversation pane
             if message:
                 from ..core.conversations import Message
+
                 self.app.state.current_conversation.messages.append(
-                    Message(role='echo', content=message)
+                    Message(role="echo", content=message)
                 )
                 self.app.update_conversation_display()
             return
@@ -112,71 +120,70 @@ class CommandHandlers:
             return
 
         if result.needs_ui_interaction:
-            if result.command_type == 'model':
+            if result.command_type == "model":
                 self.handle_model(args)
-            elif result.command_type == 'save':
+            elif result.command_type == "save":
                 self.handle_save(args)
-            elif result.command_type == 'open':
+            elif result.command_type == "open":
                 self.handle_open(args)
-            elif result.command_type == 'branch':
+            elif result.command_type == "branch":
                 self.handle_branch(args)
-            elif result.command_type == 'rename':
+            elif result.command_type == "rename":
                 self.handle_rename(args)
-            elif result.command_type == 'chats':
+            elif result.command_type == "chats":
                 self.handle_chats(args)
-            elif result.command_type == 'archive':
+            elif result.command_type == "archive":
                 self.handle_archive(args)
-            elif result.command_type == 'unarchive':
+            elif result.command_type == "unarchive":
                 self.handle_unarchive(args)
-            elif result.command_type == 'send':
+            elif result.command_type == "send":
                 self.handle_send(args)
-            elif result.command_type == 'export':
+            elif result.command_type == "export":
                 self.handle_export(args)
-            elif result.command_type == 'export-all':
+            elif result.command_type == "export-all":
                 self.handle_export_all(args)
-            elif result.command_type == 'import':
+            elif result.command_type == "import":
                 self.handle_import(args)
-            elif result.command_type == 'stream':
+            elif result.command_type == "stream":
                 self.handle_stream(args)
-            elif result.command_type == 'prompt':
+            elif result.command_type == "prompt":
                 self.handle_prompt(args)
-            elif result.command_type == 'run':
+            elif result.command_type == "run":
                 self.handle_run(args)
-            elif result.command_type == 'temp':
+            elif result.command_type == "temp":
                 self.handle_temp(args)
-            elif result.command_type == 'del':
+            elif result.command_type == "del":
                 self.handle_del(args)
-            elif result.command_type == 'clear':
+            elif result.command_type == "clear":
                 self.handle_clear(args)
-            elif result.command_type == 'profile':
+            elif result.command_type == "profile":
                 pass
-            elif result.command_type == 'undo':
+            elif result.command_type == "undo":
                 self.app.update_conversation_display()
-            elif result.command_type == 'tag':
+            elif result.command_type == "tag":
                 self.app.update_conversation_display()
-            elif result.command_type == 'files':
+            elif result.command_type == "files":
                 pass
-            elif result.command_type == 'reason':
+            elif result.command_type == "reason":
                 self.handle_reason(args)
-            elif result.command_type == 'log-level':
+            elif result.command_type == "log-level":
                 self.handle_log_level(args)
-            elif result.command_type == 'search':
+            elif result.command_type == "search":
                 self.handle_search(args)
-            elif result.command_type == 'goto':
+            elif result.command_type == "goto":
                 self.handle_goto(args)
 
     def handle_model(self, args: str = ""):
         # If name provided directly, apply it (for scripting)
         if args.strip():
             arg = args.strip()
-            if '/' in arg:
-                provider_id, model_name = arg.split('/', 1)
+            if "/" in arg:
+                provider_id, model_name = arg.split("/", 1)
                 self._apply_model_selection(provider_id.strip(), model_name.strip())
             else:
                 # Just model name - use current provider
                 self._apply_model_selection(
-                    self.app.state.current_conversation.provider_id,
-                    arg
+                    self.app.state.current_conversation.provider_id, arg
                 )
             return
 
@@ -203,12 +210,14 @@ class CommandHandlers:
                 if is_current:
                     current_value = value
 
-                options.append(DialogSelectOption(
-                    value=value,
-                    title=name,
-                    category=provider.id.capitalize(),
-                    footer=ctx_display,
-                ))
+                options.append(
+                    DialogSelectOption(
+                        value=value,
+                        title=name,
+                        category=provider.id.capitalize(),
+                        footer=ctx_display,
+                    )
+                )
 
         if not options:
             self.app.add_system_message("No models configured")
@@ -253,9 +262,11 @@ class CommandHandlers:
                     self.app.state.conversations_root,
                     self.app.state.current_conversation,
                     save_name=None,
-                    system_prompt=self.app.state.current_conversation.system_prompt
+                    system_prompt=self.app.state.current_conversation.system_prompt,
                 )
-                self.app.add_system_message(f"Conversation saved: {self.app.state.current_conversation.id}")
+                self.app.add_system_message(
+                    f"Conversation saved: {self.app.state.current_conversation.id}"
+                )
             except Exception as e:
                 self.app.add_system_message(f"Error saving: {str(e)}")
             return
@@ -281,7 +292,7 @@ class CommandHandlers:
                 self.app.state.conversations_root,
                 self.app.state.current_conversation,
                 save_name=save_name,
-                system_prompt=self.app.state.current_conversation.system_prompt
+                system_prompt=self.app.state.current_conversation.system_prompt,
             )
             # Update display name to match the saved name
             self.app.state.conversation_display_name = save_name
@@ -309,12 +320,16 @@ class CommandHandlers:
                 i += 1
             elif arg == "--idx":
                 if i + 1 >= len(arg_parts):
-                    self.app.add_system_message("Error: --idx requires an index argument")
+                    self.app.add_system_message(
+                        "Error: --idx requires an index argument"
+                    )
                     return
                 try:
                     idx = int(arg_parts[i + 1])
                 except ValueError:
-                    self.app.add_system_message(f"Error: Invalid index '{arg_parts[i + 1]}' (must be an integer)")
+                    self.app.add_system_message(
+                        f"Error: Invalid index '{arg_parts[i + 1]}' (must be an integer)"
+                    )
                     return
                 i += 2
             else:
@@ -325,7 +340,9 @@ class CommandHandlers:
         name_arg = " ".join(remaining_args) if remaining_args else ""
 
         filter_mode = "archived" if from_archived else "active"
-        summaries = list_conversations(self.app.state.conversations_root, filter=filter_mode)
+        summaries = list_conversations(
+            self.app.state.conversations_root, filter=filter_mode
+        )
         label = "archived" if from_archived else "saved"
 
         if not summaries:
@@ -335,16 +352,16 @@ class CommandHandlers:
         # If --idx is provided, open by index
         if idx is not None:
             if idx < 0 or idx >= len(summaries):
-                self.app.add_system_message(f"Error: Index {idx} out of range (0-{len(summaries)-1})")
+                self.app.add_system_message(
+                    f"Error: Index {idx} out of range (0-{len(summaries)-1})"
+                )
                 return
             target = summaries[idx].dir_name
             display = summaries[idx].display_name
 
             # Load conversation (from archive if needed)
             conversation = load_conversation(
-                self.app.state.conversations_root,
-                target,
-                from_archive=from_archived
+                self.app.state.conversations_root, target, from_archive=from_archived
             )
             self.app.state.current_conversation = conversation
             # Track display name and index for status bar
@@ -367,12 +384,14 @@ class CommandHandlers:
             if summary.last_modified:
                 date_str = summary.last_modified.split("T", 1)[0]
 
-            options.append(DialogSelectOption(
-                value=summary.dir_name,
-                title=summary.display_name,
-                description=summary.model_name,
-                footer=date_str,
-            ))
+            options.append(
+                DialogSelectOption(
+                    value=summary.dir_name,
+                    title=summary.display_name,
+                    description=summary.model_name,
+                    footer=date_str,
+                )
+            )
 
         # Store from_archived state for callback
         self._open_from_archived = from_archived
@@ -390,19 +409,26 @@ class CommandHandlers:
 
     def _on_open_selected(self, option: DialogSelectOption[str]) -> None:
         """Handle conversation selection from dialog."""
-        from_archived = getattr(self, '_open_from_archived', False)
+        from_archived = getattr(self, "_open_from_archived", False)
         self._open_by_name(option.value, from_archived=from_archived)
 
     def _open_by_name(self, name: str, from_archived: bool = False):
         filter_mode = "archived" if from_archived else "active"
-        summaries = list_conversations(self.app.state.conversations_root, filter=filter_mode)
+        summaries = list_conversations(
+            self.app.state.conversations_root, filter=filter_mode
+        )
 
         # Match by name (display_name or dir_name)
         name = name.strip()
         matches = []
         match_indices = []
         for idx, s in enumerate(summaries):
-            if s.display_name == name or s.dir_name == name or name in s.display_name or name in s.dir_name:
+            if (
+                s.display_name == name
+                or s.dir_name == name
+                or name in s.display_name
+                or name in s.dir_name
+            ):
                 matches.append(s)
                 match_indices.append(idx)
 
@@ -425,9 +451,7 @@ class CommandHandlers:
 
         # Load conversation (from archive if needed)
         conversation = load_conversation(
-            self.app.state.conversations_root,
-            target,
-            from_archive=from_archived
+            self.app.state.conversations_root, target, from_archive=from_archived
         )
         self.app.state.current_conversation = conversation
         # Track display name and index for status bar
@@ -436,7 +460,8 @@ class CommandHandlers:
         # Rehydrate file registry for placeholder expansion
         self.app.state.file_registry = getattr(conversation, "file_registry", {})
         missing = [
-            key for key, entry in self.app.state.file_registry.items()
+            key
+            for key, entry in self.app.state.file_registry.items()
             if isinstance(entry, dict) and entry.get("missing")
         ]
         self.app.update_conversation_display()
@@ -467,13 +492,13 @@ class CommandHandlers:
         """Generate default branch name based on current conversation."""
         convo = self.app.state.current_conversation
         if convo.id:
-            parts = convo.id.split('_', 2)
+            parts = convo.id.split("_", 2)
             if len(parts) >= 3:
                 base_name = parts[2]
             else:
-                base_name = 'untitled'
+                base_name = "untitled"
         else:
-            base_name = 'untitled'
+            base_name = "untitled"
 
         # Find next available branch number
         root = self.app.state.conversations_root
@@ -497,7 +522,7 @@ class CommandHandlers:
                 self.app.state.conversations_root,
                 self.app.state.current_conversation,
                 new_save_name=new_save_name,
-                system_prompt=self.app.state.current_conversation.system_prompt
+                system_prompt=self.app.state.current_conversation.system_prompt,
             )
             self.app.state.current_conversation = new_convo
             self.app.add_system_message(f"Branched to: {new_convo.id}")
@@ -527,7 +552,7 @@ class CommandHandlers:
             self.app.state.current_conversation = rename_conversation(
                 self.app.state.conversations_root,
                 self.app.state.current_conversation,
-                new_name
+                new_name,
             )
             self.app.add_system_message(f"Renamed to: {new_name}")
         except FileExistsError:
@@ -560,11 +585,15 @@ class CommandHandlers:
                 i += 1
             elif arg == "--tag":
                 if i + 1 >= len(parts):
-                    self.app.add_system_message("Error: --tag requires key=value argument")
+                    self.app.add_system_message(
+                        "Error: --tag requires key=value argument"
+                    )
                     return
                 tag_arg = parts[i + 1]
                 if "=" not in tag_arg:
-                    self.app.add_system_message("Error: --tag requires key=value format (e.g., --tag project=demo)")
+                    self.app.add_system_message(
+                        "Error: --tag requires key=value format (e.g., --tag project=demo)"
+                    )
                     return
                 key, value = tag_arg.split("=", 1)
                 tag_filter = (key.strip(), value.strip())
@@ -577,20 +606,28 @@ class CommandHandlers:
                 i += 2
             elif arg == "--since":
                 if i + 1 >= len(parts):
-                    self.app.add_system_message("Error: --since requires a date argument")
+                    self.app.add_system_message(
+                        "Error: --since requires a date argument"
+                    )
                     return
                 since = parse_date_filter(parts[i + 1])
                 if since is None:
-                    self.app.add_system_message(f"Error: Invalid date format for --since: {parts[i + 1]}")
+                    self.app.add_system_message(
+                        f"Error: Invalid date format for --since: {parts[i + 1]}"
+                    )
                     return
                 i += 2
             elif arg == "--before":
                 if i + 1 >= len(parts):
-                    self.app.add_system_message("Error: --before requires a date argument")
+                    self.app.add_system_message(
+                        "Error: --before requires a date argument"
+                    )
                     return
                 before = parse_date_filter(parts[i + 1])
                 if before is None:
-                    self.app.add_system_message(f"Error: Invalid date format for --before: {parts[i + 1]}")
+                    self.app.add_system_message(
+                        f"Error: Invalid date format for --before: {parts[i + 1]}"
+                    )
                     return
                 i += 2
             else:
@@ -627,7 +664,7 @@ class CommandHandlers:
             tag_filter=tag_filter,
             model_filter=model_filter,
             since=since,
-            before=before
+            before=before,
         )
 
         if not summaries:
@@ -635,7 +672,7 @@ class CommandHandlers:
             return
 
         lines = format_conversation_list(summaries)
-        self.app.add_system_message('\n'.join(lines))
+        self.app.add_system_message("\n".join(lines))
 
     def handle_reason(self, args: str = ""):
         """Handle /reason command with selection dialog."""
@@ -653,11 +690,13 @@ class CommandHandlers:
         available = reasoning_levels_for_model(
             self.app.state.config,
             self.app.state.current_conversation.provider_id,
-            self.app.state.current_conversation.model_name
+            self.app.state.current_conversation.model_name,
         )
 
         if not available:
-            self.app.add_system_message("Reasoning controls not available for this model/provider.")
+            self.app.add_system_message(
+                "Reasoning controls not available for this model/provider."
+            )
             return
 
         # Build options
@@ -665,17 +704,21 @@ class CommandHandlers:
         current_level = self.app.state.current_conversation.reasoning_level
 
         for level in available:
-            options.append(DialogSelectOption(
-                value=level,
-                title=level.capitalize(),
-                description=f"Set reasoning to {level}",
-            ))
+            options.append(
+                DialogSelectOption(
+                    value=level,
+                    title=level.capitalize(),
+                    description=f"Set reasoning to {level}",
+                )
+            )
 
-        options.append(DialogSelectOption(
-            value="clear",
-            title="Clear",
-            description="Use provider default",
-        ))
+        options.append(
+            DialogSelectOption(
+                value="clear",
+                title="Clear",
+                description="Use provider default",
+            )
+        )
 
         show_select_dialog(
             app=self.app,
@@ -691,6 +734,7 @@ class CommandHandlers:
     def _on_reason_selected(self, option: DialogSelectOption[str]) -> None:
         """Handle reason level selection from dialog."""
         from ..core.commands import set_reasoning_level
+
         result = set_reasoning_level(self.app.state, option.value)
         if result.message:
             self.app.add_system_message(result.message)
@@ -703,9 +747,12 @@ class CommandHandlers:
             if level == "WARN":
                 level = "WARNING"
             if level not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
-                self.app.add_system_message("Invalid level. Options: debug, info, warn, error, critical")
+                self.app.add_system_message(
+                    "Invalid level. Options: debug, info, warn, error, critical"
+                )
                 return
             import logging
+
             root_logger = logging.getLogger()
             root_logger.setLevel(level)
             for handler in root_logger.handlers:
@@ -724,21 +771,29 @@ class CommandHandlers:
         ]
 
         options: list[DialogSelectOption[str]] = []
-        current_level = self.app.state.config.log_level.upper() if self.app.state.config.log_level else "INFO"
+        current_level = (
+            self.app.state.config.log_level.upper()
+            if self.app.state.config.log_level
+            else "INFO"
+        )
 
         for level, title, desc in levels_data:
-            options.append(DialogSelectOption(
-                value=level,
-                title=title,
-                description=desc,
-            ))
+            options.append(
+                DialogSelectOption(
+                    value=level,
+                    title=title,
+                    description=desc,
+                )
+            )
 
         show_select_dialog(
             app=self.app,
             title="Log Level",
             options=options,
             on_select=self._on_log_level_selected,
-            on_cancel=lambda: self.app.add_system_message("Log level selection cancelled"),
+            on_cancel=lambda: self.app.add_system_message(
+                "Log level selection cancelled"
+            ),
             current=current_level,
             skip_filter=True,  # No need to search for just a few options
             size="small",
@@ -747,6 +802,7 @@ class CommandHandlers:
     def _on_log_level_selected(self, option: DialogSelectOption[str]) -> None:
         """Handle log level selection from dialog."""
         import logging
+
         root_logger = logging.getLogger()
         root_logger.setLevel(option.value)
         for handler in root_logger.handlers:
@@ -771,12 +827,17 @@ class CommandHandlers:
             if current.id:
                 # Check if current conversation is in archive by listing archived conversations
                 from ..core.conversations import list_conversations
-                archived_summaries = list_conversations(self.app.state.conversations_root, filter="archived")
+
+                archived_summaries = list_conversations(
+                    self.app.state.conversations_root, filter="archived"
+                )
                 is_archived = any(s.dir_name == current.id for s in archived_summaries)
 
                 if is_archived:
                     try:
-                        unarchive_conversation(self.app.state.conversations_root, current.id)
+                        unarchive_conversation(
+                            self.app.state.conversations_root, current.id
+                        )
                         self.app.add_system_message("Unarchived current conversation")
                         return
                     except Exception as e:
@@ -793,11 +854,15 @@ class CommandHandlers:
         op_func = archive_conversation if is_archive else unarchive_conversation
 
         if not args:
-            self.app.add_system_message(f"Usage: /{cmd} [index|name|range] [--tag key=value]")
+            self.app.add_system_message(
+                f"Usage: /{cmd} [index|name|range] [--tag key=value]"
+            )
             return
 
         # Get source conversation list
-        summaries = list_conversations(self.app.state.conversations_root, filter=source_filter)
+        summaries = list_conversations(
+            self.app.state.conversations_root, filter=source_filter
+        )
         if not summaries:
             label = "active" if is_archive else "archived"
             self.app.add_system_message(f"No {label} conversations found")
@@ -815,22 +880,26 @@ class CommandHandlers:
             # Filter by tag
             matches = [s for s in summaries if s.tags.get(key) == value]
             if not matches:
-                self.app.add_system_message(f"No conversations found with tag {key}={value}")
+                self.app.add_system_message(
+                    f"No conversations found with tag {key}={value}"
+                )
                 return
 
             self._perform_archive_batch(matches, op_func, cmd)
             return
 
         # Check for range (e.g., "1-5")
-        range_match = re.match(r'^(\d+)-(\d+)$', args)
+        range_match = re.match(r"^(\d+)-(\d+)$", args)
         if range_match:
             start, end = int(range_match.group(1)), int(range_match.group(2))
             if start > end:
                 start, end = end, start
             if start < 0 or end >= len(summaries):
-                self.app.add_system_message(f"Index range out of bounds (0-{len(summaries)-1})")
+                self.app.add_system_message(
+                    f"Index range out of bounds (0-{len(summaries)-1})"
+                )
                 return
-            matches = summaries[start:end+1]
+            matches = summaries[start : end + 1]
             self._perform_archive_batch(matches, op_func, cmd)
             return
 
@@ -838,19 +907,28 @@ class CommandHandlers:
         if args.isdigit():
             idx = int(args)
             if idx < 0 or idx >= len(summaries):
-                self.app.add_system_message(f"Index out of range (0-{len(summaries)-1})")
+                self.app.add_system_message(
+                    f"Index out of range (0-{len(summaries)-1})"
+                )
                 return
             matches = [summaries[idx]]
             self._perform_archive_batch(matches, op_func, cmd)
             return
 
         # Try to match by name (partial match)
-        matches = [s for s in summaries if args.lower() in s.display_name.lower() or args.lower() in s.dir_name.lower()]
+        matches = [
+            s
+            for s in summaries
+            if args.lower() in s.display_name.lower()
+            or args.lower() in s.dir_name.lower()
+        ]
         if not matches:
             self.app.add_system_message(f"No conversation found matching '{args}'")
             return
         if len(matches) > 1:
-            self.app.add_system_message(f"Multiple matches for '{args}'. Use index or be more specific:")
+            self.app.add_system_message(
+                f"Multiple matches for '{args}'. Use index or be more specific:"
+            )
             for i, s in enumerate(summaries):
                 if s in matches:
                     self.app.add_system_message(f"  {i}: {s.display_name}")
@@ -871,7 +949,9 @@ class CommandHandlers:
 
         past_tense = "archived" if cmd == "archive" else "unarchived"
         if success:
-            self.app.add_system_message(f"{past_tense.capitalize()} {success} conversation(s)")
+            self.app.add_system_message(
+                f"{past_tense.capitalize()} {success} conversation(s)"
+            )
         for err in errors:
             self.app.add_system_message(f"Error: {err}")
 
@@ -888,7 +968,7 @@ class CommandHandlers:
             self.app.add_system_message("Usage: /run <path>")
             return
         try:
-            with open(Path(path).expanduser(), 'r', encoding='utf-8') as f:
+            with open(Path(path).expanduser(), "r", encoding="utf-8") as f:
                 lines = f.readlines()
         except FileNotFoundError:
             self.app.add_system_message(f"File not found: {path}")
@@ -898,28 +978,40 @@ class CommandHandlers:
             return
         script_lines = self.app.parse_script_lines(lines)
         if not script_lines:
-            self.app.add_system_message(f"No runnable lines in {path} (comments/empty only).")
+            self.app.add_system_message(
+                f"No runnable lines in {path} (comments/empty only)."
+            )
             return
-        self.app.add_system_message(f"Running script: {path} ({len(script_lines)} lines)")
+        self.app.add_system_message(
+            f"Running script: {path} ({len(script_lines)} lines)"
+        )
         self.app.run_script_queue(script_lines)
 
     def handle_export(self, args: str = ""):
         fmt = args.strip().lower()
-        if fmt and fmt not in ('md', 'json', 'html'):
+        if fmt and fmt not in ("md", "json", "html"):
             self.app.add_system_message("Unsupported format. Available: md, json, html")
             return
-        if fmt == 'md':
+        if fmt == "md":
             self._export_md()
-        elif fmt == 'json':
+        elif fmt == "json":
             self._export_json()
-        elif fmt == 'html':
+        elif fmt == "html":
             self._export_html()
         else:
             # Show format selection dialog
             options: list[DialogSelectOption[str]] = [
-                DialogSelectOption(value='md', title='Markdown', description='Export as .md file'),
-                DialogSelectOption(value='json', title='JSON', description='Export as .json file'),
-                DialogSelectOption(value='html', title='HTML', description='Export as .html file (opens in browser)'),
+                DialogSelectOption(
+                    value="md", title="Markdown", description="Export as .md file"
+                ),
+                DialogSelectOption(
+                    value="json", title="JSON", description="Export as .json file"
+                ),
+                DialogSelectOption(
+                    value="html",
+                    title="HTML",
+                    description="Export as .html file (opens in browser)",
+                ),
             ]
             show_select_dialog(
                 app=self.app,
@@ -936,12 +1028,12 @@ class CommandHandlers:
         if not fmt:
             self.app.add_system_message("Export cancelled (no format selected).")
             return
-        if fmt not in ('md', 'json', 'html'):
+        if fmt not in ("md", "json", "html"):
             self.app.add_system_message("Unsupported format. Available: md, json, html")
             return
-        if fmt == 'md':
+        if fmt == "md":
             self._export_md()
-        elif fmt == 'json':
+        elif fmt == "json":
             self._export_json()
         else:
             self._export_html()
@@ -949,7 +1041,9 @@ class CommandHandlers:
     def _export_md(self):
         target_dir = self.app.state.config.exports_dir or Path.cwd()
         try:
-            path = export_conversation_md(self.app.state.current_conversation, target_dir)
+            path = export_conversation_md(
+                self.app.state.current_conversation, target_dir
+            )
             self.app.add_system_message(f"Exported to: {path}")
         except Exception as e:
             self.app.add_system_message(f"Error exporting: {str(e)}")
@@ -957,7 +1051,9 @@ class CommandHandlers:
     def _export_json(self):
         target_dir = self.app.state.config.exports_dir or Path.cwd()
         try:
-            path = export_conversation_json(self.app.state.current_conversation, target_dir)
+            path = export_conversation_json(
+                self.app.state.current_conversation, target_dir
+            )
             self.app.add_system_message(f"Exported to: {path}")
         except Exception as e:
             self.app.add_system_message(f"Error exporting: {str(e)}")
@@ -965,7 +1061,9 @@ class CommandHandlers:
     def _export_html(self):
         target_dir = self.app.state.config.exports_dir or Path.cwd()
         try:
-            path = export_conversation_html(self.app.state.current_conversation, target_dir)
+            path = export_conversation_html(
+                self.app.state.current_conversation, target_dir
+            )
             # Regenerate index.html (but don't open it for single export)
             generate_html_index(target_dir, self.app.state.conversations_root)
             # Open the conversation HTML in browser (not the index)
@@ -978,7 +1076,7 @@ class CommandHandlers:
 
     def handle_export_all(self, args: str = ""):
         fmt = args.strip().lower()
-        if fmt and fmt not in ('md', 'json', 'html'):
+        if fmt and fmt not in ("md", "json", "html"):
             self.app.add_system_message("Unsupported format. Available: md, json, html")
             return
         if fmt:
@@ -986,9 +1084,17 @@ class CommandHandlers:
         else:
             # Show format selection dialog
             options: list[DialogSelectOption[str]] = [
-                DialogSelectOption(value='md', title='Markdown', description='Export all as .md files'),
-                DialogSelectOption(value='json', title='JSON', description='Export all as .json files'),
-                DialogSelectOption(value='html', title='HTML', description='Export all as .html files (opens index)'),
+                DialogSelectOption(
+                    value="md", title="Markdown", description="Export all as .md files"
+                ),
+                DialogSelectOption(
+                    value="json", title="JSON", description="Export all as .json files"
+                ),
+                DialogSelectOption(
+                    value="html",
+                    title="HTML",
+                    description="Export all as .html files (opens index)",
+                ),
             ]
             show_select_dialog(
                 app=self.app,
@@ -1005,14 +1111,16 @@ class CommandHandlers:
         if not fmt:
             self.app.add_system_message("Export cancelled (no format selected).")
             return
-        if fmt not in ('md', 'json', 'html'):
+        if fmt not in ("md", "json", "html"):
             self.app.add_system_message("Unsupported format. Available: md, json, html")
             return
         self._export_all(fmt)
 
     def _export_all(self, fmt: str):
         target_dir = self.app.state.config.exports_dir or Path.cwd()
-        conversations = list_conversations(self.app.state.conversations_root, filter="all")
+        conversations = list_conversations(
+            self.app.state.conversations_root, filter="all"
+        )
         if not conversations:
             self.app.add_system_message("No saved conversations to export.")
             return
@@ -1025,11 +1133,11 @@ class CommandHandlers:
                 conv = load_conversation(
                     self.app.state.conversations_root,
                     summary.dir_name,
-                    from_archive=summary.is_archived
+                    from_archive=summary.is_archived,
                 )
-                if fmt == 'md':
+                if fmt == "md":
                     export_conversation_md(conv, target_dir)
-                elif fmt == 'json':
+                elif fmt == "json":
                     export_conversation_json(conv, target_dir)
                 else:
                     export_conversation_html(conv, target_dir)
@@ -1039,8 +1147,10 @@ class CommandHandlers:
                 errors += 1
 
         # Regenerate index.html if HTML format and open in browser
-        if fmt == 'html':
-            index_path = generate_html_index(target_dir, self.app.state.conversations_root)
+        if fmt == "html":
+            index_path = generate_html_index(
+                target_dir, self.app.state.conversations_root
+            )
             if open_html_in_browser(index_path):
                 msg = f"Exported {exported} conversation(s) to {fmt.upper()} (opened in browser)"
             else:
@@ -1058,7 +1168,9 @@ class CommandHandlers:
             self.app.add_system_message("Usage: /import <path>")
             return
         try:
-            imported = import_conversation_from_file(Path(path), self.app.state.conversations_root)
+            imported = import_conversation_from_file(
+                Path(path), self.app.state.conversations_root
+            )
             self.app.state.current_conversation = imported
             self.app.add_system_message(f"Imported conversation as: {imported.id}")
             self.app.update_conversation_display()
@@ -1067,10 +1179,12 @@ class CommandHandlers:
 
     def handle_stream(self, args: str = ""):
         arg = args.strip().lower()
-        if arg in ('on', 'off'):
-            self.app.state.config.enable_streaming = (arg == 'on')
+        if arg in ("on", "off"):
+            self.app.state.config.enable_streaming = arg == "on"
         elif not arg:
-            self.app.state.config.enable_streaming = not self.app.state.config.enable_streaming
+            self.app.state.config.enable_streaming = (
+                not self.app.state.config.enable_streaming
+            )
         else:
             self.app.add_system_message("Usage: /stream [on|off]")
             return
@@ -1080,9 +1194,11 @@ class CommandHandlers:
     def handle_prompt(self, args: str = ""):
         arg = args.strip()
         if arg:
-            if arg.lower() == 'clear':
+            if arg.lower() == "clear":
                 self._set_system_prompt(None)
-                self.app.add_system_message("System prompt cleared for this conversation.")
+                self.app.add_system_message(
+                    "System prompt cleared for this conversation."
+                )
             else:
                 self._set_system_prompt(arg)
                 self.app.add_system_message("System prompt set for this conversation.")
@@ -1110,12 +1226,18 @@ class CommandHandlers:
             self.app.add_system_message("System prompt cleared for this conversation.")
 
     def _set_system_prompt(self, prompt: Optional[str]):
-        if self.app.state.current_conversation.messages and self.app.state.current_conversation.messages[0].role == 'system':
+        if (
+            self.app.state.current_conversation.messages
+            and self.app.state.current_conversation.messages[0].role == "system"
+        ):
             self.app.state.current_conversation.messages.pop(0)
         self.app.state.current_conversation.system_prompt = prompt if prompt else None
         if prompt:
             from ..core.conversations import Message
-            self.app.state.current_conversation.messages.insert(0, Message(role='system', content=prompt))
+
+            self.app.state.current_conversation.messages.insert(
+                0, Message(role="system", content=prompt)
+            )
         self.app.update_conversation_display()
 
     def handle_temp(self, args: str = ""):
@@ -1128,7 +1250,9 @@ class CommandHandlers:
                 title="Temperature",
                 message=f"Current: {current_temp:.2f}. Enter new temperature (0.0-2.0):",
                 on_submit=self._temp_callback,
-                on_cancel=lambda: self.app.add_system_message("Temperature change cancelled"),
+                on_cancel=lambda: self.app.add_system_message(
+                    "Temperature change cancelled"
+                ),
                 default_value=f"{current_temp:.1f}",
                 size="small",
             )
@@ -1144,11 +1268,14 @@ class CommandHandlers:
 
     def handle_del(self, args: str = ""):
         from .app import resolve_del_target_from_args
+
         self.pending_del_index = None
-        target_id, prompt_msg, error, summaries_used, is_current = resolve_del_target_from_args(
-            args,
-            self.app.state.conversations_root,
-            self.app.state.current_conversation.id
+        target_id, prompt_msg, error, summaries_used, is_current = (
+            resolve_del_target_from_args(
+                args,
+                self.app.state.conversations_root,
+                self.app.state.current_conversation.id,
+            )
         )
         if error:
             self.app.add_system_message(error)
@@ -1181,7 +1308,10 @@ class CommandHandlers:
         is_current = self.pending_del_is_current
         if is_current:
             from ..core.commands import create_new_conversation
-            self.app.state.current_conversation = create_new_conversation(self.app.state)
+
+            self.app.state.current_conversation = create_new_conversation(
+                self.app.state
+            )
             self.app.update_conversation_display()
         if target_id:
             try:
@@ -1233,7 +1363,9 @@ class CommandHandlers:
         else:
             # Clear current conversation
             if not self.app.state.current_conversation.id:
-                self.app.add_system_message("Cannot clear unsaved conversation. Use /save first, or use /new to start fresh.")
+                self.app.add_system_message(
+                    "Cannot clear unsaved conversation. Use /save first, or use /new to start fresh."
+                )
                 return
             target_id = self.app.state.current_conversation.id
             message = "Clear all messages from current conversation?"
@@ -1259,7 +1391,7 @@ class CommandHandlers:
             self.app.add_system_message("No conversation selected to clear")
             self._clear_cleanup()
             return
-        is_current = (target_id == self.app.state.current_conversation.id)
+        is_current = target_id == self.app.state.current_conversation.id
 
         try:
             clear_conversation_messages(self.app.state.conversations_root, target_id)
@@ -1273,17 +1405,23 @@ class CommandHandlers:
         if is_current:
             try:
                 from ..core.conversations import load_conversation
+
                 self.app.state.current_conversation = load_conversation(
-                    self.app.state.conversations_root,
-                    target_id
+                    self.app.state.conversations_root, target_id
                 )
                 self.app.update_conversation_display()
-                self.app.add_system_message("Messages cleared from current conversation")
+                self.app.add_system_message(
+                    "Messages cleared from current conversation"
+                )
             except Exception as e:
                 logger.error(f"Error reloading conversation: {e}")
-                self.app.add_system_message(f"Messages cleared, but error reloading: {str(e)}")
+                self.app.add_system_message(
+                    f"Messages cleared, but error reloading: {str(e)}"
+                )
         else:
-            self.app.add_system_message(f"Messages cleared from conversation: {target_id}")
+            self.app.add_system_message(
+                f"Messages cleared from conversation: {target_id}"
+            )
 
         self._clear_cleanup()
 
@@ -1316,11 +1454,13 @@ class CommandHandlers:
         # Build options for selection dialog
         options: list[DialogSelectOption[int]] = []
         for msg_idx, role, snippet in matches:
-            options.append(DialogSelectOption(
-                value=msg_idx,
-                title=f"#{msg_idx} {role}",
-                description=snippet[:60] + "..." if len(snippet) > 60 else snippet,
-            ))
+            options.append(
+                DialogSelectOption(
+                    value=msg_idx,
+                    title=f"#{msg_idx} {role}",
+                    description=snippet[:60] + "..." if len(snippet) > 60 else snippet,
+                )
+            )
 
         # Show selection dialog
         show_select_dialog(
@@ -1350,8 +1490,16 @@ class CommandHandlers:
         except ValueError:
             # Not an integer - treat as bookmark name
             if arg not in self.app.state.current_conversation.bookmarks:
-                available = ", ".join(sorted(self.app.state.current_conversation.bookmarks.keys())) if self.app.state.current_conversation.bookmarks else "none"
-                self.app.add_system_message(f"Bookmark '{arg}' not found. Available: {available}")
+                available = (
+                    ", ".join(
+                        sorted(self.app.state.current_conversation.bookmarks.keys())
+                    )
+                    if self.app.state.current_conversation.bookmarks
+                    else "none"
+                )
+                self.app.add_system_message(
+                    f"Bookmark '{arg}' not found. Available: {available}"
+                )
                 return
             msg_idx = self.app.state.current_conversation.bookmarks[arg]
 
@@ -1375,28 +1523,28 @@ class CommandHandlers:
         # Calculate character position of the message in the buffer
         # Build text up to the selected message
         lines = []
-        for idx, msg in enumerate(messages[:msg_idx + 1]):
-            if msg.role == 'system':
+        for idx, msg in enumerate(messages[: msg_idx + 1]):
+            if msg.role == "system":
                 # Don't include ANSI codes in position calculation
                 lines.append(f"[system] {msg.content or ''}")
-            elif msg.role == 'user':
+            elif msg.role == "user":
                 lines.append(f"[user] {msg.content}")
-            elif msg.role == 'assistant':
-                thinking = getattr(msg, 'thinking', None)
+            elif msg.role == "assistant":
+                thinking = getattr(msg, "thinking", None)
                 if thinking:
                     lines.append("<thinking>")
                     lines.append(thinking)
                     lines.append("</thinking>")
                 lines.append(f"[assistant] {msg.content or ''}")
-            elif msg.role == 'echo':
-                lines.append(msg.content or '')
-            elif msg.role == 'note':
+            elif msg.role == "echo":
+                lines.append(msg.content or "")
+            elif msg.role == "note":
                 lines.append(f"[note] {msg.content}")
-            elif msg.role == 'status':
+            elif msg.role == "status":
                 lines.append(f"[system] {msg.content or ''}")
 
         # Calculate position (without ANSI codes)
-        text_before_message = '\n'.join(lines[:-1]) if len(lines) > 1 else ''
+        text_before_message = "\n".join(lines[:-1]) if len(lines) > 1 else ""
         position = len(text_before_message)
         if position > 0:
             position += 1  # Account for newline
@@ -1411,7 +1559,9 @@ class CommandHandlers:
 
         # Show message with appropriate label
         if label:
-            self.app.add_system_message(f"Jumped to bookmark '{label}' (message #{msg_idx})")
+            self.app.add_system_message(
+                f"Jumped to bookmark '{label}' (message #{msg_idx})"
+            )
         else:
             self.app.add_system_message(f"Jumped to message #{msg_idx}")
 

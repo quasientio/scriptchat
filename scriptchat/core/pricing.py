@@ -33,7 +33,6 @@ PRICING_DATA = {
     "o1-mini": (3.00, 12.00),
     "o1-preview": (15.00, 60.00),
     "o3-mini": (1.10, 4.40),
-
     # Anthropic Claude
     "claude-3-5-sonnet": (3.00, 15.00),
     "claude-3-5-haiku": (0.80, 4.00),
@@ -42,13 +41,11 @@ PRICING_DATA = {
     "claude-3-haiku": (0.25, 1.25),
     "claude-2.1": (8.00, 24.00),
     "claude-2": (8.00, 24.00),
-
     # DeepSeek
     "deepseek-chat": (0.14, 0.28),
     "deepseek-reasoner": (0.55, 2.19),
     "deepseek-r1": (0.55, 2.19),
     "deepseek-v3": (0.27, 1.10),
-
     # Google Gemini
     "gemini-2.0-flash-exp": (0.00, 0.00),  # Free tier
     "gemini-1.5-pro": (1.25, 5.00),
@@ -57,7 +54,9 @@ PRICING_DATA = {
 }
 
 
-def get_pricing(model_name: str, provider_id: Optional[str] = None) -> Optional[tuple[float, float]]:
+def get_pricing(
+    model_name: str, provider_id: Optional[str] = None
+) -> Optional[tuple[float, float]]:
     """Get pricing for a model.
 
     Args:
@@ -89,7 +88,7 @@ def estimate_cost(
     input_tokens: int,
     output_tokens: int,
     model_name: str,
-    provider_id: Optional[str] = None
+    provider_id: Optional[str] = None,
 ) -> Optional[float]:
     """Estimate cost for token usage.
 

@@ -28,7 +28,11 @@ from scriptchat.core.exports import (
     generate_html_index,
     open_html_in_browser,
 )
-from scriptchat.core.conversations import save_conversation, branch_conversation, archive_conversation
+from scriptchat.core.conversations import (
+    save_conversation,
+    branch_conversation,
+    archive_conversation,
+)
 
 
 class ExportImportTests(unittest.TestCase):
@@ -85,7 +89,9 @@ class ExportImportTests(unittest.TestCase):
             self.assertEqual(data["system_prompt"], "keep it short")
             self.assertEqual(data["tokens_in"], 12)
             self.assertEqual(data["tokens_out"], 34)
-            self.assertEqual([m["role"] for m in data["messages"]], ["system", "user", "assistant"])
+            self.assertEqual(
+                [m["role"] for m in data["messages"]], ["system", "user", "assistant"]
+            )
             self.assertEqual(data["messages"][1]["content"], "ping")
             self.assertTrue(data["exported_at"])
 
@@ -99,7 +105,10 @@ class ExportImportTests(unittest.TestCase):
                 temperature=0.7,
                 system_prompt=None,
                 messages=[
-                    Message(role="user", content="# Heading\n\nhello **bold** and `code`\n\n* item1\n* item2\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nSee [link](http://example.com)"),
+                    Message(
+                        role="user",
+                        content="# Heading\n\nhello **bold** and `code`\n\n* item1\n* item2\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nSee [link](http://example.com)",
+                    ),
                     Message(role="assistant", content="hi there"),
                 ],
                 tokens_in=0,
@@ -115,7 +124,7 @@ class ExportImportTests(unittest.TestCase):
             self.assertIn("<strong>bold</strong>", html)
             self.assertIn("<code>code</code>", html)
             self.assertIn("<table>", html)
-            self.assertIn("<a href=\"http://example.com\">link</a>", html)
+            self.assertIn('<a href="http://example.com">link</a>', html)
             self.assertIn("hi there", html)
 
     def test_export_conversation_html_nested_lists(self):
@@ -183,9 +192,13 @@ class ExportImportTests(unittest.TestCase):
             self.assertEqual(loaded.model_name, "llama3")
             self.assertEqual(loaded.temperature, 0.7)
             self.assertEqual(loaded.system_prompt, "keep it short")
-            self.assertEqual(loaded.tokens_in, 0)  # token counts not persisted in meta files
+            self.assertEqual(
+                loaded.tokens_in, 0
+            )  # token counts not persisted in meta files
             self.assertEqual(loaded.tokens_out, 0)
-            self.assertEqual([m.role for m in loaded.messages], ["system", "user", "assistant"])
+            self.assertEqual(
+                [m.role for m in loaded.messages], ["system", "user", "assistant"]
+            )
             self.assertEqual(loaded.messages[2].content, "pong")
 
     def test_export_import_json_preserves_tool_definitions(self):
@@ -197,18 +210,24 @@ class ExportImportTests(unittest.TestCase):
                     "schema": {
                         "name": "get_weather",
                         "description": "Get weather for a city",
-                        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}
+                        "parameters": {
+                            "type": "object",
+                            "properties": {"city": {"type": "string"}},
+                        },
                     },
-                    "enabled": True
+                    "enabled": True,
                 },
                 "calculate": {
                     "schema": {
                         "name": "calculate",
                         "description": "Perform calculations",
-                        "parameters": {"type": "object", "properties": {"expr": {"type": "string"}}}
+                        "parameters": {
+                            "type": "object",
+                            "properties": {"expr": {"type": "string"}},
+                        },
                     },
-                    "enabled": False
-                }
+                    "enabled": False,
+                },
             }
             convo = Conversation(
                 id=None,
@@ -248,7 +267,7 @@ class ExportImportTests(unittest.TestCase):
             self.assertFalse(imported.tool_definitions["calculate"]["enabled"])
             self.assertEqual(
                 imported.tool_definitions["get_weather"]["schema"]["description"],
-                "Get weather for a city"
+                "Get weather for a city",
             )
 
     def test_import_conversation_from_md(self):
@@ -303,8 +322,14 @@ class ExportImportTests(unittest.TestCase):
             imported = import_conversation_from_file(export_path, root / "imported")
 
             loaded = load_conversation(root / "imported", imported.id)
-            self.assertEqual([m.role for m in loaded.messages], ["user", "assistant", "user", "assistant"])
-            self.assertEqual([m.content for m in loaded.messages], ["turn1", "reply1", "turn2", "reply2"])
+            self.assertEqual(
+                [m.role for m in loaded.messages],
+                ["user", "assistant", "user", "assistant"],
+            )
+            self.assertEqual(
+                [m.content for m in loaded.messages],
+                ["turn1", "reply1", "turn2", "reply2"],
+            )
 
 
 class HtmlIndexTests(unittest.TestCase):
@@ -471,7 +496,9 @@ class HtmlIndexTests(unittest.TestCase):
                 tokens_in=0,
                 tokens_out=0,
             )
-            to_archive = save_conversation(convos_dir, archived_convo, save_name="archived")
+            to_archive = save_conversation(
+                convos_dir, archived_convo, save_name="archived"
+            )
             archived_id = to_archive.id
 
             # Archive the second conversation BEFORE exporting
@@ -482,7 +509,9 @@ class HtmlIndexTests(unittest.TestCase):
             export_conversation_html(active, export_dir)
 
             # Export archived conversation from archive zip (simulating export-all behavior)
-            archived_conv = load_conversation(convos_dir, archived_id, from_archive=True)
+            archived_conv = load_conversation(
+                convos_dir, archived_id, from_archive=True
+            )
             export_conversation_html(archived_conv, export_dir)
 
             # Generate index

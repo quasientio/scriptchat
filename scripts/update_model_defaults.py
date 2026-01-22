@@ -12,7 +12,9 @@ import re
 import urllib.request
 from pathlib import Path
 
-UPSTREAM_URL = "https://raw.githubusercontent.com/taylorwilsdon/llm-context-limits/main/README.md"
+UPSTREAM_URL = (
+    "https://raw.githubusercontent.com/taylorwilsdon/llm-context-limits/main/README.md"
+)
 OUTPUT_FILE = Path(__file__).parent.parent / "scriptchat" / "core" / "model_defaults.py"
 
 
@@ -39,7 +41,9 @@ def clean_model_name(name: str) -> str | None:
     # Skip entries that look like API endpoints or headers
     if name.startswith("/") or name.startswith("endpoint"):
         return None
-    if "token" in name.lower() and ("input" in name.lower() or "output" in name.lower()):
+    if "token" in name.lower() and (
+        "input" in name.lower() or "output" in name.lower()
+    ):
         return None
 
     # Normalize: lowercase, spaces to hyphens
@@ -89,7 +93,9 @@ def parse_markdown_table(lines: list[str]) -> list[tuple[str, int]]:
             continue
 
         context_size = parse_context_size(context_text)
-        if context_size and context_size > 100:  # Filter out tiny values that aren't context sizes
+        if (
+            context_size and context_size > 100
+        ):  # Filter out tiny values that aren't context sizes
             results.append((cleaned_name, context_size))
 
     return results
@@ -207,7 +213,9 @@ def generate_module(models: dict[str, int]) -> str:
     lines.append("    best_length = 0")
     lines.append("")
     lines.append("    for known_model, limit in MODEL_CONTEXT_LIMITS.items():")
-    lines.append("        if name_lower.startswith(known_model) and len(known_model) > best_length:")
+    lines.append(
+        "        if name_lower.startswith(known_model) and len(known_model) > best_length:"
+    )
     lines.append("            best_match = limit")
     lines.append("            best_length = len(known_model)")
     lines.append("")
@@ -231,6 +239,7 @@ def main():
         existing_models = {}
         if OUTPUT_FILE.exists():
             import importlib.util
+
             spec = importlib.util.spec_from_file_location("model_defaults", OUTPUT_FILE)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
@@ -247,7 +256,8 @@ def main():
         added = set(upstream_models.keys()) - set(existing_models.keys())
         removed = set(existing_models.keys()) - set(upstream_models.keys())
         changed = {
-            k for k in set(upstream_models.keys()) & set(existing_models.keys())
+            k
+            for k in set(upstream_models.keys()) & set(existing_models.keys())
             if upstream_models[k] != existing_models[k]
         }
 

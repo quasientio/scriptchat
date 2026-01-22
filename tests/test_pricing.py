@@ -71,7 +71,7 @@ class TestPricing(unittest.TestCase):
         cost = estimate_cost(
             input_tokens=1_000_000,  # 1M tokens
             output_tokens=1_000_000,  # 1M tokens
-            model_name="gpt-4o"
+            model_name="gpt-4o",
         )
         self.assertIsNotNone(cost)
         self.assertGreater(cost, 0)
@@ -83,7 +83,7 @@ class TestPricing(unittest.TestCase):
         cost = estimate_cost(
             input_tokens=500_000,  # 0.5M tokens
             output_tokens=250_000,  # 0.25M tokens
-            model_name="gpt-4o"
+            model_name="gpt-4o",
         )
         self.assertIsNotNone(cost)
         # For gpt-4o: $2.50/1M * 0.5 + $10.00/1M * 0.25 = $1.25 + $2.50 = $3.75
@@ -91,11 +91,7 @@ class TestPricing(unittest.TestCase):
 
     def test_estimate_cost_small_tokens(self):
         """Test estimate_cost with small token counts."""
-        cost = estimate_cost(
-            input_tokens=100,
-            output_tokens=50,
-            model_name="gpt-4o"
-        )
+        cost = estimate_cost(input_tokens=100, output_tokens=50, model_name="gpt-4o")
         self.assertIsNotNone(cost)
         self.assertGreater(cost, 0)
         # Should be a very small amount
@@ -104,9 +100,7 @@ class TestPricing(unittest.TestCase):
     def test_estimate_cost_unknown_model(self):
         """Test estimate_cost returns None for unknown model."""
         cost = estimate_cost(
-            input_tokens=1000,
-            output_tokens=500,
-            model_name="unknown-model"
+            input_tokens=1000, output_tokens=500, model_name="unknown-model"
         )
         self.assertIsNone(cost)
 
@@ -151,10 +145,16 @@ class TestPricing(unittest.TestCase):
             self.assertEqual(len(pricing), 2)
             input_price, output_price = pricing
             # Allow 0 for free tier models
-            self.assertGreaterEqual(input_price, 0, f"{model_name} has invalid input price")
-            self.assertGreaterEqual(output_price, 0, f"{model_name} has invalid output price")
+            self.assertGreaterEqual(
+                input_price, 0, f"{model_name} has invalid input price"
+            )
+            self.assertGreaterEqual(
+                output_price, 0, f"{model_name} has invalid output price"
+            )
             # Output price should generally be higher than or equal to input price
-            self.assertGreaterEqual(output_price, input_price, f"{model_name} has output < input price")
+            self.assertGreaterEqual(
+                output_price, input_price, f"{model_name} has output < input price"
+            )
 
 
 if __name__ == "__main__":

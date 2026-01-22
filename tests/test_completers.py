@@ -35,31 +35,36 @@ class TestScriptChatCompleter:
     def completer_with_registries(self):
         """Create a completer with file and folder registries."""
         file_registry = {
-            'main.py': {'content': 'print("hello")', 'full_path': '/mock/main.py'},
-            'config.json': {'content': '{}', 'full_path': '/mock/config.json'},
-            '/mock/main.py': {'content': 'print("hello")', 'full_path': '/mock/main.py'},
+            "main.py": {"content": 'print("hello")', "full_path": "/mock/main.py"},
+            "config.json": {"content": "{}", "full_path": "/mock/config.json"},
+            "/mock/main.py": {
+                "content": 'print("hello")',
+                "full_path": "/mock/main.py",
+            },
         }
         folder_registry = {
-            'src': {'path': '/mock/src', 'files': ['/mock/src/app.py']},
-            '/mock/src': {'path': '/mock/src', 'files': ['/mock/src/app.py']},
+            "src": {"path": "/mock/src", "files": ["/mock/src/app.py"]},
+            "/mock/src": {"path": "/mock/src", "files": ["/mock/src/app.py"]},
         }
-        return ScriptChatCompleter(file_registry=file_registry, folder_registry=folder_registry)
+        return ScriptChatCompleter(
+            file_registry=file_registry, folder_registry=folder_registry
+        )
 
     def test_command_name_completion(self, completer):
         """Test completion of command names."""
-        document = Document('/fi', cursor_position=3)
+        document = Document("/fi", cursor_position=3)
         event = CompleteEvent()
 
         completions = list(completer.get_completions(document, event))
 
         # Should complete to /file and /files
         texts = [c.text for c in completions]
-        assert '/file' in texts
-        assert '/files' in texts
+        assert "/file" in texts
+        assert "/files" in texts
 
     def test_command_name_completion_case_insensitive(self, completer):
         """Test that command completion is case-insensitive."""
-        document = Document('/FI', cursor_position=3)
+        document = Document("/FI", cursor_position=3)
         event = CompleteEvent()
 
         completions = list(completer.get_completions(document, event))
@@ -70,7 +75,7 @@ class TestScriptChatCompleter:
 
     def test_no_completion_for_non_command(self, completer):
         """Test that non-commands don't get completed."""
-        document = Document('hello', cursor_position=5)
+        document = Document("hello", cursor_position=5)
         event = CompleteEvent()
 
         completions = list(completer.get_completions(document, event))
@@ -87,7 +92,9 @@ class TestScriptChatCompleter:
             (test_dir / "test2.txt").touch()
             (test_dir / "subdir").mkdir()
 
-            document = Document(f'/file {tmpdir}/t', cursor_position=len(f'/file {tmpdir}/t'))
+            document = Document(
+                f"/file {tmpdir}/t", cursor_position=len(f"/file {tmpdir}/t")
+            )
             event = CompleteEvent()
 
             completions = list(completer.get_completions(document, event))
@@ -95,8 +102,12 @@ class TestScriptChatCompleter:
             # PathCompleter returns the completion suffix (not the full path)
             # For '/mock/xyz/t' with files test1.txt, test2.txt, it returns 'est1.txt', 'est2.txt'
             texts = [c.text for c in completions]
-            assert any('est1' in t for t in texts), f"Expected 'est1' in completions, got {texts}"
-            assert any('est2' in t for t in texts), f"Expected 'est2' in completions, got {texts}"
+            assert any(
+                "est1" in t for t in texts
+            ), f"Expected 'est1' in completions, got {texts}"
+            assert any(
+                "est2" in t for t in texts
+            ), f"Expected 'est2' in completions, got {texts}"
 
     def test_directory_completion_for_folder_command(self, completer):
         """Test that /folder only completes directories."""
@@ -107,7 +118,9 @@ class TestScriptChatCompleter:
             (test_dir / "dir1").mkdir()
             (test_dir / "dir2").mkdir()
 
-            document = Document(f'/folder {tmpdir}/d', cursor_position=len(f'/folder {tmpdir}/d'))
+            document = Document(
+                f"/folder {tmpdir}/d", cursor_position=len(f"/folder {tmpdir}/d")
+            )
             event = CompleteEvent()
 
             completions = list(completer.get_completions(document, event))
@@ -115,9 +128,13 @@ class TestScriptChatCompleter:
             # Should only complete directories (completion suffix after 'd')
             texts = [c.text for c in completions]
             # Should have dir1 and dir2 but not file.txt
-            assert any('ir1' in t for t in texts), f"Expected 'ir1' in completions, got {texts}"
-            assert any('ir2' in t for t in texts), f"Expected 'ir2' in completions, got {texts}"
-            assert not any('file' in t for t in texts)
+            assert any(
+                "ir1" in t for t in texts
+            ), f"Expected 'ir1' in completions, got {texts}"
+            assert any(
+                "ir2" in t for t in texts
+            ), f"Expected 'ir2' in completions, got {texts}"
+            assert not any("file" in t for t in texts)
 
     def test_path_completion_with_force_flag(self, completer):
         """Test path completion after --force flag."""
@@ -125,49 +142,54 @@ class TestScriptChatCompleter:
             test_dir = Path(tmpdir)
             (test_dir / "large.txt").touch()
 
-            document = Document(f'/file --force {tmpdir}/l', cursor_position=len(f'/file --force {tmpdir}/l'))
+            document = Document(
+                f"/file --force {tmpdir}/l",
+                cursor_position=len(f"/file --force {tmpdir}/l"),
+            )
             event = CompleteEvent()
 
             completions = list(completer.get_completions(document, event))
 
             # Should complete after the flag (completion suffix after 'l')
             texts = [c.text for c in completions]
-            assert any('arge' in t for t in texts), f"Expected 'arge' in completions, got {texts}"
+            assert any(
+                "arge" in t for t in texts
+            ), f"Expected 'arge' in completions, got {texts}"
 
     def test_unfile_completion_with_registered_keys(self, completer_with_registries):
         """Test that /unfile completes with registered file keys."""
-        document = Document('/unfile m', cursor_position=9)
+        document = Document("/unfile m", cursor_position=9)
         event = CompleteEvent()
 
         completions = list(completer_with_registries.get_completions(document, event))
 
         # Should complete to main.py
         texts = [c.text for c in completions]
-        assert 'main.py' in texts
+        assert "main.py" in texts
 
     def test_unfile_completion_shows_all_keys(self, completer_with_registries):
         """Test that /unfile shows all registered keys when no partial match."""
-        document = Document('/unfile ', cursor_position=8)
+        document = Document("/unfile ", cursor_position=8)
         event = CompleteEvent()
 
         completions = list(completer_with_registries.get_completions(document, event))
 
         # Should show all registered file keys
         texts = [c.text for c in completions]
-        assert 'main.py' in texts
-        assert 'config.json' in texts
-        assert '/mock/main.py' in texts
+        assert "main.py" in texts
+        assert "config.json" in texts
+        assert "/mock/main.py" in texts
 
     def test_unfolder_completion_with_registered_keys(self, completer_with_registries):
         """Test that /unfolder completes with registered folder keys."""
-        document = Document('/unfolder s', cursor_position=11)
+        document = Document("/unfolder s", cursor_position=11)
         event = CompleteEvent()
 
         completions = list(completer_with_registries.get_completions(document, event))
 
         # Should complete to src
         texts = [c.text for c in completions]
-        assert 'src' in texts
+        assert "src" in texts
 
     def test_import_chatgpt_path_completion(self, completer):
         """Test path completion for /import-chatgpt command."""
@@ -175,14 +197,19 @@ class TestScriptChatCompleter:
             test_dir = Path(tmpdir)
             (test_dir / "export.zip").touch()
 
-            document = Document(f'/import-chatgpt {tmpdir}/e', cursor_position=len(f'/import-chatgpt {tmpdir}/e'))
+            document = Document(
+                f"/import-chatgpt {tmpdir}/e",
+                cursor_position=len(f"/import-chatgpt {tmpdir}/e"),
+            )
             event = CompleteEvent()
 
             completions = list(completer.get_completions(document, event))
 
             # Should complete to export.zip (completion suffix after 'e')
             texts = [c.text for c in completions]
-            assert any('xport' in t for t in texts), f"Expected 'xport' in completions, got {texts}"
+            assert any(
+                "xport" in t for t in texts
+            ), f"Expected 'xport' in completions, got {texts}"
 
     def test_run_command_path_completion(self, completer):
         """Test path completion for /run command."""
@@ -190,18 +217,22 @@ class TestScriptChatCompleter:
             test_dir = Path(tmpdir)
             (test_dir / "script.sc").touch()
 
-            document = Document(f'/run {tmpdir}/s', cursor_position=len(f'/run {tmpdir}/s'))
+            document = Document(
+                f"/run {tmpdir}/s", cursor_position=len(f"/run {tmpdir}/s")
+            )
             event = CompleteEvent()
 
             completions = list(completer.get_completions(document, event))
 
             # Should complete to script.sc (completion suffix after 's')
             texts = [c.text for c in completions]
-            assert any('cript' in t for t in texts), f"Expected 'cript' in completions, got {texts}"
+            assert any(
+                "cript" in t for t in texts
+            ), f"Expected 'cript' in completions, got {texts}"
 
     def test_no_path_completion_for_non_path_commands(self, completer):
         """Test that non-path commands don't trigger path completion."""
-        document = Document('/model ', cursor_position=7)
+        document = Document("/model ", cursor_position=7)
         event = CompleteEvent()
 
         completions = list(completer.get_completions(document, event))
@@ -211,7 +242,7 @@ class TestScriptChatCompleter:
 
     def test_expanduser_in_path_completion(self, completer):
         """Test that ~ is expanded in path completion."""
-        document = Document('/file ~/', cursor_position=8)
+        document = Document("/file ~/", cursor_position=8)
         event = CompleteEvent()
 
         completions = list(completer.get_completions(document, event))
@@ -223,7 +254,7 @@ class TestScriptChatCompleter:
 
     def test_completion_meta_display(self, completer_with_registries):
         """Test that completions show helpful metadata."""
-        document = Document('/unfile m', cursor_position=9)
+        document = Document("/unfile m", cursor_position=9)
         event = CompleteEvent()
 
         completions = list(completer_with_registries.get_completions(document, event))
@@ -232,19 +263,19 @@ class TestScriptChatCompleter:
         assert len(completions) > 0
         for c in completions:
             # display_meta may be a string or FormattedText object
-            meta_str = str(c.display_meta) if c.display_meta else ''
-            assert '(registered file)' in meta_str
+            meta_str = str(c.display_meta) if c.display_meta else ""
+            assert "(registered file)" in meta_str
 
     def test_split_command_line_with_quotes(self, completer):
         """Test that command line splitting handles quotes correctly."""
         # This tests the internal _split_command_line method
         result = completer._split_command_line('/file "path with spaces.txt"')
-        assert result == ['/file', 'path with spaces.txt']
+        assert result == ["/file", "path with spaces.txt"]
 
     def test_split_command_line_with_escapes(self, completer):
         """Test that command line splitting handles escapes correctly."""
-        result = completer._split_command_line('/file path\\ with\\ spaces.txt')
-        assert result == ['/file', 'path with spaces.txt']
+        result = completer._split_command_line("/file path\\ with\\ spaces.txt")
+        assert result == ["/file", "path with spaces.txt"]
 
     def test_completion_position_adjustment(self, completer):
         """Test that completion positions are correctly adjusted."""
@@ -252,7 +283,9 @@ class TestScriptChatCompleter:
             test_dir = Path(tmpdir)
             (test_dir / "test.txt").touch()
 
-            document = Document(f'/file {tmpdir}/t', cursor_position=len(f'/file {tmpdir}/t'))
+            document = Document(
+                f"/file {tmpdir}/t", cursor_position=len(f"/file {tmpdir}/t")
+            )
             event = CompleteEvent()
 
             completions = list(completer.get_completions(document, event))
@@ -281,11 +314,15 @@ class TestScriptChatCompleter:
         expected_commands = set()
         batch_only_commands = set()
         for cmd, info in COMMAND_REGISTRY.items():
-            desc = info.get('description', '').lower()
-            if 'batch mode only' in desc or 'batch/script mode only' in desc or 'scripts/batch mode only' in desc:
-                batch_only_commands.add('/' + cmd)
+            desc = info.get("description", "").lower()
+            if (
+                "batch mode only" in desc
+                or "batch/script mode only" in desc
+                or "scripts/batch mode only" in desc
+            ):
+                batch_only_commands.add("/" + cmd)
             else:
-                expected_commands.add('/' + cmd)
+                expected_commands.add("/" + cmd)
 
         # Autocomplete should contain all non-batch-only commands
         assert autocomplete_commands == expected_commands, (
@@ -295,6 +332,6 @@ class TestScriptChatCompleter:
         )
 
         # Verify batch-only commands are excluded
-        assert not autocomplete_commands & batch_only_commands, (
-            f"Batch-only commands found in autocomplete: {autocomplete_commands & batch_only_commands}"
-        )
+        assert (
+            not autocomplete_commands & batch_only_commands
+        ), f"Batch-only commands found in autocomplete: {autocomplete_commands & batch_only_commands}"

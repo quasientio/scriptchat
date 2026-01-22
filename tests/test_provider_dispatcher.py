@@ -19,7 +19,12 @@ from scriptchat.core.provider_dispatcher import ProviderDispatcher
 
 
 class DummyClient:
-    def __init__(self, response: str = "ok", raise_on_unload: bool = False, raise_error: Exception | None = None):
+    def __init__(
+        self,
+        response: str = "ok",
+        raise_on_unload: bool = False,
+        raise_error: Exception | None = None,
+    ):
         self.response = response
         self.calls: list[tuple[str | None, str, bool, list[dict[str, str]] | None]] = []
         self.unload_called = False
@@ -28,7 +33,9 @@ class DummyClient:
         self.server_manager = self
         self.stop_called = False
 
-    def chat(self, convo, message, streaming=False, on_chunk=None, expanded_history=None):
+    def chat(
+        self, convo, message, streaming=False, on_chunk=None, expanded_history=None
+    ):
         if self.raise_error:
             raise self.raise_error
         self.calls.append((convo.id, message, streaming, expanded_history))
@@ -45,7 +52,15 @@ class DummyClient:
 
 class ProviderDispatcherTests(unittest.TestCase):
     def test_dispatches_to_matching_client(self):
-        convo = Conversation(id=None, provider_id="p1", model_name="m", temperature=0.7, messages=[], tokens_in=0, tokens_out=0)
+        convo = Conversation(
+            id=None,
+            provider_id="p1",
+            model_name="m",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
+        )
         client = DummyClient(response="answer")
         dispatcher = ProviderDispatcher(clients={"p1": client})
 
@@ -54,7 +69,15 @@ class ProviderDispatcherTests(unittest.TestCase):
         self.assertEqual(client.calls[0][1], "hi")
 
     def test_missing_client_raises(self):
-        convo = Conversation(id=None, provider_id="unknown", model_name="m", temperature=0.7, messages=[], tokens_in=0, tokens_out=0)
+        convo = Conversation(
+            id=None,
+            provider_id="unknown",
+            model_name="m",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
+        )
         dispatcher = ProviderDispatcher(clients={})
         with self.assertRaises(ValueError):
             dispatcher.chat(convo, "hi")

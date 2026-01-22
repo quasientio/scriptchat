@@ -28,9 +28,8 @@ class ChatClient(Protocol):
         new_user_message: str,
         streaming: bool = False,
         on_chunk: Callable[[str], None] | None = None,
-        expanded_history: list[Any] | None = None
-    ) -> str:
-        ...
+        expanded_history: list[Any] | None = None,
+    ) -> str: ...
 
 
 class ProviderDispatcher:
@@ -39,15 +38,30 @@ class ProviderDispatcher:
     def __init__(self, clients: dict[str, ChatClient]):
         self.clients = clients
 
-    def chat(self, convo: Conversation, new_user_message: str, streaming: bool = False, on_chunk=None, expanded_history: list | None = None) -> str:
+    def chat(
+        self,
+        convo: Conversation,
+        new_user_message: str,
+        streaming: bool = False,
+        on_chunk=None,
+        expanded_history: list | None = None,
+    ) -> str:
         client = self.clients.get(convo.provider_id)
         if client is None:
             raise ValueError(f"No client configured for provider '{convo.provider_id}'")
         try:
-            return client.chat(convo, new_user_message, streaming=streaming, on_chunk=on_chunk, expanded_history=expanded_history)
+            return client.chat(
+                convo,
+                new_user_message,
+                streaming=streaming,
+                on_chunk=on_chunk,
+                expanded_history=expanded_history,
+            )
         except Exception as e:
             # Add context to errors for debugging
-            raise type(e)(f"{e} (provider {convo.provider_id}, model {convo.model_name})") from e
+            raise type(e)(
+                f"{e} (provider {convo.provider_id}, model {convo.model_name})"
+            ) from e
 
     def cleanup(self):
         """Call cleanup on all clients if available."""

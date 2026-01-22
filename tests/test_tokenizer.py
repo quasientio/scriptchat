@@ -71,7 +71,9 @@ class TokenizerTests(unittest.TestCase):
         """OpenAI-compatible providers should use tiktoken with ~ suffix."""
         if not HAS_TIKTOKEN:
             self.skipTest("tiktoken not installed")
-        count, method = estimate_tokens("Hello world", "openai-compatible", "some-model")
+        count, method = estimate_tokens(
+            "Hello world", "openai-compatible", "some-model"
+        )
         self.assertGreater(count, 0)
         self.assertTrue(method.endswith("~"))  # Approximate
 
@@ -90,7 +92,9 @@ class TokenizerTests(unittest.TestCase):
         """gpt-oss models should NOT match as OpenAI models."""
         if not HAS_TIKTOKEN:
             self.skipTest("tiktoken not installed")
-        count, method = estimate_tokens("Hello world", "openai-compatible", "gpt-oss-120b")
+        count, method = estimate_tokens(
+            "Hello world", "openai-compatible", "gpt-oss-120b"
+        )
         # Should fall through to openai-compatible approximation, not exact OpenAI
         self.assertTrue(method.endswith("~"))
 

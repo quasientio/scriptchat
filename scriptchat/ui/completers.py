@@ -16,7 +16,12 @@
 
 from typing import Iterable, TYPE_CHECKING
 
-from prompt_toolkit.completion import Completer, Completion, PathCompleter, WordCompleter
+from prompt_toolkit.completion import (
+    Completer,
+    Completion,
+    PathCompleter,
+    WordCompleter,
+)
 from prompt_toolkit.document import Document
 
 from ..core.commands import COMMAND_REGISTRY
@@ -27,12 +32,12 @@ if TYPE_CHECKING:
 
 # Commands that take file paths as arguments
 PATH_COMMANDS = {
-    '/append': {'only_directories': False},
-    '/file': {'only_directories': False, 'after_flags': ['--force']},
-    '/folder': {'only_directories': True, 'after_flags': ['--force']},
-    '/import': {'only_directories': False},
-    '/import-chatgpt': {'only_directories': False},
-    '/run': {'only_directories': False},
+    "/append": {"only_directories": False},
+    "/file": {"only_directories": False, "after_flags": ["--force"]},
+    "/folder": {"only_directories": True, "after_flags": ["--force"]},
+    "/import": {"only_directories": False},
+    "/import-chatgpt": {"only_directories": False},
+    "/run": {"only_directories": False},
 }
 
 
@@ -48,7 +53,9 @@ class ScriptChatCompleter(Completer):
     Command list is automatically derived from COMMAND_REGISTRY to maintain single source of truth.
     """
 
-    def __init__(self, file_registry: dict | None = None, folder_registry: dict | None = None):
+    def __init__(
+        self, file_registry: dict | None = None, folder_registry: dict | None = None
+    ):
         """Initialize the completer.
 
         Args:
@@ -62,22 +69,26 @@ class ScriptChatCompleter(Completer):
         # Exclude batch-only commands (marked with "batch mode only" in description)
         command_list = []
         for cmd, info in COMMAND_REGISTRY.items():
-            desc = str(info.get('description', '')).lower()
+            desc = str(info.get("description", "")).lower()
             # Skip commands marked as batch-only
-            if 'batch mode only' not in desc and 'batch/script mode only' not in desc and 'scripts/batch mode only' not in desc:
-                command_list.append('/' + cmd)
+            if (
+                "batch mode only" not in desc
+                and "batch/script mode only" not in desc
+                and "scripts/batch mode only" not in desc
+            ):
+                command_list.append("/" + cmd)
 
         self.command_completer = WordCompleter(
-            command_list,
-            ignore_case=True,
-            sentence=True
+            command_list, ignore_case=True, sentence=True
         )
 
         # Path completers for different scenarios
         self.path_completer = PathCompleter(expanduser=True)
         self.dir_completer = PathCompleter(only_directories=True, expanduser=True)
 
-    def get_completions(self, document: 'Document', complete_event: 'CompleteEvent') -> 'Iterable[Completion]':
+    def get_completions(
+        self, document: "Document", complete_event: "CompleteEvent"
+    ) -> "Iterable[Completion]":
         """Generate completions based on the current input context.
 
         Args:
@@ -90,7 +101,7 @@ class ScriptChatCompleter(Completer):
         text = document.text_before_cursor
 
         # If empty or not a command, no completion
-        if not text or not text.startswith('/'):
+        if not text or not text.startswith("/"):
             return
 
         # Split into words, respecting quotes and handling flags
@@ -102,23 +113,25 @@ class ScriptChatCompleter(Completer):
         command = words[0].lower()
 
         # If we're still typing the command name (no space after it yet)
-        if len(words) == 1 and not text.endswith(' '):
+        if len(words) == 1 and not text.endswith(" "):
             # Complete command names
             yield from self.command_completer.get_completions(document, complete_event)
             return
 
         # Handle path completion for path-taking commands
         if command in PATH_COMMANDS:
-            yield from self._complete_path_argument(document, words, command, complete_event)
+            yield from self._complete_path_argument(
+                document, words, command, complete_event
+            )
             return
 
         # Handle /unfile completion (complete with registered file keys)
-        if command == '/unfile':
+        if command == "/unfile":
             yield from self._complete_file_key(document, words, complete_event)
             return
 
         # Handle /unfolder completion (complete with registered folder keys)
-        if command == '/unfolder':
+        if command == "/unfolder":
             yield from self._complete_folder_key(document, words, complete_event)
             return
 
@@ -132,6 +145,7 @@ class ScriptChatCompleter(Completer):
             List of words
         """
         import shlex
+
         try:
             # Use shlex to properly handle quotes and escapes
             return shlex.split(text)
@@ -141,11 +155,11 @@ class ScriptChatCompleter(Completer):
 
     def _complete_path_argument(
         self,
-        document: 'Document',
+        document: "Document",
         words: list[str],
         command: str,
-        complete_event: 'CompleteEvent'
-    ) -> 'Iterable[Completion]':
+        complete_event: "CompleteEvent",
+    ) -> "Iterable[Completion]":
         """Complete path arguments for path-taking commands.
 
         Args:
@@ -158,8 +172,8 @@ class ScriptChatCompleter(Completer):
             Completion objects for paths
         """
         cmd_config: dict = PATH_COMMANDS[command]  # type: ignore[assignment]
-        after_flags = cmd_config.get('after_flags', [])
-        only_directories = cmd_config.get('only_directories', False)
+        after_flags = cmd_config.get("after_flags", [])
+        only_directories = cmd_config.get("only_directories", False)
 
         # We should complete paths if:
         # 1. We have just the command + space (len(words) == 1)
@@ -178,7 +192,7 @@ class ScriptChatCompleter(Completer):
         path_start = len(command)
 
         # Skip whitespace after command
-        while path_start < len(text_before) and text_before[path_start] == ' ':
+        while path_start < len(text_before) and text_before[path_start] == " ":
             path_start += 1
 
         # If there's a flag, skip it and following whitespace
@@ -186,7 +200,7 @@ class ScriptChatCompleter(Completer):
             # Skip the flag
             path_start += len(words[1])
             # Skip whitespace after flag
-            while path_start < len(text_before) and text_before[path_start] == ' ':
+            while path_start < len(text_before) and text_before[path_start] == " ":
                 path_start += 1
 
         # Extract the path text being typed
@@ -203,11 +217,8 @@ class ScriptChatCompleter(Completer):
             yield completion
 
     def _complete_file_key(
-        self,
-        document: 'Document',
-        words: list[str],
-        complete_event: 'CompleteEvent'
-    ) -> 'Iterable[Completion]':
+        self, document: "Document", words: list[str], complete_event: "CompleteEvent"
+    ) -> "Iterable[Completion]":
         """Complete registered file keys for /unfile command.
 
         Args:
@@ -224,11 +235,11 @@ class ScriptChatCompleter(Completer):
 
         # Get the partial key being typed (everything after the command)
         text_before = document.text_before_cursor
-        command = '/unfile'
+        command = "/unfile"
 
         # Find where the key argument starts
         key_start = len(command)
-        while key_start < len(text_before) and text_before[key_start] == ' ':
+        while key_start < len(text_before) and text_before[key_start] == " ":
             key_start += 1
 
         partial = text_before[key_start:]
@@ -240,15 +251,12 @@ class ScriptChatCompleter(Completer):
                     text=key,
                     start_position=-len(partial),
                     display=key,
-                    display_meta='(registered file)'
+                    display_meta="(registered file)",
                 )
 
     def _complete_folder_key(
-        self,
-        document: 'Document',
-        words: list[str],
-        complete_event: 'CompleteEvent'
-    ) -> 'Iterable[Completion]':
+        self, document: "Document", words: list[str], complete_event: "CompleteEvent"
+    ) -> "Iterable[Completion]":
         """Complete registered folder keys for /unfolder command.
 
         Args:
@@ -265,11 +273,11 @@ class ScriptChatCompleter(Completer):
 
         # Get the partial key being typed (everything after the command)
         text_before = document.text_before_cursor
-        command = '/unfolder'
+        command = "/unfolder"
 
         # Find where the key argument starts
         key_start = len(command)
-        while key_start < len(text_before) and text_before[key_start] == ' ':
+        while key_start < len(text_before) and text_before[key_start] == " ":
             key_start += 1
 
         partial = text_before[key_start:]
@@ -281,5 +289,5 @@ class ScriptChatCompleter(Completer):
                     text=key,
                     start_position=-len(partial),
                     display=key,
-                    display_meta='(registered folder)'
+                    display_meta="(registered folder)",
                 )

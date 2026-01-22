@@ -60,7 +60,7 @@ class OpenAIChatClient:
         }
         api_key = _resolve_api_key(provider)
         if api_key:
-            auth_format = getattr(provider, 'auth_format', 'bearer')
+            auth_format = getattr(provider, "auth_format", "bearer")
             if auth_format == "api-key":
                 headers["Authorization"] = f"Api-Key {api_key}"
             else:
@@ -85,7 +85,7 @@ class OpenAIChatClient:
             return content
         for token in self.STOP_TOKENS:
             if content.endswith(token):
-                content = content[:-len(token)].rstrip()
+                content = content[: -len(token)].rstrip()
         return content
 
     def _extract_think_tags(self, content: str) -> tuple[str, str | None]:
@@ -100,15 +100,16 @@ class OpenAIChatClient:
             Tuple of (content_without_thinking, thinking_content or None)
         """
         import re
+
         # Match <think>...</think> or <thinking>...</thinking> block (case insensitive, dotall for multiline)
         # Try <thinking> first (longer tag name), then <think>
-        for tag in ['thinking', 'think']:
-            pattern = re.compile(rf'<{tag}>(.*?)</{tag}>\s*', re.IGNORECASE | re.DOTALL)
+        for tag in ["thinking", "think"]:
+            pattern = re.compile(rf"<{tag}>(.*?)</{tag}>\s*", re.IGNORECASE | re.DOTALL)
             match = pattern.search(content)
             if match:
                 thinking = match.group(1).strip()
                 # Remove the think block from content
-                content_clean = pattern.sub('', content).strip()
+                content_clean = pattern.sub("", content).strip()
                 return content_clean, thinking
         return content, None
 
@@ -125,14 +126,15 @@ class OpenAIChatClient:
             Full URL with api_url and endpoint properly joined
         """
         import re
-        base = self.provider.api_url.rstrip('/')
+
+        base = self.provider.api_url.rstrip("/")
         # Check if base ends with version like /v1, /v2, etc.
-        version_match = re.search(r'/v\d+$', base)
+        version_match = re.search(r"/v\d+$", base)
         if version_match:
             base_version = version_match.group()  # e.g., "/v1"
             if endpoint.startswith(base_version):
                 # Remove version from endpoint to avoid duplication
-                endpoint = endpoint[len(base_version):]
+                endpoint = endpoint[len(base_version) :]
         return f"{base}{endpoint}"
 
     def chat(
@@ -141,10 +143,12 @@ class OpenAIChatClient:
         new_user_message: str,
         streaming: bool = False,
         on_chunk=None,
-        expanded_history: list | None = None
+        expanded_history: list | None = None,
     ) -> str:
         if convo.provider_id != self.provider.id:
-            raise ValueError(f"Provider mismatch: expected {self.provider.id} got {convo.provider_id}")
+            raise ValueError(
+                f"Provider mismatch: expected {self.provider.id} got {convo.provider_id}"
+            )
 
         # Use Responses API only if:
         # 1. Explicitly configured via api_format="responses", OR
@@ -152,47 +156,49 @@ class OpenAIChatClient:
         # Otherwise use Chat Completions API (respecting explicit api_format="chat")
         # Note: Some providers (like Fireworks) support reasoning_effort in Chat Completions
         # but don't support Responses API, so we must respect their api_format setting
-        use_responses_api = (
-            self.provider.api_format == "responses" or
-            (self.provider.api_format is None and self.provider.id == "openai")
+        use_responses_api = self.provider.api_format == "responses" or (
+            self.provider.api_format is None and self.provider.id == "openai"
         )
 
         # Build messages array, filtering out display-only messages
         messages_payload = []
         history = expanded_history if expanded_history is not None else convo.messages
-        include_thinking = getattr(self.config, 'include_thinking_in_history', False)
+        include_thinking = getattr(self.config, "include_thinking_in_history", False)
         for msg in history:
-            if msg.role not in ('echo', 'note', 'status'):
+            if msg.role not in ("echo", "note", "status"):
                 content = msg.content
                 # Optionally include thinking content in history (disabled by default)
                 if include_thinking and msg.thinking:
                     content = f"<thinking>\n{msg.thinking}\n</thinking>\n\n{content}"
-                messages_payload.append({
-                    "role": msg.role,
-                    "content": content
-                })
+                messages_payload.append({"role": msg.role, "content": content})
         messages_payload.append({"role": "user", "content": new_user_message})
 
         # Build tools array from enabled tool definitions
         tools_payload = []
         for tool_name, tool_data in convo.tool_definitions.items():
-            if not tool_data.get('enabled', True):
+            if not tool_data.get("enabled", True):
                 continue
 
-            schema = tool_data.get('schema', {})
+            schema = tool_data.get("schema", {})
             if not schema:
                 logger.warning(f"Tool '{tool_name}' has empty schema, skipping")
                 continue
 
-            func_name = schema.get('name', tool_name)
+            func_name = schema.get("name", tool_name)
             if not func_name:
                 logger.warning(f"Tool '{tool_name}' has no name in schema, skipping")
                 continue
 
-            logger.debug(f"Processing tool '{tool_name}', schema keys: {list(schema.keys())}")
+            logger.debug(
+                f"Processing tool '{tool_name}', schema keys: {list(schema.keys())}"
+            )
 
             # Support both OpenAI format ('parameters') and Anthropic/MCP format ('input_schema')
-            parameters = schema.get('parameters') or schema.get('input_schema') or {"type": "object", "properties": {}}
+            parameters = (
+                schema.get("parameters")
+                or schema.get("input_schema")
+                or {"type": "object", "properties": {}}
+            )
 
             # Responses API uses flat format: {type, name, description, parameters}
             # Chat Completions API uses nested format: {type: "function", function: {name, description, parameters}}
@@ -200,17 +206,17 @@ class OpenAIChatClient:
                 tool_def = {
                     "type": "function",
                     "name": func_name,
-                    "description": schema.get('description', ''),
-                    "parameters": parameters
+                    "description": schema.get("description", ""),
+                    "parameters": parameters,
                 }
             else:
                 tool_def = {
                     "type": "function",
                     "function": {
                         "name": func_name,
-                        "description": schema.get('description', ''),
-                        "parameters": parameters
-                    }
+                        "description": schema.get("description", ""),
+                        "parameters": parameters,
+                    },
                 }
             logger.debug(f"Built tool_def for '{tool_name}': {tool_def}")
             tools_payload.append(tool_def)
@@ -227,7 +233,9 @@ class OpenAIChatClient:
                 payload["reasoning"] = {"effort": convo.reasoning_level}
             if tools_payload:
                 payload["tools"] = tools_payload
-                logger.debug(f"Adding {len(tools_payload)} tools to Responses API payload")
+                logger.debug(
+                    f"Adding {len(tools_payload)} tools to Responses API payload"
+                )
                 logger.debug(f"Tools payload: {json.dumps(tools_payload, indent=2)}")
             url = self._build_url("/v1/responses")
         else:
@@ -279,7 +287,9 @@ class OpenAIChatClient:
 
         # Log top-level keys to help debug reasoning extraction
         if logger.isEnabledFor(logging.DEBUG):
-            interesting_keys = [k for k in data.keys() if k not in ('id', 'created', 'object')]
+            interesting_keys = [
+                k for k in data.keys() if k not in ("id", "created", "object")
+            ]
             if interesting_keys:
                 logger.debug("Responses API payload keys: %s", interesting_keys)
 
@@ -287,7 +297,11 @@ class OpenAIChatClient:
         reasoning_obj = data.get("reasoning")
         if isinstance(reasoning_obj, dict):
             summary_value = reasoning_obj.get("summary")
-            logger.debug("Found reasoning obj: keys=%s, summary=%r", list(reasoning_obj.keys()), summary_value[:100] if summary_value else summary_value)
+            logger.debug(
+                "Found reasoning obj: keys=%s, summary=%r",
+                list(reasoning_obj.keys()),
+                summary_value[:100] if summary_value else summary_value,
+            )
             if summary_value:
                 reasoning = summary_value
                 logger.debug("Extracted reasoning summary: %d chars", len(reasoning))
@@ -306,27 +320,35 @@ class OpenAIChatClient:
         output_data = data.get("output")
         if output_data is not None:
             # Handle both list and direct dict formats
-            output_items = output_data if isinstance(output_data, list) else [output_data]
+            output_items = (
+                output_data if isinstance(output_data, list) else [output_data]
+            )
             for i, item in enumerate(output_items):
                 if isinstance(item, dict):
-                    item_type = item.get('type')
+                    item_type = item.get("type")
 
                     # Handle text/message items
-                    if item_type in ('text', 'message'):
-                        text_val = item.get('text')
+                    if item_type in ("text", "message"):
+                        text_val = item.get("text")
                         if isinstance(text_val, str) and text_val:
                             text_parts.append(text_val)
 
                     # Handle function/tool call items - format as text for display
-                    elif item_type in ('function', 'function_call', 'tool_call'):
-                        name = item.get('name')
-                        args = item.get('arguments')
+                    elif item_type in ("function", "function_call", "tool_call"):
+                        name = item.get("name")
+                        args = item.get("arguments")
                         if name:
                             tool_call_text = f"[Calling tool: {name}"
                             if args:
                                 try:
-                                    args_dict = json.loads(args) if isinstance(args, str) else args
-                                    tool_call_text += f" with arguments: {json.dumps(args_dict)}"
+                                    args_dict = (
+                                        json.loads(args)
+                                        if isinstance(args, str)
+                                        else args
+                                    )
+                                    tool_call_text += (
+                                        f" with arguments: {json.dumps(args_dict)}"
+                                    )
                                 except Exception:
                                     tool_call_text += f" with arguments: {args}"
                             tool_call_text += "]"
@@ -387,17 +409,23 @@ class OpenAIChatClient:
             pass
         return err
 
-    def _log_response_metadata(self, resp: requests.Response, data: dict, usage: dict) -> None:
+    def _log_response_metadata(
+        self, resp: requests.Response, data: dict, usage: dict
+    ) -> None:
         """Log response metadata without message content."""
         # Filter interesting headers (rate limits, request IDs, timing)
-        headers = getattr(resp, 'headers', None) or {}
+        headers = getattr(resp, "headers", None) or {}
         interesting_headers = {
-            k: v for k, v in headers.items()
-            if any(x in k.lower() for x in ['x-request', 'x-ratelimit', 'openai', 'cf-ray', 'x-envoy'])
+            k: v
+            for k, v in headers.items()
+            if any(
+                x in k.lower()
+                for x in ["x-request", "x-ratelimit", "openai", "cf-ray", "x-envoy"]
+            )
         }
         # Build metadata dict excluding actual content
         metadata = {
-            "status": getattr(resp, 'status_code', None),
+            "status": getattr(resp, "status_code", None),
             "model": data.get("model"),
             "id": data.get("id"),
             "created": data.get("created"),
@@ -410,7 +438,9 @@ class OpenAIChatClient:
         logger.debug("Response metadata: %s", metadata)
 
     def _chat_single(self, url: str, payload: dict, convo: Conversation) -> str:
-        resp = self._post_with_temperature_retry(url, payload, stream=False, convo=convo)
+        resp = self._post_with_temperature_retry(
+            url, payload, stream=False, convo=convo
+        )
         data = resp.json()
         thinking_content = None
         if "choices" in data and data["choices"]:
@@ -430,8 +460,14 @@ class OpenAIChatClient:
                             tool_call_text = f"[Calling tool: {name}"
                             if args:
                                 try:
-                                    args_dict = json.loads(args) if isinstance(args, str) else args
-                                    tool_call_text += f" with arguments: {json.dumps(args_dict)}"
+                                    args_dict = (
+                                        json.loads(args)
+                                        if isinstance(args, str)
+                                        else args
+                                    )
+                                    tool_call_text += (
+                                        f" with arguments: {json.dumps(args_dict)}"
+                                    )
                                 except Exception:
                                     tool_call_text += f" with arguments: {args}"
                             tool_call_text += "]"
@@ -442,13 +478,19 @@ class OpenAIChatClient:
                     content = formatted_calls + ("\n" + content if content else "")
 
             # Capture reasoning content - some providers use 'reasoning_content', others use 'reasoning'
-            reasoning_content = message.get("reasoning_content") or message.get("reasoning")
+            reasoning_content = message.get("reasoning_content") or message.get(
+                "reasoning"
+            )
             if reasoning_content:
                 thinking_content = reasoning_content
-                logger.debug("Captured %d chars of thinking content", len(reasoning_content))
+                logger.debug(
+                    "Captured %d chars of thinking content", len(reasoning_content)
+                )
             # Log message keys when content is empty (helps debug)
             if not content:
-                logger.warning("Empty content in response. Message keys: %s", list(message.keys()))
+                logger.warning(
+                    "Empty content in response. Message keys: %s", list(message.keys())
+                )
                 logger.debug("Full message structure: %s", message)
             usage = data.get("usage", {})
         else:
@@ -456,7 +498,10 @@ class OpenAIChatClient:
             content, responses_reasoning = self._extract_responses_text(data)
             if responses_reasoning and not thinking_content:
                 thinking_content = responses_reasoning
-                logger.debug("Captured %d chars of reasoning from Responses API", len(responses_reasoning))
+                logger.debug(
+                    "Captured %d chars of reasoning from Responses API",
+                    len(responses_reasoning),
+                )
             usage = data.get("usage", {})
 
         self._log_response_metadata(resp, data, usage)
@@ -469,32 +514,43 @@ class OpenAIChatClient:
             content, think_tag_content = self._extract_think_tags(content)
             if think_tag_content:
                 thinking_content = think_tag_content
-                logger.debug("Extracted %d chars of thinking from <think> tags", len(think_tag_content))
+                logger.debug(
+                    "Extracted %d chars of thinking from <think> tags",
+                    len(think_tag_content),
+                )
 
         # Update conversation
-        convo.messages.append(Message(role='assistant', content=content, thinking=thinking_content))
+        convo.messages.append(
+            Message(role="assistant", content=content, thinking=thinking_content)
+        )
         # Chat Completions API uses prompt_tokens/completion_tokens
         # Responses API uses input_tokens/output_tokens
         convo.tokens_in += usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0)
-        convo.tokens_out += usage.get("completion_tokens", 0) or usage.get("output_tokens", 0)
+        convo.tokens_out += usage.get("completion_tokens", 0) or usage.get(
+            "output_tokens", 0
+        )
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
-        context_length = model_cfg.context or get_default_context_limit(convo.model_name)
+        context_length = model_cfg.context or get_default_context_limit(
+            convo.model_name
+        )
         if context_length:
             convo.context_length_configured = context_length
             convo.context_length_used = convo.tokens_in
 
         return content
 
-    def _chat_stream(self, url: str, payload: dict, convo: Conversation, on_chunk=None) -> str:
+    def _chat_stream(
+        self, url: str, payload: dict, convo: Conversation, on_chunk=None
+    ) -> str:
         resp = self._post_with_temperature_retry(
             url,
             payload,
             stream=bool(payload.get("stream", False)),
             convo=convo,
         )
-        assistant_msg = Message(role='assistant', content="")
+        assistant_msg = Message(role="assistant", content="")
         convo.messages.append(assistant_msg)
 
         last_data = None
@@ -507,7 +563,7 @@ class OpenAIChatClient:
             if not line:
                 continue
             if line.startswith(b"data: "):
-                line = line[len(b"data: "):]
+                line = line[len(b"data: ") :]
             if line == b"[DONE]":
                 break
             try:
@@ -527,7 +583,9 @@ class OpenAIChatClient:
                 delta = data["choices"][0].get("delta", {})
                 content_piece = delta.get("content", "")
                 # Capture reasoning content - some providers use 'reasoning_content', others use 'reasoning'
-                reasoning_piece = delta.get("reasoning_content") or delta.get("reasoning") or ""
+                reasoning_piece = (
+                    delta.get("reasoning_content") or delta.get("reasoning") or ""
+                )
                 if reasoning_piece:
                     thinking_content += reasoning_piece
                     # Update message thinking in real-time for streaming display
@@ -544,15 +602,26 @@ class OpenAIChatClient:
                     for tc_delta in tool_calls_delta:
                         idx = tc_delta.get("index", 0)
                         if idx not in tool_calls_buffer:
-                            tool_calls_buffer[idx] = {"name": "", "arguments": "", "id": ""}
+                            tool_calls_buffer[idx] = {
+                                "name": "",
+                                "arguments": "",
+                                "id": "",
+                            }
 
                         # Update name if present
                         if "function" in tc_delta and tc_delta["function"].get("name"):
-                            tool_calls_buffer[idx]["name"] = tc_delta["function"]["name"]
+                            tool_calls_buffer[idx]["name"] = tc_delta["function"][
+                                "name"
+                            ]
 
                         # Accumulate arguments
-                        if "function" in tc_delta and "arguments" in tc_delta["function"]:
-                            tool_calls_buffer[idx]["arguments"] += tc_delta["function"]["arguments"]
+                        if (
+                            "function" in tc_delta
+                            and "arguments" in tc_delta["function"]
+                        ):
+                            tool_calls_buffer[idx]["arguments"] += tc_delta["function"][
+                                "arguments"
+                            ]
 
                         # Update ID if present
                         if "id" in tc_delta:
@@ -562,9 +631,19 @@ class OpenAIChatClient:
                 if delta and logger.isEnabledFor(logging.DEBUG):
                     delta_keys = list(delta.keys())
                     # Log full delta if it has unexpected keys (helps identify new thinking formats)
-                    unexpected = set(delta_keys) - {'role', 'content', 'reasoning_content', 'reasoning', 'tool_calls'}
+                    unexpected = set(delta_keys) - {
+                        "role",
+                        "content",
+                        "reasoning_content",
+                        "reasoning",
+                        "tool_calls",
+                    }
                     if unexpected:
-                        logger.debug("Stream delta with unexpected keys %s: %s", unexpected, delta)
+                        logger.debug(
+                            "Stream delta with unexpected keys %s: %s",
+                            unexpected,
+                            delta,
+                        )
                     elif delta_keys:
                         logger.debug("Stream delta keys: %s", delta_keys)
                 usage = data.get("usage") or {}
@@ -596,8 +675,12 @@ class OpenAIChatClient:
         if not usage_added and last_data:
             usage = last_data.get("usage", {})
             # Handle both Chat Completions and Responses API token keys
-            total_prompt += usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0)
-            total_completion += usage.get("completion_tokens", 0) or usage.get("output_tokens", 0)
+            total_prompt += usage.get("prompt_tokens", 0) or usage.get(
+                "input_tokens", 0
+            )
+            total_completion += usage.get("completion_tokens", 0) or usage.get(
+                "output_tokens", 0
+            )
 
         # Format accumulated tool calls and prepend to content
         if tool_calls_buffer:
@@ -611,27 +694,36 @@ class OpenAIChatClient:
                     if args:
                         try:
                             args_dict = json.loads(args)
-                            tool_call_text += f" with arguments: {json.dumps(args_dict)}"
+                            tool_call_text += (
+                                f" with arguments: {json.dumps(args_dict)}"
+                            )
                         except Exception:
                             tool_call_text += f" with arguments: {args}"
                     tool_call_text += "]"
                     tool_call_texts.append(tool_call_text)
             if tool_call_texts:
                 formatted_calls = "\n".join(tool_call_texts)
-                assistant_msg.content = formatted_calls + ("\n" + assistant_msg.content if assistant_msg.content else "")
+                assistant_msg.content = formatted_calls + (
+                    "\n" + assistant_msg.content if assistant_msg.content else ""
+                )
 
         convo.tokens_in += total_prompt
         convo.tokens_out += total_completion
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
-        context_length = model_cfg.context or get_default_context_limit(convo.model_name)
+        context_length = model_cfg.context or get_default_context_limit(
+            convo.model_name
+        )
         if context_length:
             convo.context_length_configured = context_length
             convo.context_length_used = convo.tokens_in
 
         # Log response metadata from streaming (use last_data for model/id info)
-        final_usage = {"prompt_tokens": total_prompt, "completion_tokens": total_completion}
+        final_usage = {
+            "prompt_tokens": total_prompt,
+            "completion_tokens": total_completion,
+        }
         self._log_response_metadata(resp, last_data or {}, final_usage)
 
         # Strip any leaked stop tokens from final content
@@ -640,37 +732,60 @@ class OpenAIChatClient:
         # Extract <think>...</think> tags (DeepSeek R1 format) if no reasoning_content
         if not thinking_content:
             original_content = assistant_msg.content
-            assistant_msg.content, think_tag_content = self._extract_think_tags(assistant_msg.content)
+            assistant_msg.content, think_tag_content = self._extract_think_tags(
+                assistant_msg.content
+            )
             if think_tag_content:
                 thinking_content = think_tag_content
-                logger.debug("Extracted %d chars of thinking from <think> tags", len(think_tag_content))
-                logger.debug("Content after think extraction: %d chars", len(assistant_msg.content))
+                logger.debug(
+                    "Extracted %d chars of thinking from <think> tags",
+                    len(think_tag_content),
+                )
+                logger.debug(
+                    "Content after think extraction: %d chars",
+                    len(assistant_msg.content),
+                )
                 if not assistant_msg.content:
-                    logger.warning("Content is empty after <think> extraction. Original had %d chars", len(original_content))
+                    logger.warning(
+                        "Content is empty after <think> extraction. Original had %d chars",
+                        len(original_content),
+                    )
 
         # Set thinking content if captured
         if thinking_content:
             assistant_msg.thinking = thinking_content
             logger.debug("Captured %d chars of thinking content", len(thinking_content))
-            logger.debug("Message thinking attr after set: %s (msg id: %s)",
-                        len(assistant_msg.thinking) if assistant_msg.thinking else "None",
-                        id(assistant_msg))
-            logger.debug("convo.messages[-1] thinking: %s (msg id: %s)",
-                        len(convo.messages[-1].thinking) if convo.messages[-1].thinking else "None",
-                        id(convo.messages[-1]))
+            logger.debug(
+                "Message thinking attr after set: %s (msg id: %s)",
+                len(assistant_msg.thinking) if assistant_msg.thinking else "None",
+                id(assistant_msg),
+            )
+            logger.debug(
+                "convo.messages[-1] thinking: %s (msg id: %s)",
+                len(convo.messages[-1].thinking)
+                if convo.messages[-1].thinking
+                else "None",
+                id(convo.messages[-1]),
+            )
 
         # Warn if both content and thinking are empty
         if not assistant_msg.content and not thinking_content:
             logger.warning("Both content and thinking are empty after processing")
 
         # Log first 200 chars of content to help identify thinking markers
-        logger.debug("Final content length: %d chars, starts with: %r",
-                    len(assistant_msg.content),
-                    assistant_msg.content[:200] if len(assistant_msg.content) > 200 else assistant_msg.content)
+        logger.debug(
+            "Final content length: %d chars, starts with: %r",
+            len(assistant_msg.content),
+            assistant_msg.content[:200]
+            if len(assistant_msg.content) > 200
+            else assistant_msg.content,
+        )
 
         return assistant_msg.content
 
-    def _post_with_temperature_retry(self, url: str, payload: dict, stream: bool, convo: Conversation | None) -> requests.Response:
+    def _post_with_temperature_retry(
+        self, url: str, payload: dict, stream: bool, convo: Conversation | None
+    ) -> requests.Response:
         """Post chat payload; retry once without temperature if model rejects it."""
         timeout = getattr(self.config, "timeout", None) or self.timeout
         resp = None
@@ -688,7 +803,9 @@ class OpenAIChatClient:
             )
             send_payload = dict(payload)
             send_payload.pop("_convo_ref", None)
-            resp = self.session.post(url, json=send_payload, timeout=timeout, stream=stream)
+            resp = self.session.post(
+                url, json=send_payload, timeout=timeout, stream=stream
+            )
             resp.raise_for_status()
             return resp
         except requests.Timeout as e:
@@ -706,7 +823,10 @@ class OpenAIChatClient:
             if resp is not None and self._is_temperature_error(resp):
                 payload_no_temp = dict(payload)
                 payload_no_temp.pop("temperature", None)
-                logger.info("Retrying without temperature for model %s due to temperature error", payload.get("model"))
+                logger.info(
+                    "Retrying without temperature for model %s due to temperature error",
+                    payload.get("model"),
+                )
                 logger.debug(
                     "POST %s model=%s stream=%s messages=%s reasoning=%s temp=%s (retry sans temp)",
                     url,
@@ -716,7 +836,9 @@ class OpenAIChatClient:
                     payload_no_temp.get("reasoning"),
                     payload_no_temp.get("temperature"),
                 )
-                resp = self.session.post(url, json=payload_no_temp, timeout=timeout, stream=stream)
+                resp = self.session.post(
+                    url, json=payload_no_temp, timeout=timeout, stream=stream
+                )
                 resp.raise_for_status()
                 return resp
             raise self._http_error_with_body(resp, e)

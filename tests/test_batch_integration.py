@@ -28,58 +28,96 @@ class BatchModeIntegrationTests(unittest.TestCase):
         # Commands that should work in batch mode (non-interactive)
         batch_compatible_commands = {
             # Core commands
-            'new', 'model', 'temp', 'timeout', 'stream', 'prompt', 'reason',
-
+            "new",
+            "model",
+            "temp",
+            "timeout",
+            "stream",
+            "prompt",
+            "reason",
             # Assertions
-            'assert', 'assert-not', 'assert-output', 'assert-output-not', 'assert-json',
-
+            "assert",
+            "assert-not",
+            "assert-output",
+            "assert-output-not",
+            "assert-json",
             # File operations
-            'file', 'folder', 'unfolder', 'files', 'unfile', 'export',
-            'import', 'save',
-
+            "file",
+            "folder",
+            "unfolder",
+            "files",
+            "unfile",
+            "export",
+            "import",
+            "save",
             # Conversation management
-            'send', 'undo', 'retry', 'append', 'summarize',
-
+            "send",
+            "undo",
+            "retry",
+            "append",
+            "summarize",
             # Metadata
-            'tag', 'tags', 'untag', 'note', 'bookmark', 'goto',
-
+            "tag",
+            "tags",
+            "untag",
+            "note",
+            "bookmark",
+            "goto",
             # Tool calling
-            'tool',
-
+            "tool",
             # Queries
-            'chats', 'history', 'tokens', 'usage', 'models', 'keys',
-
+            "chats",
+            "history",
+            "tokens",
+            "usage",
+            "models",
+            "keys",
             # Utility
-            'echo', 'sleep', 'help', 'examples',
-
+            "echo",
+            "sleep",
+            "help",
+            "examples",
             # Variables
-            'set', 'unset', 'vars',
-
+            "set",
+            "unset",
+            "vars",
             # Control flow
-            'include', 'exit',
-
+            "include",
+            "exit",
             # Presets and profiles
-            'preset', 'profile',
-
+            "preset",
+            "profile",
             # Advanced
-            'template', 'alias', 'log-level', 'thinking',
-
+            "template",
+            "alias",
+            "log-level",
+            "thinking",
             # Display
-            'tail', 'cat',
-
+            "tail",
+            "cat",
             # Conversation switching
-            'open',
+            "open",
         }
 
         # Commands that are TUI-only (interactive/UI-specific) - should NOT be in batch mode
         tui_only_commands = {
-            'archive', 'branch', 'category', 'clear', 'del', 'description',
-            'import-chatgpt', 'rename', 'role', 'run', 'search',
-            'think-history', 'unarchive',
+            "archive",
+            "branch",
+            "category",
+            "clear",
+            "del",
+            "description",
+            "import-chatgpt",
+            "rename",
+            "role",
+            "run",
+            "search",
+            "think-history",
+            "unarchive",
         }
 
         # Read handle_batch_command to find supported commands
-        main_py = Path(__file__).parent.parent / 'scriptchat' / '__main__.py'
+        main_py = Path(__file__).parent.parent / "scriptchat" / "__main__.py"
         content = main_py.read_text()
 
         # Extract commands from handle_batch_command
@@ -107,15 +145,17 @@ class BatchModeIntegrationTests(unittest.TestCase):
             for cmd in sorted(missing):
                 error_msg.append(f"  - /{cmd}")
 
-            error_msg.extend([
-                "",
-                "To fix, add to scriptchat/__main__.py handle_batch_command():",
-                "  1. Add explicit handler: if command == 'cmd': ...",
-                "  2. Or add to catch-all tuple: if command in (..., 'cmd', ...): ...",
-                "",
-            ])
+            error_msg.extend(
+                [
+                    "",
+                    "To fix, add to scriptchat/__main__.py handle_batch_command():",
+                    "  1. Add explicit handler: if command == 'cmd': ...",
+                    "  2. Or add to catch-all tuple: if command in (..., 'cmd', ...): ...",
+                    "",
+                ]
+            )
 
-            self.fail('\n'.join(error_msg))
+            self.fail("\n".join(error_msg))
 
         # Verify TUI-only commands are NOT in batch handlers (would be a mistake)
         unexpected = tui_only_commands & batch_handlers
@@ -127,12 +167,12 @@ class BatchModeIntegrationTests(unittest.TestCase):
             for cmd in sorted(unexpected):
                 error_msg.append(f"  - /{cmd}")
 
-            self.fail('\n'.join(error_msg))
+            self.fail("\n".join(error_msg))
 
     def test_batch_mode_error_message_lists_all_commands(self):
         """Verify the batch mode error message lists all supported commands."""
 
-        main_py = Path(__file__).parent.parent / 'scriptchat' / '__main__.py'
+        main_py = Path(__file__).parent.parent / "scriptchat" / "__main__.py"
         content = main_py.read_text()
 
         # Extract commands from handle_batch_command
@@ -150,11 +190,13 @@ class BatchModeIntegrationTests(unittest.TestCase):
 
         # Find the error message that lists supported commands
         error_match = re.search(r'Supported commands: ([^\n"]+)', content)
-        self.assertIsNotNone(error_match, "Could not find 'Supported commands:' error message")
+        self.assertIsNotNone(
+            error_match, "Could not find 'Supported commands:' error message"
+        )
 
         error_commands_str = error_match.group(1)
         error_commands = set()
-        for cmd in re.findall(r'/([a-z-]+)', error_commands_str):
+        for cmd in re.findall(r"/([a-z-]+)", error_commands_str):
             error_commands.add(cmd)
 
         # Check if all batch handlers are in the error message
@@ -167,13 +209,15 @@ class BatchModeIntegrationTests(unittest.TestCase):
             for cmd in sorted(missing_from_error):
                 error_msg.append(f"  - /{cmd}")
 
-            error_msg.extend([
-                "",
-                "Update the error message in handle_batch_command() to include these commands.",
-                "",
-            ])
+            error_msg.extend(
+                [
+                    "",
+                    "Update the error message in handle_batch_command() to include these commands.",
+                    "",
+                ]
+            )
 
-            self.fail('\n'.join(error_msg))
+            self.fail("\n".join(error_msg))
 
         # Check if error message has commands that aren't in handlers
         extra_in_error = error_commands - batch_handlers
@@ -185,14 +229,16 @@ class BatchModeIntegrationTests(unittest.TestCase):
             for cmd in sorted(extra_in_error):
                 error_msg.append(f"  - /{cmd}")
 
-            error_msg.extend([
-                "",
-                "Either add handlers for these commands or remove them from the error message.",
-                "",
-            ])
+            error_msg.extend(
+                [
+                    "",
+                    "Either add handlers for these commands or remove them from the error message.",
+                    "",
+                ]
+            )
 
-            self.fail('\n'.join(error_msg))
+            self.fail("\n".join(error_msg))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

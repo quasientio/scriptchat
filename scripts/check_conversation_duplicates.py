@@ -19,10 +19,10 @@ def get_active_conversations(root: Path) -> set[str]:
 
     for item in root.iterdir():
         # Skip hidden directories and files
-        if item.name.startswith('.'):
+        if item.name.startswith("."):
             continue
         # Skip the archive.zip file itself
-        if item.name == 'archive.zip':
+        if item.name == "archive.zip":
             continue
         # Only include directories
         if item.is_dir():
@@ -39,12 +39,12 @@ def get_archived_conversations(root: Path) -> set[str]:
     if not archive_path.exists():
         return archived
 
-    with zipfile.ZipFile(archive_path, 'r') as zf:
+    with zipfile.ZipFile(archive_path, "r") as zf:
         # Each conversation is stored as "<id>/..." in the zip
         # Extract unique conversation IDs from paths
         for name in zf.namelist():
             # Split path and get first component (conversation ID)
-            parts = name.split('/')
+            parts = name.split("/")
             if parts and parts[0]:
                 archived.add(parts[0])
 

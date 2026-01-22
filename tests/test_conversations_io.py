@@ -55,12 +55,16 @@ class ConversationIoTests(unittest.TestCase):
                 tokens_out=0,
             )
 
-            saved = save_conversation(root, convo, save_name="greeting", system_prompt=convo.system_prompt)
+            saved = save_conversation(
+                root, convo, save_name="greeting", system_prompt=convo.system_prompt
+            )
             loaded = load_conversation(root, saved.id)
 
             self.assertEqual(loaded.id, saved.id)
             self.assertEqual(loaded.system_prompt, "be concise")
-            self.assertEqual([m.role for m in loaded.messages], ["system", "user", "assistant"])
+            self.assertEqual(
+                [m.role for m in loaded.messages], ["system", "user", "assistant"]
+            )
             self.assertEqual([m.content for m in loaded.messages[1:]], ["hi", "hello"])
 
     def test_branch_creates_copy_with_new_id(self):
@@ -116,7 +120,10 @@ class ConversationIoTests(unittest.TestCase):
             (root / "202401011000_model_b").mkdir()
 
             summaries = list_conversations(root)
-            self.assertEqual([s.dir_name for s in summaries], ["202401011000_model_b", "202401010900_model_a"])
+            self.assertEqual(
+                [s.dir_name for s in summaries],
+                ["202401011000_model_b", "202401010900_model_a"],
+            )
 
     def test_list_conversations_sorts_by_last_modified(self):
         """Test that conversations are sorted by last_modified, not creation date."""
@@ -127,35 +134,50 @@ class ConversationIoTests(unittest.TestCase):
             # conv_a: created first (2024-01-01 09:00), modified last (2024-01-03)
             conv_a = root / "202401010900_model_a"
             conv_a.mkdir()
-            (conv_a / "meta.json").write_text(json.dumps({
-                "model": "model",
-                "provider_id": "ollama",
-                "temperature": 0.7,
-                "created_at": "2024-01-01T09:00:00",
-                "last_modified": "2024-01-03T12:00:00"
-            }), encoding="utf-8")
+            (conv_a / "meta.json").write_text(
+                json.dumps(
+                    {
+                        "model": "model",
+                        "provider_id": "ollama",
+                        "temperature": 0.7,
+                        "created_at": "2024-01-01T09:00:00",
+                        "last_modified": "2024-01-03T12:00:00",
+                    }
+                ),
+                encoding="utf-8",
+            )
 
             # conv_b: created second (2024-01-01 10:00), modified first (2024-01-01)
             conv_b = root / "202401011000_model_b"
             conv_b.mkdir()
-            (conv_b / "meta.json").write_text(json.dumps({
-                "model": "model",
-                "provider_id": "ollama",
-                "temperature": 0.7,
-                "created_at": "2024-01-01T10:00:00",
-                "last_modified": "2024-01-01T11:00:00"
-            }), encoding="utf-8")
+            (conv_b / "meta.json").write_text(
+                json.dumps(
+                    {
+                        "model": "model",
+                        "provider_id": "ollama",
+                        "temperature": 0.7,
+                        "created_at": "2024-01-01T10:00:00",
+                        "last_modified": "2024-01-01T11:00:00",
+                    }
+                ),
+                encoding="utf-8",
+            )
 
             # conv_c: created last (2024-01-01 11:00), modified second (2024-01-02)
             conv_c = root / "202401011100_model_c"
             conv_c.mkdir()
-            (conv_c / "meta.json").write_text(json.dumps({
-                "model": "model",
-                "provider_id": "ollama",
-                "temperature": 0.7,
-                "created_at": "2024-01-01T11:00:00",
-                "last_modified": "2024-01-02T08:00:00"
-            }), encoding="utf-8")
+            (conv_c / "meta.json").write_text(
+                json.dumps(
+                    {
+                        "model": "model",
+                        "provider_id": "ollama",
+                        "temperature": 0.7,
+                        "created_at": "2024-01-01T11:00:00",
+                        "last_modified": "2024-01-02T08:00:00",
+                    }
+                ),
+                encoding="utf-8",
+            )
 
             summaries = list_conversations(root)
 
@@ -163,7 +185,11 @@ class ConversationIoTests(unittest.TestCase):
             # conv_a (2024-01-03), conv_c (2024-01-02), conv_b (2024-01-01)
             self.assertEqual(
                 [s.dir_name for s in summaries],
-                ["202401010900_model_a", "202401011100_model_c", "202401011000_model_b"]
+                [
+                    "202401010900_model_a",
+                    "202401011100_model_c",
+                    "202401011000_model_b",
+                ],
             )
 
     def test_load_conversation_handles_old_file_references_format(self):
@@ -184,7 +210,7 @@ class ConversationIoTests(unittest.TestCase):
                 "temperature": 0.7,
                 "file_references": {
                     "test.txt": str(test_file)  # Old format: just string path
-                }
+                },
             }
             (conv_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
@@ -309,10 +335,14 @@ class ConversationIoTests(unittest.TestCase):
             # Verify parent chain
             self.assertIsNone(root_convo.parent_id)
             self.assertEqual(branch1.parent_id, root_convo.id)
-            self.assertEqual(branch2.parent_id, branch1.id)  # Parent is branch1, not root
+            self.assertEqual(
+                branch2.parent_id, branch1.id
+            )  # Parent is branch1, not root
 
             # Verify branch2 has all messages from branch1
-            self.assertEqual(len(branch2.messages), 3)  # root msg + root reply + branch1 msg
+            self.assertEqual(
+                len(branch2.messages), 3
+            )  # root msg + root reply + branch1 msg
 
             # Verify loaded conversations maintain parent chain
             loaded_branch2 = load_conversation(root, branch2.id)
@@ -342,7 +372,7 @@ class ChatGptImportTests(unittest.TestCase):
         """Extract text from dict parts (multimodal)."""
         content = {
             "content_type": "multimodal_text",
-            "parts": [{"text": "Caption for image"}]
+            "parts": [{"text": "Caption for image"}],
         }
         result = _extract_chatgpt_content(content)
         self.assertEqual(result, "Caption for image")
@@ -350,25 +380,30 @@ class ChatGptImportTests(unittest.TestCase):
     def test_walk_chatgpt_messages_simple(self):
         """Walk a simple linear conversation."""
         mapping = {
-            "root": {"id": "root", "message": None, "parent": None, "children": ["msg1"]},
+            "root": {
+                "id": "root",
+                "message": None,
+                "parent": None,
+                "children": ["msg1"],
+            },
             "msg1": {
                 "id": "msg1",
                 "message": {
                     "author": {"role": "user"},
-                    "content": {"content_type": "text", "parts": ["Hello"]}
+                    "content": {"content_type": "text", "parts": ["Hello"]},
                 },
                 "parent": "root",
-                "children": ["msg2"]
+                "children": ["msg2"],
             },
             "msg2": {
                 "id": "msg2",
                 "message": {
                     "author": {"role": "assistant"},
-                    "content": {"content_type": "text", "parts": ["Hi there!"]}
+                    "content": {"content_type": "text", "parts": ["Hi there!"]},
                 },
                 "parent": "msg1",
-                "children": []
-            }
+                "children": [],
+            },
         }
         messages = _walk_chatgpt_messages(mapping, "msg2")
         self.assertEqual(len(messages), 2)
@@ -380,34 +415,42 @@ class ChatGptImportTests(unittest.TestCase):
     def test_walk_chatgpt_messages_skips_tool_role(self):
         """Tool messages should be skipped."""
         mapping = {
-            "root": {"id": "root", "message": None, "parent": None, "children": ["msg1"]},
+            "root": {
+                "id": "root",
+                "message": None,
+                "parent": None,
+                "children": ["msg1"],
+            },
             "msg1": {
                 "id": "msg1",
                 "message": {
                     "author": {"role": "user"},
-                    "content": {"content_type": "text", "parts": ["Search for X"]}
+                    "content": {"content_type": "text", "parts": ["Search for X"]},
                 },
                 "parent": "root",
-                "children": ["msg2"]
+                "children": ["msg2"],
             },
             "msg2": {
                 "id": "msg2",
                 "message": {
                     "author": {"role": "tool"},
-                    "content": {"content_type": "text", "parts": ["Tool result"]}
+                    "content": {"content_type": "text", "parts": ["Tool result"]},
                 },
                 "parent": "msg1",
-                "children": ["msg3"]
+                "children": ["msg3"],
             },
             "msg3": {
                 "id": "msg3",
                 "message": {
                     "author": {"role": "assistant"},
-                    "content": {"content_type": "text", "parts": ["Based on search..."]}
+                    "content": {
+                        "content_type": "text",
+                        "parts": ["Based on search..."],
+                    },
                 },
                 "parent": "msg2",
-                "children": []
-            }
+                "children": [],
+            },
         }
         messages = _walk_chatgpt_messages(mapping, "msg3")
         self.assertEqual(len(messages), 2)  # user and assistant only
@@ -422,26 +465,31 @@ class ChatGptImportTests(unittest.TestCase):
             "create_time": 1234567890.0,
             "current_node": "msg2",
             "mapping": {
-                "root": {"id": "root", "message": None, "parent": None, "children": ["msg1"]},
+                "root": {
+                    "id": "root",
+                    "message": None,
+                    "parent": None,
+                    "children": ["msg1"],
+                },
                 "msg1": {
                     "id": "msg1",
                     "message": {
                         "author": {"role": "user"},
-                        "content": {"content_type": "text", "parts": ["Question?"]}
+                        "content": {"content_type": "text", "parts": ["Question?"]},
                     },
                     "parent": "root",
-                    "children": ["msg2"]
+                    "children": ["msg2"],
                 },
                 "msg2": {
                     "id": "msg2",
                     "message": {
                         "author": {"role": "assistant"},
-                        "content": {"content_type": "text", "parts": ["Answer!"]}
+                        "content": {"content_type": "text", "parts": ["Answer!"]},
                     },
                     "parent": "msg1",
-                    "children": []
-                }
-            }
+                    "children": [],
+                },
+            },
         }
         result = _parse_chatgpt_conversation(data, "openai")
         self.assertIsNotNone(result)
@@ -462,35 +510,43 @@ class ChatGptImportTests(unittest.TestCase):
             "default_model_slug": "gpt-4",
             "current_node": "msg2",
             "mapping": {
-                "root": {"id": "root", "message": None, "parent": None, "children": ["sys"]},
+                "root": {
+                    "id": "root",
+                    "message": None,
+                    "parent": None,
+                    "children": ["sys"],
+                },
                 "sys": {
                     "id": "sys",
                     "message": {
                         "author": {"role": "system"},
-                        "content": {"content_type": "text", "parts": ["You are helpful."]}
+                        "content": {
+                            "content_type": "text",
+                            "parts": ["You are helpful."],
+                        },
                     },
                     "parent": "root",
-                    "children": ["msg1"]
+                    "children": ["msg1"],
                 },
                 "msg1": {
                     "id": "msg1",
                     "message": {
                         "author": {"role": "user"},
-                        "content": {"content_type": "text", "parts": ["Hi"]}
+                        "content": {"content_type": "text", "parts": ["Hi"]},
                     },
                     "parent": "sys",
-                    "children": ["msg2"]
+                    "children": ["msg2"],
                 },
                 "msg2": {
                     "id": "msg2",
                     "message": {
                         "author": {"role": "assistant"},
-                        "content": {"content_type": "text", "parts": ["Hello!"]}
+                        "content": {"content_type": "text", "parts": ["Hello!"]},
                     },
                     "parent": "msg1",
-                    "children": []
-                }
-            }
+                    "children": [],
+                },
+            },
         }
         result = _parse_chatgpt_conversation(data, "openai")
         convo, timestamp = result
@@ -500,40 +556,48 @@ class ChatGptImportTests(unittest.TestCase):
     def test_import_chatgpt_export_zip(self):
         """Test importing from a ZIP file."""
         import zipfile
+
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
 
             # Create a mock ChatGPT export ZIP
             zip_path = root / "export.zip"
-            conversations_data = [{
-                "title": "Test Chat",
-                "default_model_slug": "gpt-4",
-                "current_node": "msg2",
-                "mapping": {
-                    "root": {"id": "root", "message": None, "parent": None, "children": ["msg1"]},
-                    "msg1": {
-                        "id": "msg1",
-                        "message": {
-                            "author": {"role": "user"},
-                            "content": {"content_type": "text", "parts": ["Hello"]}
+            conversations_data = [
+                {
+                    "title": "Test Chat",
+                    "default_model_slug": "gpt-4",
+                    "current_node": "msg2",
+                    "mapping": {
+                        "root": {
+                            "id": "root",
+                            "message": None,
+                            "parent": None,
+                            "children": ["msg1"],
                         },
-                        "parent": "root",
-                        "children": ["msg2"]
+                        "msg1": {
+                            "id": "msg1",
+                            "message": {
+                                "author": {"role": "user"},
+                                "content": {"content_type": "text", "parts": ["Hello"]},
+                            },
+                            "parent": "root",
+                            "children": ["msg2"],
+                        },
+                        "msg2": {
+                            "id": "msg2",
+                            "message": {
+                                "author": {"role": "assistant"},
+                                "content": {"content_type": "text", "parts": ["Hi!"]},
+                            },
+                            "parent": "msg1",
+                            "children": [],
+                        },
                     },
-                    "msg2": {
-                        "id": "msg2",
-                        "message": {
-                            "author": {"role": "assistant"},
-                            "content": {"content_type": "text", "parts": ["Hi!"]}
-                        },
-                        "parent": "msg1",
-                        "children": []
-                    }
                 }
-            }]
+            ]
 
-            with zipfile.ZipFile(zip_path, 'w') as zf:
-                zf.writestr('conversations.json', json.dumps(conversations_data))
+            with zipfile.ZipFile(zip_path, "w") as zf:
+                zf.writestr("conversations.json", json.dumps(conversations_data))
 
             # Import
             convos_dir = root / "conversations"
@@ -551,12 +615,13 @@ class ChatGptImportTests(unittest.TestCase):
     def test_import_chatgpt_export_missing_conversations_json(self):
         """Raise error if ZIP doesn't contain conversations.json."""
         import zipfile
+
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             zip_path = root / "bad.zip"
 
-            with zipfile.ZipFile(zip_path, 'w') as zf:
-                zf.writestr('other.json', '{}')
+            with zipfile.ZipFile(zip_path, "w") as zf:
+                zf.writestr("other.json", "{}")
 
             with self.assertRaises(ValueError) as ctx:
                 import_chatgpt_export(zip_path, root, "openai")
@@ -566,6 +631,7 @@ class ChatGptImportTests(unittest.TestCase):
     def test_parse_chatgpt_export_dry_run(self):
         """parse_chatgpt_export returns parsed conversations without saving."""
         import zipfile
+
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
 
@@ -577,57 +643,73 @@ class ChatGptImportTests(unittest.TestCase):
                     "default_model_slug": "gpt-4",
                     "current_node": "msg2",
                     "mapping": {
-                        "root": {"id": "root", "message": None, "parent": None, "children": ["msg1"]},
+                        "root": {
+                            "id": "root",
+                            "message": None,
+                            "parent": None,
+                            "children": ["msg1"],
+                        },
                         "msg1": {
                             "id": "msg1",
                             "message": {
                                 "author": {"role": "user"},
-                                "content": {"content_type": "text", "parts": ["Hello"]}
+                                "content": {"content_type": "text", "parts": ["Hello"]},
                             },
                             "parent": "root",
-                            "children": ["msg2"]
+                            "children": ["msg2"],
                         },
                         "msg2": {
                             "id": "msg2",
                             "message": {
                                 "author": {"role": "assistant"},
-                                "content": {"content_type": "text", "parts": ["Hi!"]}
+                                "content": {"content_type": "text", "parts": ["Hi!"]},
                             },
                             "parent": "msg1",
-                            "children": []
-                        }
-                    }
+                            "children": [],
+                        },
+                    },
                 },
                 {
                     "title": "Second Chat",
                     "default_model_slug": "o3",
                     "current_node": "msg2",
                     "mapping": {
-                        "root": {"id": "root", "message": None, "parent": None, "children": ["msg1"]},
+                        "root": {
+                            "id": "root",
+                            "message": None,
+                            "parent": None,
+                            "children": ["msg1"],
+                        },
                         "msg1": {
                             "id": "msg1",
                             "message": {
                                 "author": {"role": "user"},
-                                "content": {"content_type": "text", "parts": ["Question"]}
+                                "content": {
+                                    "content_type": "text",
+                                    "parts": ["Question"],
+                                },
                             },
                             "parent": "root",
-                            "children": ["msg2"]
+                            "children": ["msg2"],
                         },
                         "msg2": {
                             "id": "msg2",
                             "message": {
                                 "author": {"role": "assistant"},
-                                "content": {"content_type": "text", "parts": ["Answer"]}
+                                "content": {
+                                    "content_type": "text",
+                                    "parts": ["Answer"],
+                                },
                             },
                             "parent": "msg1",
-                            "children": []
-                        }
-                    }
-                }
+                            "children": [],
+                        },
+                    },
+                },
             ]
 
-            with zipfile.ZipFile(zip_path, 'w') as zf:
-                zf.writestr('conversations.json', json.dumps(conversations_data))
+            with zipfile.ZipFile(zip_path, "w") as zf:
+                zf.writestr("conversations.json", json.dumps(conversations_data))
 
             # Parse without saving
             parsed = parse_chatgpt_export(zip_path, "openai")
@@ -648,7 +730,9 @@ class ChatGptImportTests(unittest.TestCase):
 class ArchiveTests(unittest.TestCase):
     """Tests for archive/unarchive functionality."""
 
-    def _create_test_convo(self, root: Path, name: str, tags: dict[str, str] | None = None) -> Conversation:
+    def _create_test_convo(
+        self, root: Path, name: str, tags: dict[str, str] | None = None
+    ) -> Conversation:
         """Helper to create and save a test conversation."""
         convo = Conversation(
             id=None,
@@ -678,8 +762,11 @@ class ArchiveTests(unittest.TestCase):
 
             # Verify conversation is in the zip
             import zipfile
-            with zipfile.ZipFile(root / ARCHIVE_ZIP, 'r') as zf:
-                self.assertTrue(any(name.startswith(f"{convo.id}/") for name in zf.namelist()))
+
+            with zipfile.ZipFile(root / ARCHIVE_ZIP, "r") as zf:
+                self.assertTrue(
+                    any(name.startswith(f"{convo.id}/") for name in zf.namelist())
+                )
 
     def test_archive_conversation_not_found_raises(self):
         """Test archiving non-existent conversation raises FileNotFoundError."""
@@ -714,8 +801,11 @@ class ArchiveTests(unittest.TestCase):
 
             # Verify conversation is removed from zip
             import zipfile
-            with zipfile.ZipFile(root / ARCHIVE_ZIP, 'r') as zf:
-                self.assertFalse(any(name.startswith(f"{dir_name}/") for name in zf.namelist()))
+
+            with zipfile.ZipFile(root / ARCHIVE_ZIP, "r") as zf:
+                self.assertFalse(
+                    any(name.startswith(f"{dir_name}/") for name in zf.namelist())
+                )
 
     def test_unarchive_not_found_raises(self):
         """Test unarchiving non-existent conversation raises FileNotFoundError."""
@@ -816,7 +906,9 @@ class ArchiveTests(unittest.TestCase):
             root = Path(tmpdir)
             convo1 = self._create_test_convo(root, "convo1", tags={"project": "demo"})
             convo2 = self._create_test_convo(root, "convo2", tags={"project": "prod"})
-            convo3 = self._create_test_convo(root, "convo3", tags={"status": "archived"})
+            convo3 = self._create_test_convo(
+                root, "convo3", tags={"status": "archived"}
+            )
 
             summaries = list_conversations(root, tag_filter=("project", "demo"))
             dir_names = [s.dir_name for s in summaries]
@@ -887,12 +979,12 @@ class ArchiveTests(unittest.TestCase):
             convo1 = self._create_test_convo(root, "old-convo")
             # Manually set created_at to 10 days ago
             meta_path = root / convo1.id / "meta.json"
-            with open(meta_path, 'r') as f:
+            with open(meta_path, "r") as f:
                 meta = json.load(f)
             old_date = (datetime.now() - timedelta(days=10)).isoformat()
-            meta['created_at'] = old_date
-            meta['last_modified'] = old_date
-            with open(meta_path, 'w') as f:
+            meta["created_at"] = old_date
+            meta["last_modified"] = old_date
+            with open(meta_path, "w") as f:
                 json.dump(meta, f)
 
             # Small delay to ensure different timestamps
@@ -902,12 +994,12 @@ class ArchiveTests(unittest.TestCase):
             convo2 = self._create_test_convo(root, "new-convo")
             # Set created_at to 2 days ago
             meta_path = root / convo2.id / "meta.json"
-            with open(meta_path, 'r') as f:
+            with open(meta_path, "r") as f:
                 meta = json.load(f)
             recent_date = (datetime.now() - timedelta(days=2)).isoformat()
-            meta['created_at'] = recent_date
-            meta['last_modified'] = recent_date
-            with open(meta_path, 'w') as f:
+            meta["created_at"] = recent_date
+            meta["last_modified"] = recent_date
+            with open(meta_path, "w") as f:
                 json.dump(meta, f)
 
             # Test --since filter (only show conversations from last 5 days)
@@ -967,9 +1059,7 @@ class ArchiveTests(unittest.TestCase):
 
             # Filter by both tag and model - should only match convo1
             summaries = list_conversations(
-                root,
-                tag_filter=("project", "demo"),
-                model_filter="llama3"
+                root, tag_filter=("project", "demo"), model_filter="llama3"
             )
             dir_names = [s.dir_name for s in summaries]
 
@@ -990,6 +1080,7 @@ class ArchiveTests(unittest.TestCase):
     def test_parse_date_filter_relative_today(self):
         """Test parse_date_filter with 'today'."""
         from datetime import datetime
+
         result = parse_date_filter("today")
         self.assertIsNotNone(result)
         today = datetime.now()
@@ -1001,6 +1092,7 @@ class ArchiveTests(unittest.TestCase):
     def test_parse_date_filter_relative_yesterday(self):
         """Test parse_date_filter with 'yesterday'."""
         from datetime import datetime, timedelta
+
         result = parse_date_filter("yesterday")
         self.assertIsNotNone(result)
         yesterday = datetime.now() - timedelta(days=1)
@@ -1012,6 +1104,7 @@ class ArchiveTests(unittest.TestCase):
     def test_parse_date_filter_days_ago(self):
         """Test parse_date_filter with 'Nd' format."""
         from datetime import datetime, timedelta
+
         result = parse_date_filter("7d")
         self.assertIsNotNone(result)
         expected = datetime.now() - timedelta(days=7)

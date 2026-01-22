@@ -133,7 +133,9 @@ class DialogConfirm:
                 total_lines += 1
             else:
                 # Calculate wrapped lines for this paragraph
-                total_lines += max(1, (len(paragraph) + dialog_width - 1) // dialog_width)
+                total_lines += max(
+                    1, (len(paragraph) + dialog_width - 1) // dialog_width
+                )
 
         return max(1, min(total_lines, 10))
 

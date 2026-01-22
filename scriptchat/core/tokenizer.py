@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 # Try to import optional tokenizer libraries
 try:
     import tiktoken
+
     HAS_TIKTOKEN = True
 except ImportError:
     HAS_TIKTOKEN = False
@@ -36,15 +37,17 @@ try:
     import os
     import sys
     import warnings
+
     # Suppress transformers warnings about missing PyTorch/TensorFlow
     os.environ["TRANSFORMERS_VERBOSITY"] = "error"
     os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
     _stderr = sys.stderr
-    sys.stderr = open(os.devnull, 'w')
+    sys.stderr = open(os.devnull, "w")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             import transformers
+
             transformers.logging.set_verbosity_error()
     finally:
         sys.stderr.close()
@@ -102,7 +105,9 @@ def _get_transformers_tokenizer(tokenizer_path_or_name: str):
             local_files_only=True,
         )
     except Exception as e:
-        logger.debug(f"Failed to load transformers tokenizer {tokenizer_path_or_name}: {e}")
+        logger.debug(
+            f"Failed to load transformers tokenizer {tokenizer_path_or_name}: {e}"
+        )
         return None
 
 
@@ -126,9 +131,7 @@ def _get_openai_encoding_name(model_name: str) -> str:
 
 
 def estimate_tokens(
-    text: str,
-    provider_id: Optional[str] = None,
-    model_name: Optional[str] = None
+    text: str, provider_id: Optional[str] = None, model_name: Optional[str] = None
 ) -> tuple[int, str]:
     """Estimate token count for text.
 
@@ -164,7 +167,16 @@ def estimate_tokens(
     # 2. Try tiktoken for OpenAI models (by model name, any provider)
     #    Be specific to avoid false matches like "gpt-oss" (not an OpenAI model)
     if HAS_TIKTOKEN:
-        openai_patterns = ["gpt-3", "gpt-4", "o1-", "o3-", "davinci", "curie", "babbage", "ada"]
+        openai_patterns = [
+            "gpt-3",
+            "gpt-4",
+            "o1-",
+            "o3-",
+            "davinci",
+            "curie",
+            "babbage",
+            "ada",
+        ]
         if any(m in model_lower for m in openai_patterns):
             encoding_name = _get_openai_encoding_name(model_name or "")
             encoding = _get_tiktoken_encoding(encoding_name)

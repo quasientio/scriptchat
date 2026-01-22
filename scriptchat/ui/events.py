@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 class UIEventType(Enum):
     """Types of UI events for logging and testing."""
+
     # Lifecycle
     APP_STARTED = auto()
     APP_STOPPED = auto()
@@ -71,6 +72,7 @@ class UIEventType(Enum):
 @dataclass
 class UIEvent:
     """A single UI event with timestamp and data."""
+
     type: UIEventType
     timestamp: str
     data: dict = field(default_factory=dict)
@@ -81,7 +83,7 @@ class UIEvent:
         return f"UI_EVENT|{self.timestamp}|{self.type.name}|{data_json}"
 
     @classmethod
-    def from_log_line(cls, line: str) -> Optional['UIEvent']:
+    def from_log_line(cls, line: str) -> Optional["UIEvent"]:
         """Parse from log line format."""
         if not line.startswith("UI_EVENT|"):
             return None
@@ -93,7 +95,7 @@ class UIEvent:
             return cls(
                 type=UIEventType[event_name],
                 timestamp=timestamp,
-                data=json.loads(data_json)
+                data=json.loads(data_json),
             )
         except (KeyError, json.JSONDecodeError):
             return None
@@ -120,15 +122,13 @@ class UIEventEmitter:
     def emit(self, event_type: UIEventType, **data):
         """Emit a UI event."""
         event = UIEvent(
-            type=event_type,
-            timestamp=datetime.now().isoformat(),
-            data=data
+            type=event_type, timestamp=datetime.now().isoformat(), data=data
         )
 
         # Store in log (with size limit)
         self._event_log.append(event)
         if len(self._event_log) > self._max_log_size:
-            self._event_log = self._event_log[-self._max_log_size:]
+            self._event_log = self._event_log[-self._max_log_size :]
 
         # Log if enabled
         if self._log_events:
@@ -142,9 +142,7 @@ class UIEventEmitter:
                 logger.debug(f"Event listener error: {e}")
 
     def get_events(
-        self,
-        event_type: Optional[UIEventType] = None,
-        since: Optional[str] = None
+        self, event_type: Optional[UIEventType] = None, since: Optional[str] = None
     ) -> list[UIEvent]:
         """Get events, optionally filtered by type or timestamp."""
         events = self._event_log
@@ -154,7 +152,9 @@ class UIEventEmitter:
             events = [e for e in events if e.timestamp > since]
         return list(events)
 
-    def get_last_event(self, event_type: Optional[UIEventType] = None) -> Optional[UIEvent]:
+    def get_last_event(
+        self, event_type: Optional[UIEventType] = None
+    ) -> Optional[UIEvent]:
         """Get the most recent event of a type."""
         events = self.get_events(event_type)
         return events[-1] if events else None
@@ -167,7 +167,7 @@ class UIEventEmitter:
         self,
         event_type: UIEventType,
         timeout: float = 5.0,
-        predicate: Optional[Callable[[UIEvent], bool]] = None
+        predicate: Optional[Callable[[UIEvent], bool]] = None,
     ) -> Optional[UIEvent]:
         """Wait for an event (for use in tests)."""
         import threading
@@ -192,6 +192,7 @@ class UIEventEmitter:
 @dataclass
 class UIState:
     """Complete snapshot of UI state for testing."""
+
     # Conversation pane
     conversation_text: str
     conversation_message_count: int

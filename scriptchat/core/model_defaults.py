@@ -36,7 +36,6 @@ MODEL_CONTEXT_LIMITS: dict[str, int] = {
     "o1-preview": 128000,
     "o1-pro": 200000,
     "o3": 128000,
-
     # Anthropic models
     "claude-opus-4-5": 200000,
     "claude-opus-4": 200000,
@@ -47,38 +46,32 @@ MODEL_CONTEXT_LIMITS: dict[str, int] = {
     "claude-3-opus": 200000,
     "claude-3-sonnet": 200000,
     "claude-3-haiku": 200000,
-
     # DeepSeek models
     "deepseek-chat": 64000,
     "deepseek-reasoner": 64000,
-
     # Mistral models
     "mistral-large": 32000,
     "mistral-small": 32000,
     "mistral-medium": 32000,
     "mistral-nemo": 128000,
     "mistral-7b-instruct": 32000,
-
     # Gemini models (via OpenAI-compatible API)
     "gemini-2.0-flash": 1048000,
     "gemini-2.5-pro": 1048000,
     "gemini-1.5-pro": 1048000,
     "gemini-1.5-flash": 1048000,
     "gemma-3": 128000,
-
     # Qwen models
     "qwen2.5-coder-32b": 131072,
     "qwen2.5-72b-instruct": 131072,
     "qwen2.5-3b": 32000,
     "qwq": 32000,
-
     # Llama models
     "llama-3.3-70b": 131072,
     "llama3.3": 131072,
     "llama3.2": 128000,
     "llama3.1": 128000,
     "llama3": 8000,
-
     # Other models
     "phi4": 16000,
 }

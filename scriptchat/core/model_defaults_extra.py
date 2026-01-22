@@ -22,5 +22,5 @@ MODEL_CONTEXT_LIMITS_EXTRA: dict[str, int] = {
     "qwen/qwen3-coder-480b-a35b-instruct": 262144,
     "moonshotai/kimi-k2-thinking": 256000,
     "openai/gpt-oss-120b": 128000,
-    "deepseek-ai/deepseek-v3.2": 128000
+    "deepseek-ai/deepseek-v3.2": 128000,
 }

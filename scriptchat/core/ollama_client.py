@@ -61,7 +61,7 @@ class OllamaChatClient:
         # Create session with authorization header if api_key is present
         self.session = requests.Session()
         if config.api_key:
-            self.session.headers['Authorization'] = f'Bearer {config.api_key}'
+            self.session.headers["Authorization"] = f"Bearer {config.api_key}"
 
         # Check if Ollama is running on startup (warn but don't block)
         if interactive and not check_ollama_running(api_url):
@@ -74,7 +74,7 @@ class OllamaChatClient:
         new_user_message: str,
         streaming: bool = False,
         on_chunk=None,
-        expanded_history: list | None = None
+        expanded_history: list | None = None,
     ) -> str:
         """Send a chat message and get response from Ollama.
 
@@ -94,8 +94,10 @@ class OllamaChatClient:
             TimeoutError: If request times out
             RuntimeError: If HTTP error occurs
         """
-        if convo.provider_id != 'ollama':
-            raise ValueError(f"Provider '{convo.provider_id}' not supported by Ollama client")
+        if convo.provider_id != "ollama":
+            raise ValueError(
+                f"Provider '{convo.provider_id}' not supported by Ollama client"
+            )
 
         # Look up model configuration
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
@@ -109,30 +111,24 @@ class OllamaChatClient:
         messages = []
         history = expanded_history if expanded_history is not None else convo.messages
         for msg in history:
-            if msg.role not in ('echo', 'note', 'status'):
-                messages.append({
-                    'role': msg.role,
-                    'content': msg.content
-                })
+            if msg.role not in ("echo", "note", "status"):
+                messages.append({"role": msg.role, "content": msg.content})
 
         # Add new user message
-        messages.append({
-            'role': 'user',
-            'content': new_user_message
-        })
+        messages.append({"role": "user", "content": new_user_message})
 
         # Build tools array from enabled tool definitions
         tools_payload = []
         for tool_name, tool_data in convo.tool_definitions.items():
-            if not tool_data.get('enabled', True):
+            if not tool_data.get("enabled", True):
                 continue
 
-            schema = tool_data.get('schema', {})
+            schema = tool_data.get("schema", {})
             if not schema:
                 logger.warning(f"Tool '{tool_name}' has empty schema, skipping")
                 continue
 
-            func_name = schema.get('name', tool_name)
+            func_name = schema.get("name", tool_name)
             if not func_name:
                 logger.warning(f"Tool '{tool_name}' has no name in schema, skipping")
                 continue
@@ -142,27 +138,26 @@ class OllamaChatClient:
                 "type": "function",
                 "function": {
                     "name": func_name,
-                    "description": schema.get('description', ''),
-                    "parameters": schema.get('parameters', {"type": "object", "properties": {}})
-                }
+                    "description": schema.get("description", ""),
+                    "parameters": schema.get(
+                        "parameters", {"type": "object", "properties": {}}
+                    ),
+                },
             }
             tools_payload.append(tool_def)
 
         # Build request payload with num_ctx to set context length per-request
-        options: dict = {
-            'temperature': convo.temperature,
-            'num_ctx': context_length
-        }
+        options: dict = {"temperature": convo.temperature, "num_ctx": context_length}
         payload: dict = {
-            'model': convo.model_name,
-            'messages': messages,
-            'stream': False,
-            'options': options
+            "model": convo.model_name,
+            "messages": messages,
+            "stream": False,
+            "options": options,
         }
 
         # Add tools if any are defined
         if tools_payload:
-            payload['tools'] = tools_payload
+            payload["tools"] = tools_payload
 
         # Send POST request
         url = f"{self.api_url.rstrip('/')}/chat"
@@ -170,15 +165,15 @@ class OllamaChatClient:
         logger.debug(
             "POST %s model=%s stream=%s messages=%s temp=%s num_ctx=%s",
             url,
-            payload.get('model'),
-            payload.get('stream'),
+            payload.get("model"),
+            payload.get("stream"),
             len(messages),
-            options.get('temperature'),
-            options.get('num_ctx'),
+            options.get("temperature"),
+            options.get("num_ctx"),
         )
 
         if streaming:
-            payload['stream'] = True
+            payload["stream"] = True
             return self._chat_stream(url, payload, convo, context_length, on_chunk)
         else:
             return self._chat_single(url, payload, convo, context_length)
@@ -207,12 +202,14 @@ class OllamaChatClient:
 
         data = response.json()
 
-        assistant_content = data.get('message', {}).get('content', '')
-        tokens_in = data.get('prompt_eval_count', 0)
-        tokens_out = data.get('eval_count', 0)
+        assistant_content = data.get("message", {}).get("content", "")
+        tokens_in = data.get("prompt_eval_count", 0)
+        tokens_out = data.get("eval_count", 0)
 
-        logger.info(f"Response received: tokens_in={tokens_in}, tokens_out={tokens_out}, "
-                    f"response_length={len(assistant_content)} chars")
+        logger.info(
+            f"Response received: tokens_in={tokens_in}, tokens_out={tokens_out}, "
+            f"response_length={len(assistant_content)} chars"
+        )
 
         # Update conversation
         convo.tokens_in += tokens_in
@@ -222,18 +219,22 @@ class OllamaChatClient:
         convo.context_length_configured = context_length
         convo.context_length_used = convo.tokens_in
 
-        logger.debug(f"Conversation totals: tokens_in={convo.tokens_in}, "
-                     f"tokens_out={convo.tokens_out}, context_used={convo.context_length_used}")
+        logger.debug(
+            f"Conversation totals: tokens_in={convo.tokens_in}, "
+            f"tokens_out={convo.tokens_out}, context_used={convo.context_length_used}"
+        )
 
         # Append only assistant message (user message should already be in conversation)
-        convo.messages.append(Message(role='assistant', content=assistant_content))
+        convo.messages.append(Message(role="assistant", content=assistant_content))
 
         return assistant_content
 
     def _chat_stream(self, url, payload, convo, context_length, on_chunk):
         """Handle streaming chat responses."""
         try:
-            response = self.session.post(url, json=payload, timeout=self.config.timeout, stream=True)
+            response = self.session.post(
+                url, json=payload, timeout=self.config.timeout, stream=True
+            )
             response.raise_for_status()
             logger.debug("Streaming response initiated from Ollama API")
         except requests.exceptions.ConnectionError as e:
@@ -252,7 +253,7 @@ class OllamaChatClient:
         except requests.exceptions.HTTPError as e:
             self._raise_http_error(e, response, url, payload)
 
-        assistant_msg = Message(role='assistant', content="")
+        assistant_msg = Message(role="assistant", content="")
         convo.messages.append(assistant_msg)
 
         total_tokens_in = 0
@@ -267,18 +268,20 @@ class OllamaChatClient:
                 logger.debug(f"Skipping non-JSON line from stream: {line}")
                 continue
 
-            content = data.get('message', {}).get('content', '')
+            content = data.get("message", {}).get("content", "")
             if content:
                 assistant_msg.content += content
                 if on_chunk:
                     try:
                         on_chunk(assistant_msg.content)
                     except Exception:
-                        logger.debug("on_chunk callback raised but streaming will continue")
+                        logger.debug(
+                            "on_chunk callback raised but streaming will continue"
+                        )
 
-            if data.get('done'):
-                total_tokens_in = data.get('prompt_eval_count', total_tokens_in)
-                total_tokens_out = data.get('eval_count', total_tokens_out)
+            if data.get("done"):
+                total_tokens_in = data.get("prompt_eval_count", total_tokens_in)
+                total_tokens_out = data.get("eval_count", total_tokens_out)
                 break
 
         convo.tokens_in += total_tokens_in
@@ -286,31 +289,37 @@ class OllamaChatClient:
         convo.context_length_configured = context_length
         convo.context_length_used = convo.tokens_in
 
-        logger.info(f"Streaming response complete: tokens_in={total_tokens_in}, tokens_out={total_tokens_out}, "
-                    f"response_length={len(assistant_msg.content)} chars")
+        logger.info(
+            f"Streaming response complete: tokens_in={total_tokens_in}, tokens_out={total_tokens_out}, "
+            f"response_length={len(assistant_msg.content)} chars"
+        )
 
         return assistant_msg.content
 
     def _raise_http_error(self, exc, response, url, payload):
         """Raise enriched HTTP error for Ollama responses."""
         error_details = {
-            'status_code': response.status_code,
-            'reason': response.reason,
-            'url': url,
-            'request_payload': payload
+            "status_code": response.status_code,
+            "reason": response.reason,
+            "url": url,
+            "request_payload": payload,
         }
         try:
-            error_details['response_body'] = response.text
+            error_details["response_body"] = response.text
             response_json = response.json()
-            error_details['response_json'] = response_json
+            error_details["response_json"] = response_json
         except Exception:
-            error_details['response_body'] = response.text if hasattr(response, 'text') else 'Unable to read response'
+            error_details["response_body"] = (
+                response.text
+                if hasattr(response, "text")
+                else "Unable to read response"
+            )
 
         logger.error(f"HTTP error from Ollama API: {exc}")
         logger.error(f"Error details: {error_details}")
 
         error_msg = f"Ollama API returned an error: {exc}"
-        if 'response_body' in error_details and error_details['response_body']:
+        if "response_body" in error_details and error_details["response_body"]:
             error_msg += f"\nResponse: {error_details['response_body']}"
 
         raise RuntimeError(error_msg)
@@ -326,8 +335,8 @@ class OllamaChatClient:
             # Use the /api/generate endpoint with keep_alive=0 to unload
             url = f"{self.api_url.rstrip('/')}/generate"
             payload = {
-                'model': self.current_model,
-                'keep_alive': 0  # Unload immediately
+                "model": self.current_model,
+                "keep_alive": 0,  # Unload immediately
             }
             self.session.post(url, json=payload, timeout=5)
             logger.info(f"Successfully unloaded model: {self.current_model}")

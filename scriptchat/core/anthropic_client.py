@@ -46,6 +46,7 @@ def _resolve_api_key(provider: ProviderConfig) -> Optional[str]:
 
     return None
 
+
 # Mapping from reasoning levels to thinking budget tokens
 # Values chosen to fit within Claude Sonnet 4.5's 64000 max_tokens limit
 # (thinking budget + output tokens must not exceed model's max_tokens)
@@ -82,30 +83,29 @@ class AnthropicChatClient:
         new_user_message: str,
         streaming: bool = False,
         on_chunk=None,
-        expanded_history: list | None = None
+        expanded_history: list | None = None,
     ) -> str:
         if convo.provider_id != self.provider.id:
-            raise ValueError(f"Provider mismatch: expected {self.provider.id} got {convo.provider_id}")
+            raise ValueError(
+                f"Provider mismatch: expected {self.provider.id} got {convo.provider_id}"
+            )
 
         # Build messages array - system prompt handled separately in Anthropic
         messages_payload = []
         system_text = None
         history = expanded_history if expanded_history is not None else convo.messages
-        include_thinking = getattr(self.config, 'include_thinking_in_history', False)
+        include_thinking = getattr(self.config, "include_thinking_in_history", False)
 
         for msg in history:
-            if msg.role == 'system':
+            if msg.role == "system":
                 # Capture system prompt, don't add to messages
                 system_text = msg.content
-            elif msg.role in ('user', 'assistant'):
+            elif msg.role in ("user", "assistant"):
                 content = msg.content
                 # Optionally include thinking content in history (disabled by default)
                 if include_thinking and msg.thinking:
                     content = f"<thinking>\n{msg.thinking}\n</thinking>\n\n{content}"
-                messages_payload.append({
-                    "role": msg.role,
-                    "content": content
-                })
+                messages_payload.append({"role": msg.role, "content": content})
             # Skip 'echo', 'note', 'status', and other non-chat roles
 
         messages_payload.append({"role": "user", "content": new_user_message})
@@ -129,15 +129,15 @@ class AnthropicChatClient:
         # Add tools if defined and enabled
         enabled_tools = []
         for tool_name, tool_data in convo.tool_definitions.items():
-            if not tool_data.get('enabled', True):
+            if not tool_data.get("enabled", True):
                 continue
 
-            schema = tool_data.get('schema', {})
+            schema = tool_data.get("schema", {})
             if not schema:
                 logger.warning(f"Tool '{tool_name}' has empty schema, skipping")
                 continue
 
-            tool_def_name = schema.get('name', tool_name)
+            tool_def_name = schema.get("name", tool_name)
             if not tool_def_name:
                 logger.warning(f"Tool '{tool_name}' has no name in schema, skipping")
                 continue
@@ -145,16 +145,16 @@ class AnthropicChatClient:
             # Convert to Anthropic format: parameters -> input_schema
             tool_def = {
                 "name": tool_def_name,
-                "description": schema.get('description', '')
+                "description": schema.get("description", ""),
             }
             # Anthropic uses 'input_schema' instead of 'parameters'
-            if 'parameters' in schema:
-                tool_def['input_schema'] = schema['parameters']
-            elif 'input_schema' in schema:
-                tool_def['input_schema'] = schema['input_schema']
+            if "parameters" in schema:
+                tool_def["input_schema"] = schema["parameters"]
+            elif "input_schema" in schema:
+                tool_def["input_schema"] = schema["input_schema"]
             else:
                 # Default empty schema
-                tool_def['input_schema'] = {"type": "object", "properties": {}}
+                tool_def["input_schema"] = {"type": "object", "properties": {}}
 
             enabled_tools.append(tool_def)
 
@@ -164,10 +164,7 @@ class AnthropicChatClient:
         # Handle extended thinking
         thinking_budget = self._get_thinking_budget(convo)
         if thinking_budget:
-            payload["thinking"] = {
-                "type": "enabled",
-                "budget_tokens": thinking_budget
-            }
+            payload["thinking"] = {"type": "enabled", "budget_tokens": thinking_budget}
             # When thinking is enabled, max_tokens must be > budget_tokens
             payload["max_tokens"] = max(max_tokens, thinking_budget + 4096)
             # Anthropic requires temperature=1 when thinking is enabled
@@ -186,18 +183,20 @@ class AnthropicChatClient:
     def _get_thinking_budget(self, convo: Conversation) -> Optional[int]:
         """Get thinking budget from conversation settings."""
         # Check for explicit thinking_budget first
-        thinking_budget = getattr(convo, 'thinking_budget', None)
+        thinking_budget = getattr(convo, "thinking_budget", None)
         if thinking_budget:
             return thinking_budget
 
         # Map reasoning_level to preset budget
-        reasoning_level = getattr(convo, 'reasoning_level', None)
+        reasoning_level = getattr(convo, "reasoning_level", None)
         if reasoning_level and reasoning_level in THINKING_BUDGET_PRESETS:
             return THINKING_BUDGET_PRESETS[reasoning_level]
 
         return None
 
-    def _http_error_with_body(self, resp: requests.Response, exc: requests.HTTPError) -> RuntimeError:
+    def _http_error_with_body(
+        self, resp: requests.Response, exc: requests.HTTPError
+    ) -> RuntimeError:
         """Build informative error from HTTP response."""
         body = ""
         error_type = None
@@ -228,13 +227,16 @@ class AnthropicChatClient:
 
     def _log_response_metadata(self, resp, data: dict, usage: dict) -> None:
         """Log response metadata without message content."""
-        headers = getattr(resp, 'headers', None) or {}
+        headers = getattr(resp, "headers", None) or {}
         interesting_headers = {
-            k: v for k, v in headers.items()
-            if any(x in k.lower() for x in ['x-request', 'anthropic', 'cf-ray', 'retry'])
+            k: v
+            for k, v in headers.items()
+            if any(
+                x in k.lower() for x in ["x-request", "anthropic", "cf-ray", "retry"]
+            )
         }
         metadata = {
-            "status": getattr(resp, 'status_code', None),
+            "status": getattr(resp, "status_code", None),
             "model": data.get("model"),
             "id": data.get("id"),
             "type": data.get("type"),
@@ -288,20 +290,26 @@ class AnthropicChatClient:
         self._log_response_metadata(resp, data, usage)
 
         # Update conversation
-        convo.messages.append(Message(role='assistant', content=content, thinking=thinking_content))
+        convo.messages.append(
+            Message(role="assistant", content=content, thinking=thinking_content)
+        )
         convo.tokens_in += usage.get("input_tokens", 0)
         convo.tokens_out += usage.get("output_tokens", 0)
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
-        context_length = model_cfg.context or get_default_context_limit(convo.model_name)
+        context_length = model_cfg.context or get_default_context_limit(
+            convo.model_name
+        )
         if context_length:
             convo.context_length_configured = context_length
             convo.context_length_used = convo.tokens_in
 
         return content
 
-    def _chat_stream(self, url: str, payload: dict, convo: Conversation, on_chunk=None) -> str:
+    def _chat_stream(
+        self, url: str, payload: dict, convo: Conversation, on_chunk=None
+    ) -> str:
         """Streaming chat request with SSE parsing."""
         timeout = getattr(self.config, "timeout", None) or self.timeout
         resp = None
@@ -331,7 +339,7 @@ class AnthropicChatClient:
             assert resp is not None  # HTTPError comes from raise_for_status()
             raise self._http_error_with_body(resp, e)
 
-        assistant_msg = Message(role='assistant', content="")
+        assistant_msg = Message(role="assistant", content="")
         convo.messages.append(assistant_msg)
 
         total_input_tokens = 0
@@ -345,11 +353,11 @@ class AnthropicChatClient:
                 continue
 
             # Parse SSE format
-            if line.startswith('event: '):
+            if line.startswith("event: "):
                 current_event = line[7:]
                 continue
 
-            if not line.startswith('data: '):
+            if not line.startswith("data: "):
                 continue
 
             data_str = line[6:]
@@ -358,37 +366,41 @@ class AnthropicChatClient:
             except json.JSONDecodeError:
                 continue
 
-            event_type = data.get('type', current_event)
+            event_type = data.get("type", current_event)
 
-            if event_type == 'message_start':
+            if event_type == "message_start":
                 # Initial message with usage info
-                message = data.get('message', {})
-                usage = message.get('usage', {})
-                total_input_tokens = usage.get('input_tokens', 0)
+                message = data.get("message", {})
+                usage = message.get("usage", {})
+                total_input_tokens = usage.get("input_tokens", 0)
 
-            elif event_type == 'content_block_start':
+            elif event_type == "content_block_start":
                 # Log content block starts to identify thinking blocks
-                block = data.get('content_block', {})
-                block_type = block.get('type')
+                block = data.get("content_block", {})
+                block_type = block.get("type")
                 logger.debug("content_block_start type=%s", block_type)
 
                 # Start tracking tool use block
-                if block_type == 'tool_use':
+                if block_type == "tool_use":
                     current_tool_use = {
-                        'name': block.get('name'),
-                        'id': block.get('id'),
-                        'input': ''  # Will accumulate JSON deltas
+                        "name": block.get("name"),
+                        "id": block.get("id"),
+                        "input": "",  # Will accumulate JSON deltas
                     }
 
-            elif event_type == 'content_block_delta':
+            elif event_type == "content_block_delta":
                 # Text content delta
-                delta = data.get('delta', {})
-                delta_type = delta.get('type')
+                delta = data.get("delta", {})
+                delta_type = delta.get("type")
                 # Log all delta types to help debug thinking capture
                 if logger.isEnabledFor(logging.DEBUG):
-                    logger.debug("content_block_delta type=%s keys=%s", delta_type, list(delta.keys()))
-                if delta_type == 'text_delta':
-                    text = delta.get('text', '')
+                    logger.debug(
+                        "content_block_delta type=%s keys=%s",
+                        delta_type,
+                        list(delta.keys()),
+                    )
+                if delta_type == "text_delta":
+                    text = delta.get("text", "")
                     if text:
                         assistant_msg.content += text
                         if on_chunk:
@@ -397,8 +409,8 @@ class AnthropicChatClient:
                             except Exception:
                                 pass
                 # Handle thinking blocks (extended thinking)
-                elif delta_type == 'thinking_delta':
-                    thinking_text = delta.get('thinking', '')
+                elif delta_type == "thinking_delta":
+                    thinking_text = delta.get("thinking", "")
                     if thinking_text:
                         thinking_content += thinking_text
                         # Update message thinking in real-time for streaming display
@@ -409,23 +421,25 @@ class AnthropicChatClient:
                             except Exception:
                                 pass
                 # Handle tool use input deltas
-                elif delta_type == 'input_json_delta':
+                elif delta_type == "input_json_delta":
                     if current_tool_use is not None:
-                        partial_json = delta.get('partial_json', '')
-                        current_tool_use['input'] += partial_json
+                        partial_json = delta.get("partial_json", "")
+                        current_tool_use["input"] += partial_json
 
-            elif event_type == 'content_block_stop':
+            elif event_type == "content_block_stop":
                 # Finalize tool use block if we were building one
                 if current_tool_use is not None:
-                    name = current_tool_use.get('name')
-                    input_json = current_tool_use.get('input', '')
+                    name = current_tool_use.get("name")
+                    input_json = current_tool_use.get("input", "")
                     if name:
                         tool_call_text = f"[Calling tool: {name}"
                         if input_json:
                             try:
                                 # Parse and re-serialize for clean formatting
                                 tool_input = json.loads(input_json)
-                                tool_call_text += f" with arguments: {json.dumps(tool_input)}"
+                                tool_call_text += (
+                                    f" with arguments: {json.dumps(tool_input)}"
+                                )
                             except Exception:
                                 tool_call_text += f" with arguments: {input_json}"
                         tool_call_text += "]\n"
@@ -437,18 +451,20 @@ class AnthropicChatClient:
                                 pass
                     current_tool_use = None
 
-            elif event_type == 'message_delta':
+            elif event_type == "message_delta":
                 # Final usage stats
-                usage = data.get('usage', {})
-                total_output_tokens = usage.get('output_tokens', 0)
+                usage = data.get("usage", {})
+                total_output_tokens = usage.get("output_tokens", 0)
 
-            elif event_type == 'message_stop':
+            elif event_type == "message_stop":
                 # Stream complete
                 break
 
-            elif event_type == 'error':
-                error = data.get('error', {})
-                raise RuntimeError(f"Anthropic API error: {error.get('message', 'Unknown error')}")
+            elif event_type == "error":
+                error = data.get("error", {})
+                raise RuntimeError(
+                    f"Anthropic API error: {error.get('message', 'Unknown error')}"
+                )
 
         convo.tokens_in += total_input_tokens
         convo.tokens_out += total_output_tokens
@@ -460,13 +476,18 @@ class AnthropicChatClient:
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
-        context_length = model_cfg.context or get_default_context_limit(convo.model_name)
+        context_length = model_cfg.context or get_default_context_limit(
+            convo.model_name
+        )
         if context_length:
             convo.context_length_configured = context_length
             convo.context_length_used = convo.tokens_in
 
         # Log response metadata from streaming
-        final_usage = {"input_tokens": total_input_tokens, "output_tokens": total_output_tokens}
+        final_usage = {
+            "input_tokens": total_input_tokens,
+            "output_tokens": total_output_tokens,
+        }
         self._log_response_metadata(resp, {}, final_usage)
 
         return assistant_msg.content
@@ -477,30 +498,32 @@ class AnthropicChatClient:
         Returns:
             Tuple of (text_content, thinking_content or None)
         """
-        content_blocks = data.get('content', [])
+        content_blocks = data.get("content", [])
         text_parts = []
         thinking_parts = []
 
         for block in content_blocks:
-            block_type = block.get('type')
+            block_type = block.get("type")
 
-            if block_type == 'text':
-                text_parts.append(block.get('text', ''))
-            elif block_type == 'thinking':
-                thinking_parts.append(block.get('thinking', ''))
-            elif block_type == 'tool_use':
+            if block_type == "text":
+                text_parts.append(block.get("text", ""))
+            elif block_type == "thinking":
+                thinking_parts.append(block.get("thinking", ""))
+            elif block_type == "tool_use":
                 # Handle tool calls
-                name = block.get('name')
-                tool_input = block.get('input', {})
+                name = block.get("name")
+                tool_input = block.get("input", {})
                 if name:
                     tool_call_text = f"[Calling tool: {name}"
                     if tool_input:
                         try:
-                            tool_call_text += f" with arguments: {json.dumps(tool_input)}"
+                            tool_call_text += (
+                                f" with arguments: {json.dumps(tool_input)}"
+                            )
                         except Exception:
                             tool_call_text += f" with arguments: {tool_input}"
                     tool_call_text += "]"
                     text_parts.append(tool_call_text)
 
-        thinking = ''.join(thinking_parts) if thinking_parts else None
-        return ''.join(text_parts), thinking
+        thinking = "".join(thinking_parts) if thinking_parts else None
+        return "".join(text_parts), thinking
