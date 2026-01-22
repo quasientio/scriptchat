@@ -43,7 +43,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=False,
         system_prompt="system says",

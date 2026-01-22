@@ -31,7 +31,7 @@ class ConfigProviderTests(unittest.TestCase):
         toml_text = """
 [general]
 default_model = "ollama/llama3.1"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "ollama"
@@ -55,7 +55,7 @@ models = "llama3.1,phi3"
         toml_text = """
 [general]
 default_model = "missing/somemodel"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "ollama"
@@ -76,7 +76,7 @@ models = "llama3"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "ollama"
@@ -92,7 +92,7 @@ type = "ollama"
         # Legacy models missing context should raise
         legacy_text = """
 [general]
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [ollama]
 api_url = "http://localhost:11434/api"
@@ -112,7 +112,7 @@ name = "llama3"
         toml_text = """
 [general]
 default_model = "fireworks/deepseek-v3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "fireworks"
@@ -138,7 +138,7 @@ models = [
         toml_text = """
 [general]
 default_model = "fireworks/deepseek-v3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "fireworks"
@@ -176,7 +176,7 @@ models = [
         toml_text = """
 [general]
 default_model = "fireworks/deepseek-v3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "fireworks"
@@ -201,7 +201,7 @@ models = [
         toml_text = """
 [general]
 default_model = "fireworks/deepseek-v3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "fireworks"
@@ -227,7 +227,7 @@ models = [
         toml_text = """
 [general]
 default_model = "fireworks/deepseek-v3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "fireworks"
@@ -264,7 +264,7 @@ class ConfigPathTests(unittest.TestCase):
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "ollama"
@@ -277,19 +277,21 @@ models = "llama3"
             config_path = Path(tmpdir) / "my-workspace" / "config.toml"
             config_path.parent.mkdir(parents=True)
             conv_dir = Path(tmpdir) / "conversations"
-            config_path.write_text(toml_text.format(conv=conv_dir.as_posix()), encoding="utf-8")
+            config_path.write_text(
+                toml_text.format(conv=conv_dir.as_posix()), encoding="utf-8"
+            )
 
             # Load from custom path
             cfg = load_config(config_path)
             self.assertEqual(cfg.default_provider, "ollama")
             self.assertEqual(cfg.default_model, "llama3")
 
-    def test_relative_conversations_dir_resolved_from_config_dir(self):
-        """Test that relative conversations_dir is resolved relative to config file location."""
+    def test_relative_chats_dir_resolved_from_config_dir(self):
+        """Test that relative chats_dir is resolved relative to config file location."""
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "data/conversations"
+chats_dir = "data/conversations"
 
 [[providers]]
 id = "ollama"
@@ -305,15 +307,15 @@ models = "llama3"
 
             cfg = load_config(config_path)
             expected = workspace / "data" / "conversations"
-            self.assertEqual(cfg.conversations_dir, expected)
-            self.assertTrue(cfg.conversations_dir.exists())
+            self.assertEqual(cfg.chats_dir, expected)
+            self.assertTrue(cfg.chats_dir.exists())
 
     def test_relative_exports_dir_resolved_from_config_dir(self):
         """Test that relative exports_dir is resolved relative to config file location."""
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "conversations"
+chats_dir = "conversations"
 exports_dir = "exports"
 
 [[providers]]
@@ -338,7 +340,7 @@ models = "llama3"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "conversations"
+chats_dir = "conversations"
 log_file = "logs/scriptchat.log"
 
 [[providers]]
@@ -366,7 +368,7 @@ models = "llama3"
             toml_text = f"""
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{abs_conv.as_posix()}"
+chats_dir = "{abs_conv.as_posix()}"
 exports_dir = "{abs_exports.as_posix()}"
 
 [[providers]]
@@ -381,7 +383,7 @@ models = "llama3"
             config_path.write_text(toml_text, encoding="utf-8")
 
             cfg = load_config(config_path)
-            self.assertEqual(cfg.conversations_dir, abs_conv)
+            self.assertEqual(cfg.chats_dir, abs_conv)
             self.assertEqual(cfg.exports_dir, abs_exports)
 
     def test_config_not_found_raises(self):
@@ -396,7 +398,7 @@ models = "llama3"
             toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "conversations"
+chats_dir = "conversations"
 
 [[providers]]
 id = "ollama"

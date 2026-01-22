@@ -19,7 +19,11 @@ from pathlib import Path
 
 from scriptchat.core.commands import AppState, CommandResult, handle_command
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
-from scriptchat.core.conversations import Conversation, save_conversation, load_conversation
+from scriptchat.core.conversations import (
+    Conversation,
+    save_conversation,
+    load_conversation,
+)
 
 
 def make_config(tmp_path: Path):
@@ -38,7 +42,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=False,
         system_prompt="system",
@@ -104,13 +108,13 @@ class ToolCommandTests(unittest.TestCase):
                 "description": "Get current weather",
                 "parameters": {
                     "type": "object",
-                    "properties": {
-                        "location": {"type": "string"}
-                    },
-                    "required": ["location"]
-                }
+                    "properties": {"location": {"type": "string"}},
+                    "required": ["location"],
+                },
             }
-            result = handle_command(f'/tool add get_weather {json.dumps(schema)}', state)
+            result = handle_command(
+                f"/tool add get_weather {json.dumps(schema)}", state
+            )
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Tool added: get_weather", result.message)
@@ -118,8 +122,8 @@ class ToolCommandTests(unittest.TestCase):
             # Verify tool was added to conversation
             self.assertIn("get_weather", state.current_conversation.tool_definitions)
             tool_data = state.current_conversation.tool_definitions["get_weather"]
-            self.assertTrue(tool_data['enabled'])
-            self.assertEqual(tool_data['schema']['description'], "Get current weather")
+            self.assertTrue(tool_data["enabled"])
+            self.assertEqual(tool_data["schema"]["description"], "Get current weather")
 
     def test_tool_add_from_file(self):
         """Test /tool add --file loads from JSON file."""
@@ -135,14 +139,14 @@ class ToolCommandTests(unittest.TestCase):
                     "type": "object",
                     "properties": {
                         "city": {"type": "string"},
-                        "unit": {"type": "string", "enum": ["c", "f"]}
+                        "unit": {"type": "string", "enum": ["c", "f"]},
                     },
-                    "required": ["city"]
-                }
+                    "required": ["city"],
+                },
             }
-            tool_file.write_text(json.dumps(schema), encoding='utf-8')
+            tool_file.write_text(json.dumps(schema), encoding="utf-8")
 
-            result = handle_command(f'/tool add --file {tool_file}', state)
+            result = handle_command(f"/tool add --file {tool_file}", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Tool added: get_weather", result.message)
@@ -150,7 +154,7 @@ class ToolCommandTests(unittest.TestCase):
             # Verify tool was added
             self.assertIn("get_weather", state.current_conversation.tool_definitions)
             tool_data = state.current_conversation.tool_definitions["get_weather"]
-            self.assertEqual(tool_data['schema']['name'], "get_weather")
+            self.assertEqual(tool_data["schema"]["name"], "get_weather")
 
     def test_tool_load_directory(self):
         """Test /tool load loads all JSON files from directory."""
@@ -162,20 +166,30 @@ class ToolCommandTests(unittest.TestCase):
             tools_dir.mkdir()
 
             tool1 = tools_dir / "weather.json"
-            tool1.write_text(json.dumps({
-                "name": "get_weather",
-                "description": "Get weather",
-                "parameters": {"type": "object", "properties": {}}
-            }), encoding='utf-8')
+            tool1.write_text(
+                json.dumps(
+                    {
+                        "name": "get_weather",
+                        "description": "Get weather",
+                        "parameters": {"type": "object", "properties": {}},
+                    }
+                ),
+                encoding="utf-8",
+            )
 
             tool2 = tools_dir / "calculator.json"
-            tool2.write_text(json.dumps({
-                "name": "calculate",
-                "description": "Calculate",
-                "parameters": {"type": "object", "properties": {}}
-            }), encoding='utf-8')
+            tool2.write_text(
+                json.dumps(
+                    {
+                        "name": "calculate",
+                        "description": "Calculate",
+                        "parameters": {"type": "object", "properties": {}},
+                    }
+                ),
+                encoding="utf-8",
+            )
 
-            result = handle_command(f'/tool load {tools_dir}', state)
+            result = handle_command(f"/tool load {tools_dir}", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Loaded 2 tool(s)", result.message)
@@ -193,12 +207,12 @@ class ToolCommandTests(unittest.TestCase):
             state.current_conversation.tool_definitions = {
                 "tool1": {
                     "schema": {"name": "tool1", "description": "First tool"},
-                    "enabled": True
+                    "enabled": True,
                 },
                 "tool2": {
                     "schema": {"name": "tool2", "description": "Second tool"},
-                    "enabled": False
-                }
+                    "enabled": False,
+                },
             }
 
             result = handle_command("/tool list", state)
@@ -228,7 +242,7 @@ class ToolCommandTests(unittest.TestCase):
             state.current_conversation.tool_definitions = {
                 "test_tool": {
                     "schema": {"name": "test_tool", "description": "Test"},
-                    "enabled": False
+                    "enabled": False,
                 }
             }
 
@@ -236,7 +250,9 @@ class ToolCommandTests(unittest.TestCase):
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Tool enabled: test_tool", result.message)
-            self.assertTrue(state.current_conversation.tool_definitions["test_tool"]["enabled"])
+            self.assertTrue(
+                state.current_conversation.tool_definitions["test_tool"]["enabled"]
+            )
 
     def test_tool_enable_all(self):
         """Test /tool enable * enables all tools."""
@@ -246,15 +262,19 @@ class ToolCommandTests(unittest.TestCase):
             # Add multiple disabled tools
             state.current_conversation.tool_definitions = {
                 "tool1": {"schema": {}, "enabled": False},
-                "tool2": {"schema": {}, "enabled": False}
+                "tool2": {"schema": {}, "enabled": False},
             }
 
             result = handle_command("/tool enable *", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Enabled 2 tool(s)", result.message)
-            self.assertTrue(state.current_conversation.tool_definitions["tool1"]["enabled"])
-            self.assertTrue(state.current_conversation.tool_definitions["tool2"]["enabled"])
+            self.assertTrue(
+                state.current_conversation.tool_definitions["tool1"]["enabled"]
+            )
+            self.assertTrue(
+                state.current_conversation.tool_definitions["tool2"]["enabled"]
+            )
 
     def test_tool_disable(self):
         """Test /tool disable disables a specific tool."""
@@ -265,7 +285,7 @@ class ToolCommandTests(unittest.TestCase):
             state.current_conversation.tool_definitions = {
                 "test_tool": {
                     "schema": {"name": "test_tool", "description": "Test"},
-                    "enabled": True
+                    "enabled": True,
                 }
             }
 
@@ -273,7 +293,9 @@ class ToolCommandTests(unittest.TestCase):
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Tool disabled: test_tool", result.message)
-            self.assertFalse(state.current_conversation.tool_definitions["test_tool"]["enabled"])
+            self.assertFalse(
+                state.current_conversation.tool_definitions["test_tool"]["enabled"]
+            )
 
     def test_tool_disable_all(self):
         """Test /tool disable * disables all tools."""
@@ -283,15 +305,19 @@ class ToolCommandTests(unittest.TestCase):
             # Add multiple enabled tools
             state.current_conversation.tool_definitions = {
                 "tool1": {"schema": {}, "enabled": True},
-                "tool2": {"schema": {}, "enabled": True}
+                "tool2": {"schema": {}, "enabled": True},
             }
 
             result = handle_command("/tool disable *", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Disabled 2 tool(s)", result.message)
-            self.assertFalse(state.current_conversation.tool_definitions["tool1"]["enabled"])
-            self.assertFalse(state.current_conversation.tool_definitions["tool2"]["enabled"])
+            self.assertFalse(
+                state.current_conversation.tool_definitions["tool1"]["enabled"]
+            )
+            self.assertFalse(
+                state.current_conversation.tool_definitions["tool2"]["enabled"]
+            )
 
     def test_tool_show(self):
         """Test /tool show displays tool schema."""
@@ -304,9 +330,9 @@ class ToolCommandTests(unittest.TestCase):
                     "schema": {
                         "name": "test_tool",
                         "description": "A test tool",
-                        "parameters": {"type": "object"}
+                        "parameters": {"type": "object"},
                     },
-                    "enabled": True
+                    "enabled": True,
                 }
             }
 
@@ -343,7 +369,7 @@ class ToolCommandTests(unittest.TestCase):
             # Add multiple tools
             state.current_conversation.tool_definitions = {
                 "tool1": {"schema": {}, "enabled": True},
-                "tool2": {"schema": {}, "enabled": True}
+                "tool2": {"schema": {}, "enabled": True},
             }
 
             result = handle_command("/tool remove *", state)
@@ -370,7 +396,7 @@ class ToolCommandTests(unittest.TestCase):
 
             # Add a tool
             schema = {"name": "test_tool", "description": "Test tool"}
-            result = handle_command(f'/tool add test_tool {json.dumps(schema)}', state)
+            result = handle_command(f"/tool add test_tool {json.dumps(schema)}", state)
             self.assertIn("Tool added", result.message)
 
             # Reload conversation
@@ -378,14 +404,17 @@ class ToolCommandTests(unittest.TestCase):
 
             # Verify tool was persisted
             self.assertIn("test_tool", loaded_convo.tool_definitions)
-            self.assertEqual(loaded_convo.tool_definitions["test_tool"]["schema"]["name"], "test_tool")
+            self.assertEqual(
+                loaded_convo.tool_definitions["test_tool"]["schema"]["name"],
+                "test_tool",
+            )
 
     def test_tool_add_invalid_json(self):
         """Test /tool add with invalid JSON shows error."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
 
-            result = handle_command('/tool add bad_tool {not valid json}', state)
+            result = handle_command("/tool add bad_tool {not valid json}", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Invalid JSON", result.message)
@@ -395,7 +424,7 @@ class ToolCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
 
-            result = handle_command('/tool add --file /nonexistent/file.json', state)
+            result = handle_command("/tool add --file /nonexistent/file.json", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("File not found", result.message)
@@ -405,7 +434,7 @@ class ToolCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
 
-            result = handle_command('/tool enable nonexistent', state)
+            result = handle_command("/tool enable nonexistent", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Tool not found", result.message)
@@ -415,7 +444,7 @@ class ToolCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
 
-            result = handle_command('/tool load /nonexistent/dir', state)
+            result = handle_command("/tool load /nonexistent/dir", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Directory not found", result.message)
@@ -432,7 +461,7 @@ class ToolCommandTests(unittest.TestCase):
             if not examples_tools_dir.exists():
                 self.skipTest("examples/tools directory not found")
 
-            result = handle_command(f'/tool load {examples_tools_dir}', state)
+            result = handle_command(f"/tool load {examples_tools_dir}", state)
 
             self.assertIsInstance(result, CommandResult)
             self.assertIn("Loaded", result.message)
@@ -451,5 +480,5 @@ class ToolCommandTests(unittest.TestCase):
             self.assertIn("operation", calc_tool["schema"]["parameters"]["properties"])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

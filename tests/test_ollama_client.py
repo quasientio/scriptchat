@@ -38,7 +38,7 @@ class OllamaClientTests(unittest.TestCase):
         return Config(
             api_url="http://localhost:11434/api",
             api_key="",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -52,7 +52,7 @@ class OllamaClientTests(unittest.TestCase):
             providers=[provider],
         )
 
-    @patch('scriptchat.core.ollama_client.check_ollama_running', return_value=True)
+    @patch("scriptchat.core.ollama_client.check_ollama_running", return_value=True)
     def test_chat_sends_request_and_updates_conversation(self, mock_check):
         cfg = self.make_config(context=4096)
         client = OllamaChatClient(cfg, "http://localhost:11434/api", interactive=False)
@@ -88,7 +88,9 @@ class OllamaClientTests(unittest.TestCase):
                 self.posts = []
 
             def post(self, url, json=None, timeout=None, stream=False):
-                self.posts.append({"url": url, "json": json, "timeout": timeout, "stream": stream})
+                self.posts.append(
+                    {"url": url, "json": json, "timeout": timeout, "stream": stream}
+                )
                 return FakeResponse()
 
         client.session = FakeSession()
@@ -103,7 +105,7 @@ class OllamaClientTests(unittest.TestCase):
         # Verify num_ctx was sent in request
         self.assertEqual(client.session.posts[0]["json"]["options"]["num_ctx"], 4096)
 
-    @patch('scriptchat.core.ollama_client.check_ollama_running', return_value=True)
+    @patch("scriptchat.core.ollama_client.check_ollama_running", return_value=True)
     def test_chat_streaming_aggregates_chunks_and_tokens(self, mock_check):
         cfg = self.make_config(context=1024)
         client = OllamaChatClient(cfg, "http://localhost:11434/api", interactive=False)
@@ -163,7 +165,7 @@ class OllamaClientTests(unittest.TestCase):
         # Verify num_ctx was sent in request
         self.assertEqual(client.session.posts[0]["json"]["options"]["num_ctx"], 1024)
 
-    @patch('scriptchat.core.ollama_client.check_ollama_running', return_value=True)
+    @patch("scriptchat.core.ollama_client.check_ollama_running", return_value=True)
     def test_invalid_provider_id_raises(self, mock_check):
         cfg = self.make_config()
         client = OllamaChatClient(cfg, "http://localhost:11434/api", interactive=False)
@@ -179,7 +181,7 @@ class OllamaClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.chat(convo, "hi")
 
-    @patch('scriptchat.core.ollama_client.check_ollama_running', return_value=True)
+    @patch("scriptchat.core.ollama_client.check_ollama_running", return_value=True)
     def test_chat_single_http_error_and_unload(self, mock_check):
         cfg = self.make_config()
         client = OllamaChatClient(cfg, "http://localhost:11434/api", interactive=False)
@@ -230,19 +232,21 @@ class OllamaClientTests(unittest.TestCase):
         self.assertTrue(calls)
 
     def test_check_ollama_running_returns_true_on_200(self):
-        with patch('scriptchat.core.ollama_client.requests.get') as mock_get:
+        with patch("scriptchat.core.ollama_client.requests.get") as mock_get:
             mock_get.return_value.status_code = 200
             result = check_ollama_running("http://localhost:11434/api")
             self.assertTrue(result)
-            mock_get.assert_called_once_with("http://localhost:11434/api/tags", timeout=2.0)
+            mock_get.assert_called_once_with(
+                "http://localhost:11434/api/tags", timeout=2.0
+            )
 
     def test_check_ollama_running_returns_false_on_error(self):
-        with patch('scriptchat.core.ollama_client.requests.get') as mock_get:
+        with patch("scriptchat.core.ollama_client.requests.get") as mock_get:
             mock_get.side_effect = requests.ConnectionError("refused")
             result = check_ollama_running("http://localhost:11434/api")
             self.assertFalse(result)
 
-    @patch('scriptchat.core.ollama_client.check_ollama_running', return_value=True)
+    @patch("scriptchat.core.ollama_client.check_ollama_running", return_value=True)
     def test_chat_with_tools_uses_openai_format(self, mock_check):
         """Test that tools are sent in OpenAI format (type: function, function: {...})."""
         cfg = self.make_config()
@@ -267,21 +271,21 @@ class OllamaClientTests(unittest.TestCase):
                             "type": "object",
                             "properties": {
                                 "city": {"type": "string", "description": "City name"},
-                                "unit": {"type": "string", "enum": ["c", "f"]}
+                                "unit": {"type": "string", "enum": ["c", "f"]},
                             },
-                            "required": ["city"]
-                        }
-                    }
+                            "required": ["city"],
+                        },
+                    },
                 },
                 "disabled_tool": {
                     "enabled": False,
                     "schema": {
                         "name": "disabled_tool",
                         "description": "This should not be sent",
-                        "parameters": {"type": "object", "properties": {}}
-                    }
-                }
-            }
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                },
+            },
         )
 
         class FakeResponse:
@@ -303,7 +307,9 @@ class OllamaClientTests(unittest.TestCase):
                 self.posts = []
 
             def post(self, url, json=None, timeout=None, stream=False):
-                self.posts.append({"url": url, "json": json, "timeout": timeout, "stream": stream})
+                self.posts.append(
+                    {"url": url, "json": json, "timeout": timeout, "stream": stream}
+                )
                 return FakeResponse()
 
         client.session = FakeSession()

@@ -19,7 +19,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from scriptchat.core.anthropic_client import AnthropicChatClient, THINKING_BUDGET_PRESETS
+from scriptchat.core.anthropic_client import (
+    AnthropicChatClient,
+    THINKING_BUDGET_PRESETS,
+)
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation, Message
 
@@ -38,7 +41,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="https://api.anthropic.com",
         api_key="test-key",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=True,
         system_prompt=None,
@@ -145,7 +148,7 @@ class AnthropicClientTests(unittest.TestCase):
             data = {
                 "content": [
                     {"type": "text", "text": "Hello, "},
-                    {"type": "text", "text": "world!"}
+                    {"type": "text", "text": "world!"},
                 ]
             }
             content, thinking = client._extract_content(data)
@@ -161,14 +164,14 @@ class AnthropicClientTests(unittest.TestCase):
             data = {
                 "content": [
                     {"type": "thinking", "thinking": "Let me think..."},
-                    {"type": "text", "text": "The answer is 42."}
+                    {"type": "text", "text": "The answer is 42."},
                 ]
             }
             content, thinking = client._extract_content(data)
             self.assertEqual(content, "The answer is 42.")
             self.assertEqual(thinking, "Let me think...")
 
-    @patch('scriptchat.core.anthropic_client.requests.Session')
+    @patch("scriptchat.core.anthropic_client.requests.Session")
     def test_chat_single_builds_correct_payload(self, mock_session_class):
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_config(Path(tmpdir))
@@ -181,7 +184,7 @@ class AnthropicClientTests(unittest.TestCase):
             mock_response = MagicMock()
             mock_response.json.return_value = {
                 "content": [{"type": "text", "text": "Hello!"}],
-                "usage": {"input_tokens": 10, "output_tokens": 5}
+                "usage": {"input_tokens": 10, "output_tokens": 5},
             }
             mock_response.raise_for_status = MagicMock()
             mock_session.post.return_value = mock_response
@@ -201,7 +204,7 @@ class AnthropicClientTests(unittest.TestCase):
 
             # Verify payload
             call_args = mock_session.post.call_args
-            payload = call_args.kwargs.get('json') or call_args[1].get('json')
+            payload = call_args.kwargs.get("json") or call_args[1].get("json")
 
             self.assertEqual(payload["model"], "claude-3-5-sonnet")
             self.assertEqual(payload["system"], "Be helpful")
@@ -213,7 +216,7 @@ class AnthropicClientTests(unittest.TestCase):
             self.assertEqual(convo.tokens_in, 10)
             self.assertEqual(convo.tokens_out, 5)
 
-    @patch('scriptchat.core.anthropic_client.requests.Session')
+    @patch("scriptchat.core.anthropic_client.requests.Session")
     def test_chat_with_thinking_includes_thinking_param(self, mock_session_class):
         with tempfile.TemporaryDirectory() as tmpdir:
             config = make_config(Path(tmpdir))
@@ -225,7 +228,7 @@ class AnthropicClientTests(unittest.TestCase):
             mock_response = MagicMock()
             mock_response.json.return_value = {
                 "content": [{"type": "text", "text": "Thought about it!"}],
-                "usage": {"input_tokens": 100, "output_tokens": 50}
+                "usage": {"input_tokens": 100, "output_tokens": 50},
             }
             mock_response.raise_for_status = MagicMock()
             mock_session.post.return_value = mock_response
@@ -243,13 +246,13 @@ class AnthropicClientTests(unittest.TestCase):
             client.chat(convo, "Think hard", streaming=False)
 
             call_args = mock_session.post.call_args
-            payload = call_args.kwargs.get('json') or call_args[1].get('json')
+            payload = call_args.kwargs.get("json") or call_args[1].get("json")
 
             self.assertIn("thinking", payload)
             self.assertEqual(payload["thinking"]["type"], "enabled")
             self.assertEqual(payload["thinking"]["budget_tokens"], 16000)
 
-    @patch('scriptchat.core.anthropic_client.requests.Session')
+    @patch("scriptchat.core.anthropic_client.requests.Session")
     def test_chat_with_tools_converts_to_anthropic_format(self, mock_session_class):
         """Test that tools are converted to Anthropic format (parameters → input_schema)."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -262,7 +265,7 @@ class AnthropicClientTests(unittest.TestCase):
             mock_response = MagicMock()
             mock_response.json.return_value = {
                 "content": [{"type": "text", "text": "I'll use the weather tool"}],
-                "usage": {"input_tokens": 20, "output_tokens": 10}
+                "usage": {"input_tokens": 20, "output_tokens": 10},
             }
             mock_response.raise_for_status = MagicMock()
             mock_session.post.return_value = mock_response
@@ -284,28 +287,31 @@ class AnthropicClientTests(unittest.TestCase):
                             "parameters": {
                                 "type": "object",
                                 "properties": {
-                                    "city": {"type": "string", "description": "City name"},
-                                    "unit": {"type": "string", "enum": ["c", "f"]}
+                                    "city": {
+                                        "type": "string",
+                                        "description": "City name",
+                                    },
+                                    "unit": {"type": "string", "enum": ["c", "f"]},
                                 },
-                                "required": ["city"]
-                            }
-                        }
+                                "required": ["city"],
+                            },
+                        },
                     },
                     "disabled_tool": {
                         "enabled": False,
                         "schema": {
                             "name": "disabled_tool",
                             "description": "This should not be sent",
-                            "parameters": {"type": "object", "properties": {}}
-                        }
-                    }
-                }
+                            "parameters": {"type": "object", "properties": {}},
+                        },
+                    },
+                },
             )
 
             client.chat(convo, "What's the weather?", streaming=False)
 
             call_args = mock_session.post.call_args
-            payload = call_args.kwargs.get('json') or call_args[1].get('json')
+            payload = call_args.kwargs.get("json") or call_args[1].get("json")
 
             # Verify tools are in payload
             self.assertIn("tools", payload)

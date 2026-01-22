@@ -21,7 +21,12 @@ from pathlib import Path
 from scriptchat.core.commands import AppState
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation
-from scriptchat.ui.events import UIEventType, UIEventEmitter, UIEvent, parse_ui_events_from_log
+from scriptchat.ui.events import (
+    UIEventType,
+    UIEventEmitter,
+    UIEvent,
+    parse_ui_events_from_log,
+)
 from scriptchat.ui.test_harness import UITestHarness, run_ui_test
 
 
@@ -40,7 +45,7 @@ def make_test_state(tmp_path: Path):
     cfg = Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=tmp_path,
         enable_streaming=False,
         system_prompt=None,
@@ -68,7 +73,7 @@ def make_test_state(tmp_path: Path):
         client=None,
         conversations_root=tmp_path,
         file_registry={},
-        folder_registry={}
+        folder_registry={},
     )
 
 
@@ -85,7 +90,7 @@ class UIEventEmitterTests(unittest.TestCase):
 
         conv_events = emitter.get_events(UIEventType.CONVERSATION_UPDATED)
         self.assertEqual(len(conv_events), 1)
-        self.assertEqual(conv_events[0].data['message_count'], 5)
+        self.assertEqual(conv_events[0].data["message_count"], 5)
 
     def test_get_last_event(self):
         emitter = UIEventEmitter()
@@ -94,7 +99,7 @@ class UIEventEmitterTests(unittest.TestCase):
         emitter.emit(UIEventType.INPUT_CHANGED, text="abc")
 
         last = emitter.get_last_event(UIEventType.INPUT_CHANGED)
-        self.assertEqual(last.data['text'], "abc")
+        self.assertEqual(last.data["text"], "abc")
 
     def test_listener_notification(self):
         emitter = UIEventEmitter()
@@ -128,7 +133,7 @@ class UIEventEmitterTests(unittest.TestCase):
         event = UIEvent(
             type=UIEventType.MESSAGE_SENT,
             timestamp="2024-01-01T12:00:00",
-            data={"content": "hello"}
+            data={"content": "hello"},
         )
         line = event.to_log_line()
         self.assertIn("UI_EVENT|", line)
@@ -140,7 +145,7 @@ class UIEventEmitterTests(unittest.TestCase):
         event = UIEvent.from_log_line(line)
         self.assertIsNotNone(event)
         self.assertEqual(event.type, UIEventType.MESSAGE_SENT)
-        self.assertEqual(event.data['content'], "hello")
+        self.assertEqual(event.data["content"], "hello")
 
     def test_parse_invalid_log_line(self):
         event = UIEvent.from_log_line("not a valid event line")
@@ -176,8 +181,8 @@ class UIEventEmitterTests(unittest.TestCase):
         events = emitter.get_events()
         self.assertEqual(len(events), 5)
         # Should have the last 5 events
-        self.assertEqual(events[0].data['text'], "5")
-        self.assertEqual(events[4].data['text'], "9")
+        self.assertEqual(events[0].data["text"], "5")
+        self.assertEqual(events[4].data["text"], "9")
 
 
 class UITestHarnessTests(unittest.TestCase):
@@ -209,14 +214,14 @@ class UITestHarnessTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('user', 'hello world')
+            harness.add_message("user", "hello world")
 
             # Check message was added
             self.assertEqual(len(state.current_conversation.messages), 1)
 
             # Check display was updated
             conv_text = harness.get_conversation_text()
-            self.assertIn('hello world', conv_text)
+            self.assertIn("hello world", conv_text)
 
     def test_set_and_get_input(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -237,14 +242,18 @@ class UITestHarnessTests(unittest.TestCase):
             harness.setup_component_mode()
 
             selected_value = [None]
+
             def on_select(value):
                 selected_value[0] = value
 
-            harness.show_selection_menu([
-                ("a", "Option A"),
-                ("b", "Option B"),
-                ("c", "Option C"),
-            ], on_select)
+            harness.show_selection_menu(
+                [
+                    ("a", "Option A"),
+                    ("b", "Option B"),
+                    ("c", "Option C"),
+                ],
+                on_select,
+            )
 
             self.assertTrue(harness.is_menu_visible())
             self.assertEqual(harness.get_menu_index(), 0)
@@ -262,12 +271,12 @@ class UITestHarnessTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('user', 'hello')
-            harness.add_message('assistant', 'hi there')
+            harness.add_message("user", "hello")
+            harness.add_message("assistant", "hi there")
 
-            harness.assert_conversation_contains('hello')
-            harness.assert_conversation_contains('hi there')
-            harness.assert_conversation_not_contains('goodbye')
+            harness.assert_conversation_contains("hello")
+            harness.assert_conversation_contains("hi there")
+            harness.assert_conversation_not_contains("goodbye")
             harness.assert_thinking(False)
             harness.assert_message_count(2)
 
@@ -278,7 +287,7 @@ class UITestHarnessTests(unittest.TestCase):
             harness.setup_component_mode()
 
             with self.assertRaises(AssertionError):
-                harness.assert_conversation_contains('nonexistent')
+                harness.assert_conversation_contains("nonexistent")
 
     def test_events_emitted(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -286,7 +295,7 @@ class UITestHarnessTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('user', 'test')
+            harness.add_message("user", "test")
 
             events = harness.ui.events.get_events(UIEventType.CONVERSATION_UPDATED)
             self.assertGreater(len(events), 0)
@@ -315,13 +324,13 @@ class UITestHarnessTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('user', 'hello')
-            harness.add_message('assistant', 'hi')
+            harness.add_message("user", "hello")
+            harness.add_message("assistant", "hi")
 
             messages = harness.get_conversation_messages()
             self.assertEqual(len(messages), 2)
-            self.assertEqual(messages[0].role, 'user')
-            self.assertEqual(messages[1].role, 'assistant')
+            self.assertEqual(messages[0].role, "user")
+            self.assertEqual(messages[1].role, "assistant")
 
     def test_cancel_menu(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -345,7 +354,7 @@ class RunUITestTests(unittest.TestCase):
             state = make_test_state(Path(tmpdir))
 
             def test_fn(harness):
-                harness.add_message('user', 'hello')
+                harness.add_message("user", "hello")
                 harness.assert_message_count(1)
 
             result = run_ui_test("test_hello", state, test_fn)
@@ -369,7 +378,7 @@ class RunUITestTests(unittest.TestCase):
             state = make_test_state(Path(tmpdir))
 
             def test_fn(harness):
-                harness.add_message('user', 'hello')
+                harness.add_message("user", "hello")
 
             result = run_ui_test("test_events", state, test_fn)
             self.assertIsNotNone(result.events)
@@ -396,15 +405,13 @@ class ThinkingContentDisplayTests(unittest.TestCase):
             harness.setup_component_mode()
 
             harness.add_message(
-                'assistant',
-                'The answer is 4.',
-                thinking='Let me calculate: 2 + 2 = 4'
+                "assistant", "The answer is 4.", thinking="Let me calculate: 2 + 2 = 4"
             )
 
             conv_text = harness.get_conversation_text()
-            self.assertIn('<thinking>', conv_text)
-            self.assertIn('Let me calculate', conv_text)
-            self.assertIn('The answer is 4', conv_text)
+            self.assertIn("<thinking>", conv_text)
+            self.assertIn("Let me calculate", conv_text)
+            self.assertIn("The answer is 4", conv_text)
 
     def test_thinking_content_in_gray(self):
         """Thinking content should use gray ANSI codes."""
@@ -413,11 +420,11 @@ class ThinkingContentDisplayTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('assistant', 'response', thinking='reasoning')
+            harness.add_message("assistant", "response", thinking="reasoning")
 
             conv_text = harness.get_conversation_text()
             # Gray ANSI code
-            self.assertIn('\033[90m', conv_text)
+            self.assertIn("\033[90m", conv_text)
 
 
 class MarkdownRenderingTests(unittest.TestCase):
@@ -429,13 +436,13 @@ class MarkdownRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('assistant', 'This is **bold** text')
+            harness.add_message("assistant", "This is **bold** text")
 
             conv_text = harness.get_conversation_text()
             # Bold ANSI code
-            self.assertIn('\033[1m', conv_text)
-            self.assertIn('bold', conv_text)
-            self.assertNotIn('**', conv_text)
+            self.assertIn("\033[1m", conv_text)
+            self.assertIn("bold", conv_text)
+            self.assertNotIn("**", conv_text)
 
     def test_code_rendering(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -443,13 +450,13 @@ class MarkdownRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('assistant', 'Use `code` here')
+            harness.add_message("assistant", "Use `code` here")
 
             conv_text = harness.get_conversation_text()
             # Cyan ANSI code
-            self.assertIn('\033[96m', conv_text)
-            self.assertIn('code', conv_text)
-            self.assertNotIn('`', conv_text)
+            self.assertIn("\033[96m", conv_text)
+            self.assertIn("code", conv_text)
+            self.assertNotIn("`", conv_text)
 
     def test_header_rendering(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -457,12 +464,12 @@ class MarkdownRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('assistant', '## Section Header')
+            harness.add_message("assistant", "## Section Header")
 
             conv_text = harness.get_conversation_text()
-            self.assertIn('\033[1m', conv_text)  # Bold for headers
-            self.assertIn('Section Header', conv_text)
-            self.assertNotIn('##', conv_text)
+            self.assertIn("\033[1m", conv_text)  # Bold for headers
+            self.assertIn("Section Header", conv_text)
+            self.assertNotIn("##", conv_text)
 
 
 class DialogEventTests(unittest.TestCase):
@@ -502,6 +509,7 @@ class DialogEventTests(unittest.TestCase):
             harness.setup_component_mode()
 
             selected = [None]
+
             def on_select(value):
                 selected[0] = value
 
@@ -595,14 +603,14 @@ class MessageRoleRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('echo', 'Echo content here')
+            harness.add_message("echo", "Echo content here")
 
             conv_text = harness.get_conversation_text()
             # Yellow ANSI code
-            self.assertIn('\033[93m', conv_text)
-            self.assertIn('Echo content here', conv_text)
+            self.assertIn("\033[93m", conv_text)
+            self.assertIn("Echo content here", conv_text)
             # No [echo] prefix
-            self.assertNotIn('[echo]', conv_text)
+            self.assertNotIn("[echo]", conv_text)
 
     def test_note_message_rendering(self):
         """Test note messages render in magenta with prefix."""
@@ -611,13 +619,13 @@ class MessageRoleRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('note', 'Note content here')
+            harness.add_message("note", "Note content here")
 
             conv_text = harness.get_conversation_text()
             # Magenta ANSI code
-            self.assertIn('\033[95m', conv_text)
-            self.assertIn('[note]', conv_text)
-            self.assertIn('Note content here', conv_text)
+            self.assertIn("\033[95m", conv_text)
+            self.assertIn("[note]", conv_text)
+            self.assertIn("Note content here", conv_text)
 
     def test_system_error_rendering(self):
         """Test system messages starting with Error are red."""
@@ -626,11 +634,11 @@ class MessageRoleRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('system', 'Error: Something went wrong')
+            harness.add_message("system", "Error: Something went wrong")
 
             conv_text = harness.get_conversation_text()
             # Red ANSI code
-            self.assertIn('\033[91m', conv_text)
+            self.assertIn("\033[91m", conv_text)
 
     def test_status_error_rendering(self):
         """Test status messages starting with Error are red."""
@@ -639,11 +647,11 @@ class MessageRoleRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('status', 'Error: Connection failed')
+            harness.add_message("status", "Error: Connection failed")
 
             conv_text = harness.get_conversation_text()
             # Red ANSI code
-            self.assertIn('\033[91m', conv_text)
+            self.assertIn("\033[91m", conv_text)
 
     def test_user_message_rendering(self):
         """Test user messages render in cyan."""
@@ -652,12 +660,12 @@ class MessageRoleRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('user', 'User input')
+            harness.add_message("user", "User input")
 
             conv_text = harness.get_conversation_text()
             # Cyan ANSI code
-            self.assertIn('\033[96m', conv_text)
-            self.assertIn('[user]', conv_text)
+            self.assertIn("\033[96m", conv_text)
+            self.assertIn("[user]", conv_text)
 
     def test_assistant_message_rendering(self):
         """Test assistant messages render in green."""
@@ -666,12 +674,12 @@ class MessageRoleRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('assistant', 'Assistant response')
+            harness.add_message("assistant", "Assistant response")
 
             conv_text = harness.get_conversation_text()
             # Green ANSI code
-            self.assertIn('\033[92m', conv_text)
-            self.assertIn('[assistant]', conv_text)
+            self.assertIn("\033[92m", conv_text)
+            self.assertIn("[assistant]", conv_text)
 
 
 class UIStateSnapshotTests(unittest.TestCase):
@@ -686,7 +694,7 @@ class UIStateSnapshotTests(unittest.TestCase):
 
             # Set various state values
             harness.set_input("test input")
-            harness.add_message('user', 'hello')
+            harness.add_message("user", "hello")
             harness.ui.thinking = True
             harness.ui.multiline_mode = True
             harness.ui.prompt_message = "Confirm?"
@@ -731,6 +739,7 @@ class UIEventEmitterAdvancedTests(unittest.TestCase):
 
         def emit_soon():
             import time
+
             time.sleep(0.05)
             emitter.emit(UIEventType.THINKING_STOPPED)
 
@@ -755,6 +764,7 @@ class UIEventEmitterAdvancedTests(unittest.TestCase):
 
         def emit_events():
             import time
+
             time.sleep(0.05)
             emitter.emit(UIEventType.INPUT_CHANGED, text="a")
             time.sleep(0.05)
@@ -766,10 +776,10 @@ class UIEventEmitterAdvancedTests(unittest.TestCase):
         event = emitter.wait_for_event(
             UIEventType.INPUT_CHANGED,
             timeout=1.0,
-            predicate=lambda e: len(e.data.get('text', '')) > 2
+            predicate=lambda e: len(e.data.get("text", "")) > 2,
         )
         self.assertIsNotNone(event)
-        self.assertEqual(event.data['text'], "abc")
+        self.assertEqual(event.data["text"], "abc")
 
     def test_get_events_with_since_filter(self):
         """Test filtering events by timestamp."""
@@ -820,12 +830,12 @@ class MarkdownAdvancedRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('assistant', 'This is **bold** and **also bold**')
+            harness.add_message("assistant", "This is **bold** and **also bold**")
 
             conv_text = harness.get_conversation_text()
-            self.assertIn('bold', conv_text)
-            self.assertIn('also bold', conv_text)
-            self.assertNotIn('**', conv_text)
+            self.assertIn("bold", conv_text)
+            self.assertIn("also bold", conv_text)
+            self.assertNotIn("**", conv_text)
 
     def test_code_not_spanning_newlines(self):
         """Test that code backticks don't span newlines."""
@@ -835,11 +845,11 @@ class MarkdownAdvancedRenderingTests(unittest.TestCase):
             harness.setup_component_mode()
 
             # Backticks on different lines should not match
-            harness.add_message('assistant', 'Start `code\nend` here')
+            harness.add_message("assistant", "Start `code\nend` here")
 
             conv_text = harness.get_conversation_text()
             # The backticks should remain since they span newlines
-            self.assertIn('`', conv_text)
+            self.assertIn("`", conv_text)
 
     def test_headers_at_different_levels(self):
         """Test headers from h1 to h6."""
@@ -848,14 +858,14 @@ class MarkdownAdvancedRenderingTests(unittest.TestCase):
             harness = UITestHarness(state)
             harness.setup_component_mode()
 
-            harness.add_message('assistant', '# H1\n## H2\n### H3')
+            harness.add_message("assistant", "# H1\n## H2\n### H3")
 
             conv_text = harness.get_conversation_text()
-            self.assertIn('H1', conv_text)
-            self.assertIn('H2', conv_text)
-            self.assertIn('H3', conv_text)
+            self.assertIn("H1", conv_text)
+            self.assertIn("H2", conv_text)
+            self.assertIn("H3", conv_text)
             # No hash marks
-            self.assertNotIn('#', conv_text)
+            self.assertNotIn("#", conv_text)
 
 
 class ResolveDelTargetTests(unittest.TestCase):
@@ -868,10 +878,8 @@ class ResolveDelTargetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             conversations_root = Path(tmpdir)
 
-            target_id, prompt, error, _, target_is_current = resolve_del_target_from_args(
-                "",
-                conversations_root,
-                "current-convo-id"
+            target_id, prompt, error, _, target_is_current = (
+                resolve_del_target_from_args("", conversations_root, "current-convo-id")
             )
 
             self.assertEqual(target_id, "current-convo-id")
@@ -889,7 +897,7 @@ class ResolveDelTargetTests(unittest.TestCase):
             target_id, prompt, error, _, _ = resolve_del_target_from_args(
                 "999",  # No conversations exist
                 conversations_root,
-                None
+                None,
             )
 
             self.assertIsNone(target_id)
@@ -903,9 +911,7 @@ class ResolveDelTargetTests(unittest.TestCase):
             conversations_root = Path(tmpdir)
 
             target_id, prompt, error, _, _ = resolve_del_target_from_args(
-                "abc",
-                conversations_root,
-                None
+                "abc", conversations_root, None
             )
 
             self.assertIsNone(target_id)

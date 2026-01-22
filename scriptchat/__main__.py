@@ -20,7 +20,13 @@ import sys
 from pathlib import Path
 
 from .core.config import load_config
-from .core.conversations import Conversation, Message, save_conversation, list_conversations, load_conversation
+from .core.conversations import (
+    Conversation,
+    Message,
+    save_conversation,
+    list_conversations,
+    load_conversation,
+)
 from .core.exports import (
     export_conversation_md,
     export_conversation_json,
@@ -32,7 +38,17 @@ from .core.exports import (
 from .core.ollama_client import OllamaChatClient
 from .core.openai_client import OpenAIChatClient
 from .core.provider_dispatcher import ProviderDispatcher
-from .core.commands import AppState, assert_last_response, assert_json_response, handle_command, set_model, set_temperature, set_timeout, resolve_placeholders, expand_variables
+from .core.commands import (
+    AppState,
+    assert_last_response,
+    assert_json_response,
+    handle_command,
+    set_model,
+    set_temperature,
+    set_timeout,
+    resolve_placeholders,
+    expand_variables,
+)
 from .core.config import reasoning_default_for_model
 from .ui.app import run_ui
 
@@ -69,7 +85,7 @@ def parse_script_lines(lines: list[str]) -> list[str]:
         line = raw.strip()
 
         if not in_multiline:
-            if not line or line.startswith('#'):
+            if not line or line.startswith("#"):
                 continue
 
             # Check for triple quotes
@@ -85,9 +101,9 @@ def parse_script_lines(lines: list[str]) -> list[str]:
                     in_multiline = True
                     # Extract prefix before """ (e.g., "/prompt ")
                     idx = line.index('"""')
-                    multiline_prefix = line[:idx + 3]  # Include the """
+                    multiline_prefix = line[: idx + 3]  # Include the """
                     # Get content after """ on same line
-                    rest = line[idx + 3:]
+                    rest = line[idx + 3 :]
                     if rest:
                         multiline_buffer = [rest]
                     else:
@@ -107,7 +123,7 @@ def parse_script_lines(lines: list[str]) -> list[str]:
                 if idx > 0:
                     multiline_buffer.append(raw.rstrip()[:idx])
                 # Combine all parts with newlines
-                combined_content = '\n'.join(multiline_buffer)
+                combined_content = "\n".join(multiline_buffer)
                 # Build final line
                 if multiline_prefix.strip() == '"""':
                     # Standalone triple-quote block - strip quotes
@@ -125,7 +141,7 @@ def parse_script_lines(lines: list[str]) -> list[str]:
 
     # Handle unclosed multi-line block
     if in_multiline and (multiline_buffer or multiline_prefix):
-        combined_content = '\n'.join(multiline_buffer)
+        combined_content = "\n".join(multiline_buffer)
         if multiline_prefix.strip() == '"""':
             # Standalone triple-quote block - strip quotes
             final_line = combined_content
@@ -138,10 +154,7 @@ def parse_script_lines(lines: list[str]) -> list[str]:
 
 
 def handle_batch_command(
-    line: str,
-    state: AppState,
-    line_num: int,
-    continue_on_error: bool = False
+    line: str, state: AppState, line_num: int, continue_on_error: bool = False
 ) -> tuple[bool, str | None, int | None]:
     """Handle a command in batch mode.
 
@@ -179,11 +192,11 @@ def handle_batch_command(
         args = parts[1] if len(parts) > 1 else ""
 
     # Commands that work in batch mode
-    if command == 'exit':
+    if command == "exit":
         logger.info("Script requested exit via /exit command")
         return False, None, 0
 
-    if command == 'assert':
+    if command == "assert":
         pattern = args.strip()
         if not pattern:
             print(f"[{line_num}] Error: /assert requires a pattern")
@@ -194,18 +207,20 @@ def handle_batch_command(
             return True, None, None
         return (True, None, 1) if continue_on_error else (False, None, 1)
 
-    if command == 'assert-not':
+    if command == "assert-not":
         pattern = args.strip()
         if not pattern:
             print(f"[{line_num}] Error: /assert-not requires a pattern")
             return True, None, None
-        passed, msg = assert_last_response(state.current_conversation, pattern, negate=True)
+        passed, msg = assert_last_response(
+            state.current_conversation, pattern, negate=True
+        )
         print(f"[{line_num}] {msg}")
         if passed:
             return True, None, None
         return (True, None, 1) if continue_on_error else (False, None, 1)
 
-    if command == 'assert-json':
+    if command == "assert-json":
         # Optional JSONPath argument
         jsonpath = args.strip() if args.strip() else None
         passed, msg = assert_json_response(state.current_conversation, jsonpath)
@@ -214,18 +229,20 @@ def handle_batch_command(
             return True, None, None
         return (True, None, 1) if continue_on_error else (False, None, 1)
 
-    if command == 'new':
+    if command == "new":
         result = handle_command(line, state)
         print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command == 'model':
+    if command == "model":
         if not args:
-            print(f"[{line_num}] Error: /model requires a model name (e.g., /model llama3 or /model ollama/llama3)")
+            print(
+                f"[{line_num}] Error: /model requires a model name (e.g., /model llama3 or /model ollama/llama3)"
+            )
             return True, None, None
         # Accept provider/model or just model name
-        if '/' in args:
-            provider_id, model_name = args.split('/', 1)
+        if "/" in args:
+            provider_id, model_name = args.split("/", 1)
             provider_id = provider_id.strip()
             model_name = model_name.strip()
             if provider_id:
@@ -243,7 +260,7 @@ def handle_batch_command(
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command == 'temp':
+    if command == "temp":
         if not args:
             print(f"[{line_num}] Error: /temp requires a temperature value")
             return True, None, None
@@ -256,13 +273,13 @@ def handle_batch_command(
             print(f"[{line_num}] Error: Invalid temperature value: {args}")
         return True, None, None
 
-    if command == 'reason':
+    if command == "reason":
         result = handle_command(line, state)
         if result.message:
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command == 'timeout':
+    if command == "timeout":
         if not args:
             print(f"[{line_num}] Current timeout: {state.config.timeout} seconds")
             return True, None, None
@@ -274,10 +291,10 @@ def handle_batch_command(
             print(f"[{line_num}] Error: Invalid timeout value: {args}")
         return True, None, None
 
-    if command == 'stream':
+    if command == "stream":
         arg = args.strip().lower()
-        if arg in ('on', 'off'):
-            state.config.enable_streaming = (arg == 'on')
+        if arg in ("on", "off"):
+            state.config.enable_streaming = arg == "on"
             status = "enabled" if state.config.enable_streaming else "disabled"
             print(f"[{line_num}] Streaming {status}")
         elif not arg:
@@ -288,12 +305,15 @@ def handle_batch_command(
             print(f"[{line_num}] Error: /stream expects 'on' or 'off'")
         return True, None, None
 
-    if command == 'prompt':
+    if command == "prompt":
         if not args:
             print(f"[{line_num}] Error: /prompt requires an argument")
             return True, None, None
-        if args.lower() == 'clear':
-            if state.current_conversation.messages and state.current_conversation.messages[0].role == 'system':
+        if args.lower() == "clear":
+            if (
+                state.current_conversation.messages
+                and state.current_conversation.messages[0].role == "system"
+            ):
                 state.current_conversation.messages.pop(0)
             state.current_conversation.system_prompt = None
             state.last_command_output = "System prompt cleared"
@@ -304,15 +324,20 @@ def handle_batch_command(
             if prompt_text.startswith('"""') and prompt_text.endswith('"""'):
                 prompt_text = prompt_text[3:-3]
 
-            if state.current_conversation.messages and state.current_conversation.messages[0].role == 'system':
+            if (
+                state.current_conversation.messages
+                and state.current_conversation.messages[0].role == "system"
+            ):
                 state.current_conversation.messages.pop(0)
             state.current_conversation.system_prompt = prompt_text
-            state.current_conversation.messages.insert(0, Message(role='system', content=prompt_text))
+            state.current_conversation.messages.insert(
+                0, Message(role="system", content=prompt_text)
+            )
             state.last_command_output = "System prompt set"
             print(f"[{line_num}] System prompt set")
         return True, None, None
 
-    if command == 'save':
+    if command == "save":
         if not args:
             print(f"[{line_num}] Error: /save requires a save name in batch mode")
             return True, None, None
@@ -321,7 +346,7 @@ def handle_batch_command(
                 state.conversations_root,
                 state.current_conversation,
                 save_name=args,
-                system_prompt=state.current_conversation.system_prompt
+                system_prompt=state.current_conversation.system_prompt,
             )
             msg = f"Conversation saved as: {args}"
             state.last_command_output = msg
@@ -330,19 +355,21 @@ def handle_batch_command(
             print(f"[{line_num}] Error saving conversation: {e}")
         return True, None, None
 
-    if command == 'import':
+    if command == "import":
         if not args:
             print(f"[{line_num}] Error: /import requires a path")
             return True, None, None
         try:
-            imported = import_conversation_from_file(Path(args), state.conversations_root)
+            imported = import_conversation_from_file(
+                Path(args), state.conversations_root
+            )
             state.current_conversation = imported
             print(f"[{line_num}] Imported conversation as: {imported.id}")
         except Exception as e:
             print(f"[{line_num}] Error importing: {e}")
         return True, None, None
 
-    if command == 'open':
+    if command == "open":
         # Parse --archived and --idx flags
         from_archived = False
         idx = None
@@ -361,7 +388,9 @@ def handle_batch_command(
                 try:
                     idx = int(arg_parts[i + 1])
                 except ValueError:
-                    print(f"[{line_num}] Error: Invalid index '{arg_parts[i + 1]}' (must be an integer)")
+                    print(
+                        f"[{line_num}] Error: Invalid index '{arg_parts[i + 1]}' (must be an integer)"
+                    )
                     return True, None, None
                 i += 2
             else:
@@ -373,7 +402,9 @@ def handle_batch_command(
 
         # In batch mode, we require either --idx or a name
         if idx is None and not name_arg:
-            print(f"[{line_num}] Error: /open requires a conversation name or --idx N in batch mode")
+            print(
+                f"[{line_num}] Error: /open requires a conversation name or --idx N in batch mode"
+            )
             return True, None, None
 
         filter_mode = "archived" if from_archived else "active"
@@ -387,7 +418,9 @@ def handle_batch_command(
         # Open by index if --idx is provided
         if idx is not None:
             if idx < 0 or idx >= len(summaries):
-                print(f"[{line_num}] Error: Index {idx} out of range (0-{len(summaries)-1})")
+                print(
+                    f"[{line_num}] Error: Index {idx} out of range (0-{len(summaries)-1})"
+                )
                 return True, None, None
             target = summaries[idx].dir_name
             display = summaries[idx].display_name
@@ -395,7 +428,12 @@ def handle_batch_command(
             # Open by name
             matches = []
             for s in summaries:
-                if s.display_name == name_arg or s.dir_name == name_arg or name_arg in s.display_name or name_arg in s.dir_name:
+                if (
+                    s.display_name == name_arg
+                    or s.dir_name == name_arg
+                    or name_arg in s.display_name
+                    or name_arg in s.dir_name
+                ):
                     matches.append(s)
 
             if len(matches) == 0:
@@ -406,7 +444,9 @@ def handle_batch_command(
                 hint = ", ".join(match_names)
                 if len(matches) > 5:
                     hint += f", ... ({len(matches)} total)"
-                print(f"[{line_num}] Error: Multiple conversations match '{name_arg}': {hint}")
+                print(
+                    f"[{line_num}] Error: Multiple conversations match '{name_arg}': {hint}"
+                )
                 return True, None, None
 
             target = matches[0].dir_name
@@ -415,9 +455,7 @@ def handle_batch_command(
         # Load conversation (from archive if needed)
         try:
             conversation = load_conversation(
-                state.conversations_root,
-                target,
-                from_archive=from_archived
+                state.conversations_root, target, from_archive=from_archived
             )
             state.current_conversation = conversation
             # Rehydrate file registry for placeholder expansion
@@ -428,25 +466,25 @@ def handle_batch_command(
             print(f"[{line_num}] Error opening conversation: {e}")
         return True, None, None
 
-    if command == 'profile':
+    if command == "profile":
         result = handle_command(line, state)
         if result.message:
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command == 'undo':
+    if command == "undo":
         result = handle_command(line, state)
         if result.message:
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command == 'send':
+    if command == "send":
         if not args:
             print(f"[{line_num}] Error: /send requires a message")
             return True, None, None
         return True, args, None
 
-    if command == 'file':
+    if command == "file":
         result = handle_command(line, state)
         if result.file_content:
             print(f"[{line_num}] {result.message}")
@@ -455,21 +493,21 @@ def handle_batch_command(
             print(f"[{line_num}] {result.message}")
             return True, None, None
 
-    if command in ('folder', 'unfolder'):
+    if command in ("folder", "unfolder"):
         result = handle_command(line, state)
         print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command == 'export':
+    if command == "export":
         format_arg = args.strip().lower() or "md"
-        if format_arg not in ('md', 'json', 'html'):
+        if format_arg not in ("md", "json", "html"):
             print(f"[{line_num}] Error: /export format must be 'md', 'json', or 'html'")
             return True, None, None
         target_dir = state.config.exports_dir or Path.cwd()
         try:
-            if format_arg == 'md':
+            if format_arg == "md":
                 path = export_conversation_md(state.current_conversation, target_dir)
-            elif format_arg == 'json':
+            elif format_arg == "json":
                 path = export_conversation_json(state.current_conversation, target_dir)
             else:
                 path = export_conversation_html(state.current_conversation, target_dir)
@@ -487,33 +525,34 @@ def handle_batch_command(
             print(f"[{line_num}] Error exporting: {e}")
         return True, None, None
 
-    if command == 'echo':
+    if command == "echo":
         if not args:
             print()
         else:
             print(args)
         return True, None, None
 
-    if command == 'tail':
+    if command == "tail":
         result = handle_command(line, state)
         if result.message:
             state.last_command_output = result.message
             print(result.message)
         return True, None, None
 
-    if command == 'cat':
+    if command == "cat":
         result = handle_command(line, state)
         if result.message:
             state.last_command_output = result.message
             print(result.message)
         return True, None, None
 
-    if command == 'sleep':
+    if command == "sleep":
         if not args:
             print(f"[{line_num}] Error: /sleep requires duration in seconds")
             return True, None, None
         try:
             import time
+
             seconds = float(args)
             if seconds < 0:
                 print(f"[{line_num}] Error: Sleep duration must be positive")
@@ -525,14 +564,15 @@ def handle_batch_command(
             print(f"[{line_num}] Error: Invalid sleep duration: {args}")
         return True, None, None
 
-    if command == 'set':
-        if not args or '=' not in args:
+    if command == "set":
+        if not args or "=" not in args:
             print(f"[{line_num}] Error: /set requires name=value")
             return True, None, None
-        name, value = args.split('=', 1)
+        name, value = args.split("=", 1)
         name = name.strip()
         import re as re_module
-        if not re_module.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', name):
+
+        if not re_module.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", name):
             print(f"[{line_num}] Error: Invalid variable name: {name}")
             return True, None, None
 
@@ -548,13 +588,14 @@ def handle_batch_command(
             print(f"[{line_num}] Set ${{{name}}} = {value}")
         return True, None, None
 
-    if command == 'unset':
+    if command == "unset":
         if not args or not args.strip():
             print(f"[{line_num}] Error: /unset requires a variable name")
             return True, None, None
         name = args.strip()
         import re as re_module
-        if not re_module.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', name):
+
+        if not re_module.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", name):
             print(f"[{line_num}] Error: Invalid variable name: {name}")
             return True, None, None
         if name in state.variables:
@@ -564,7 +605,7 @@ def handle_batch_command(
             print(f"[{line_num}] Variable ${{{name}}} not defined")
         return True, None, None
 
-    if command == 'vars':
+    if command == "vars":
         if not state.variables:
             print(f"[{line_num}] No variables defined.")
         else:
@@ -572,21 +613,32 @@ def handle_batch_command(
             print(f"[{line_num}] Variables:\n" + "\n".join(lines_out))
         return True, None, None
 
-    if command == 'include':
+    if command == "include":
         if not args:
             print(f"[{line_num}] Error: /include requires a script path")
             return True, None, None
         # Execute another script file inline
         try:
             script_path = Path(args.strip()).expanduser()
-            with open(script_path, 'r', encoding='utf-8') as f:
+            with open(script_path, "r", encoding="utf-8") as f:
                 lines = f.readlines()
             print(f"[{line_num}] Including script: {script_path}")
             # Run the included script inline
-            exit_code = run_batch_lines(lines, state, continue_on_error=continue_on_error, source_label=str(script_path))
+            exit_code = run_batch_lines(
+                lines,
+                state,
+                continue_on_error=continue_on_error,
+                source_label=str(script_path),
+            )
             if exit_code != 0:
-                print(f"[{line_num}] Error: Included script failed with exit code {exit_code}")
-                return (True, None, exit_code) if continue_on_error else (False, None, exit_code)
+                print(
+                    f"[{line_num}] Error: Included script failed with exit code {exit_code}"
+                )
+                return (
+                    (True, None, exit_code)
+                    if continue_on_error
+                    else (False, None, exit_code)
+                )
             print(f"[{line_num}] Included script completed successfully")
         except FileNotFoundError:
             print(f"[{line_num}] Error: File not found: {args}")
@@ -596,7 +648,7 @@ def handle_batch_command(
             return True, None, None
         return True, None, None
 
-    if command == 'template':
+    if command == "template":
         result = handle_command(line, state)
         if result.file_content:
             # template insert - print message but don't send (insert is UI-only in batch mode)
@@ -609,24 +661,54 @@ def handle_batch_command(
                 print(f"[{line_num}] {result.message}")
             return True, None, None
 
-    if command == 'tool':
+    if command == "tool":
         result = handle_command(line, state)
         if result.message:
             state.last_command_output = result.message
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
-    if command in ('retry', 'tag', 'tags', 'untag', 'log-level', 'files', 'unfile', 'note', 'history', 'alias', 'chats', 'bookmark', 'goto', 'append', 'summarize', 'tokens', 'usage', 'help', 'preset', 'thinking', 'models', 'keys', 'examples', 'assert-output', 'assert-output-not'):
+    if command in (
+        "retry",
+        "tag",
+        "tags",
+        "untag",
+        "log-level",
+        "files",
+        "unfile",
+        "note",
+        "history",
+        "alias",
+        "chats",
+        "bookmark",
+        "goto",
+        "append",
+        "summarize",
+        "tokens",
+        "usage",
+        "help",
+        "preset",
+        "thinking",
+        "models",
+        "keys",
+        "examples",
+        "assert-output",
+        "assert-output-not",
+    ):
         result = handle_command(line, state)
         if result.message:
             # Store output for /assert-output, but don't store assert outputs themselves
-            if command not in ('assert-output', 'assert-output-not'):
+            if command not in ("assert-output", "assert-output-not"):
                 state.last_command_output = result.message
             print(f"[{line_num}] {result.message}")
-        return True, result.resend_message if command == 'retry' else None, None
+        return True, result.resend_message if command == "retry" else None, None
 
-    print(f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown")
-    print(f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /unfile, /stream, /prompt, /save, /open, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-output, /assert-output-not, /assert-json, /undo, /retry, /tag, /tags, /untag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /cat, /tokens, /usage, /help, /preset, /tool, /thinking, /models, /keys, /examples, /reason")
+    print(
+        f"[{line_num}] Error: Command '{command}' not supported in batch mode or unknown"
+    )
+    print(
+        f"[{line_num}] Supported commands: /new, /exit, /model, /temp, /timeout, /profile, /log-level, /files, /unfile, /stream, /prompt, /save, /open, /send, /file, /folder, /unfolder, /export, /import, /echo, /sleep, /assert, /assert-not, /assert-output, /assert-output-not, /assert-json, /undo, /retry, /tag, /tags, /untag, /set, /unset, /vars, /note, /history, /alias, /chats, /bookmark, /goto, /include, /template, /append, /summarize, /tail, /cat, /tokens, /usage, /help, /preset, /tool, /thinking, /models, /keys, /examples, /reason"
+    )
     return True, None, None
 
 
@@ -634,13 +716,16 @@ def run_batch_lines(
     lines: list[str],
     state: AppState,
     continue_on_error: bool = False,
-    source_label: str | None = None
+    source_label: str | None = None,
 ) -> int:
     """Run already-loaded script lines in batch mode."""
     script_lines = parse_script_lines(lines)
     label = source_label or "<stdin>"
     if not script_lines:
-        print(f"Error: No runnable lines in {label} (comments/empty only).", file=sys.stderr)
+        print(
+            f"Error: No runnable lines in {label} (comments/empty only).",
+            file=sys.stderr,
+        )
         return 1
 
     logger.info(f"Running script: {label} ({len(script_lines)} lines)")
@@ -662,9 +747,11 @@ def run_batch_lines(
         message_to_send = None
         exit_code = None
 
-        if line.startswith('/'):
+        if line.startswith("/"):
             # Handle as command
-            result = handle_batch_command(line, state, i, continue_on_error=continue_on_error)
+            result = handle_batch_command(
+                line, state, i, continue_on_error=continue_on_error
+            )
             should_continue, msg, exit_code = result
 
             if not should_continue:
@@ -689,23 +776,28 @@ def run_batch_lines(
             print(f"\n[User]: {message_to_send}")
 
             # Add user message to conversation (store original with @ refs)
-            state.current_conversation.messages.append(Message(
-                role='user',
-                content=message_to_send
-            ))
+            state.current_conversation.messages.append(
+                Message(role="user", content=message_to_send)
+            )
 
             # Expand placeholders for sending
             expanded_messages: list[Message] = []
             for message in state.current_conversation.messages:
-                if message.role in ('user', 'system'):
-                    expanded, err = resolve_placeholders(message.content, state.file_registry, folder_registry=state.folder_registry)
+                if message.role in ("user", "system"):
+                    expanded, err = resolve_placeholders(
+                        message.content,
+                        state.file_registry,
+                        folder_registry=state.folder_registry,
+                    )
                     if err:
                         print(f"[{i}] {err}", file=sys.stderr)
                         # remove the appended user message on error
                         state.current_conversation.messages.pop()
                         return 1
                     assert expanded is not None, "expanded should be set when no error"
-                    expanded_messages.append(Message(role=message.role, content=expanded))
+                    expanded_messages.append(
+                        Message(role=message.role, content=expanded)
+                    )
                 else:
                     expanded_messages.append(message)
 
@@ -715,12 +807,12 @@ def run_batch_lines(
                     convo=state.current_conversation,
                     new_user_message=expanded_messages[-1].content,
                     expanded_history=expanded_messages[:-1],
-                    streaming=False
+                    streaming=False,
                 )
 
                 # Display thinking content if present
                 last_msg = state.current_conversation.messages[-1]
-                if hasattr(last_msg, 'thinking') and last_msg.thinking:
+                if hasattr(last_msg, "thinking") and last_msg.thinking:
                     print(f"<thinking>\n{last_msg.thinking}\n</thinking>\n")
                 print(f"[Assistant]: {response}\n")
 
@@ -737,11 +829,13 @@ def run_batch_lines(
     return 0 if pass_failures == 0 else 1
 
 
-def run_batch(script_path: str, state: AppState, continue_on_error: bool = False) -> int:
+def run_batch(
+    script_path: str, state: AppState, continue_on_error: bool = False
+) -> int:
     """Run a script file in batch mode (non-interactively)."""
     try:
         path = Path(script_path).expanduser()
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, "r", encoding="utf-8") as f:
             lines = f.readlines()
     except FileNotFoundError:
         print(f"Error: File not found: {script_path}", file=sys.stderr)
@@ -753,7 +847,9 @@ def run_batch(script_path: str, state: AppState, continue_on_error: bool = False
         print(f"Error reading {script_path}: {e}", file=sys.stderr)
         return 1
 
-    return run_batch_lines(lines, state, continue_on_error=continue_on_error, source_label=str(script_path))
+    return run_batch_lines(
+        lines, state, continue_on_error=continue_on_error, source_label=str(script_path)
+    )
 
 
 def run_init():  # pragma: no cover - interactive init not exercised in unit tests
@@ -796,13 +892,13 @@ def run_init():  # pragma: no cover - interactive init not exercised in unit tes
         # Ollama
         model = input("Model name (Enter for llama3.2): ").strip() or "llama3.2"
         default_model = f"ollama/{model}"
-        provider_config = f'''[[providers]]
+        provider_config = f"""[[providers]]
 id = "ollama"
 type = "ollama"
 api_url = "http://localhost:11434/api"
 models = [
   {{ name = "{model}", context = 8192 }}
-]'''
+]"""
         next_steps = [
             "Install Ollama from https://ollama.ai if not already installed",
             f"Run: ollama pull {model}",
@@ -816,15 +912,19 @@ models = [
         api_key = input("OpenAI API key (leave empty to use env var): ").strip()
         model = input("Model name (Enter for gpt-4o-mini): ").strip() or "gpt-4o-mini"
         default_model = f"openai/{model}"
-        api_key_line = f'api_key = "{api_key}"' if api_key else "# api_key = \"...\"  # Or set OPENAI_API_KEY env var"
-        provider_config = f'''[[providers]]
+        api_key_line = (
+            f'api_key = "{api_key}"'
+            if api_key
+            else '# api_key = "..."  # Or set OPENAI_API_KEY env var'
+        )
+        provider_config = f"""[[providers]]
 id = "openai"
 type = "openai-compatible"
 api_url = "https://api.openai.com"
 {api_key_line}
 models = [
   {{ name = "{model}" }}
-]'''
+]"""
         next_steps = [
             "Set OPENAI_API_KEY environment variable (if not configured above)",
             "Run: scriptchat",
@@ -835,17 +935,24 @@ models = [
         print()
         print("API key can be set here or via ANTHROPIC_API_KEY environment variable.")
         api_key = input("Anthropic API key (leave empty to use env var): ").strip()
-        model = input("Model name (Enter for claude-sonnet-4-20250514): ").strip() or "claude-sonnet-4-20250514"
+        model = (
+            input("Model name (Enter for claude-sonnet-4-20250514): ").strip()
+            or "claude-sonnet-4-20250514"
+        )
         default_model = f"anthropic/{model}"
-        api_key_line = f'api_key = "{api_key}"' if api_key else "# api_key = \"...\"  # Or set ANTHROPIC_API_KEY env var"
-        provider_config = f'''[[providers]]
+        api_key_line = (
+            f'api_key = "{api_key}"'
+            if api_key
+            else '# api_key = "..."  # Or set ANTHROPIC_API_KEY env var'
+        )
+        provider_config = f"""[[providers]]
 id = "anthropic"
 type = "anthropic"
 api_url = "https://api.anthropic.com"
 {api_key_line}
 models = [
   {{ name = "{model}" }}
-]'''
+]"""
         next_steps = [
             "Set ANTHROPIC_API_KEY environment variable (if not configured above)",
             "Run: scriptchat",
@@ -856,17 +963,23 @@ models = [
         print()
         print("API key can be set here or via DEEPSEEK_API_KEY environment variable.")
         api_key = input("DeepSeek API key (leave empty to use env var): ").strip()
-        model = input("Model name (Enter for deepseek-chat): ").strip() or "deepseek-chat"
+        model = (
+            input("Model name (Enter for deepseek-chat): ").strip() or "deepseek-chat"
+        )
         default_model = f"deepseek/{model}"
-        api_key_line = f'api_key = "{api_key}"' if api_key else "# api_key = \"...\"  # Or set DEEPSEEK_API_KEY env var"
-        provider_config = f'''[[providers]]
+        api_key_line = (
+            f'api_key = "{api_key}"'
+            if api_key
+            else '# api_key = "..."  # Or set DEEPSEEK_API_KEY env var'
+        )
+        provider_config = f"""[[providers]]
 id = "deepseek"
 type = "openai-compatible"
 api_url = "https://api.deepseek.com"
 {api_key_line}
 models = [
   {{ name = "{model}" }}
-]'''
+]"""
         next_steps = [
             "Set DEEPSEEK_API_KEY environment variable (if not configured above)",
             "Run: scriptchat",
@@ -885,17 +998,19 @@ models = [
         return
 
     # Build config content
-    config_content = '''# ScriptChat configuration
+    config_content = """# ScriptChat configuration
 # See config.toml.example for all options
 
 [general]
 log_level = "INFO"  # Options: DEBUG, INFO, WARNING, ERROR
 log_file = "~/.scriptchat/logs/scriptchat.log"
-conversations_dir = "~/.scriptchat/conversations"
-'''
+chats_dir = "~/.scriptchat/conversations"
+"""
 
     if default_model:
-        config_content += f'default_model = "{default_model}"  # provider/model format\n'
+        config_content += (
+            f'default_model = "{default_model}"  # provider/model format\n'
+        )
 
     if provider_config:
         config_content += f"\n{provider_config}\n"
@@ -920,38 +1035,42 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
     # Parse command-line arguments
     parser = argparse.ArgumentParser(
         description="ScriptChat: A scriptable terminal chat client for LLMs",
-        prog="scriptchat"
+        prog="scriptchat",
     )
     parser.add_argument(
-        '--version',
-        action='version',
-        version=f'%(prog)s {__version__}'
+        "--version", action="version", version=f"%(prog)s {__version__}"
     )
     parser.add_argument(
-        '--run',
-        metavar='PATH',
-        help='Run a script file in batch mode (non-interactively) and exit'
+        "--run",
+        metavar="PATH",
+        help="Run a script file in batch mode (non-interactively) and exit",
     )
     parser.add_argument(
-        '--continue-on-error',
-        action='store_true',
-        help='In batch mode, continue running after assertion failures (exit code 1 if any fail)'
+        "--continue-on-error",
+        action="store_true",
+        help="In batch mode, continue running after assertion failures (exit code 1 if any fail)",
     )
     parser.add_argument(
-        '--init',
-        action='store_true',
-        help='Create initial configuration file interactively'
+        "--init",
+        action="store_true",
+        help="Create initial configuration file interactively",
     )
     parser.add_argument(
-        '--ui-events',
-        action='store_true',
-        help='Enable UI event logging for debugging/testing'
+        "--ui-events",
+        action="store_true",
+        help="Enable UI event logging for debugging/testing",
     )
     parser.add_argument(
-        '--config',
-        metavar='PATH',
-        help='Path to config file (default: ~/.scriptchat/config.toml). '
-             'Relative paths in config are resolved relative to the config file location.'
+        "--config",
+        metavar="PATH",
+        help="Path to config file (default: ~/.scriptchat/config.toml). "
+        "Relative paths in config are resolved relative to the config file location.",
+    )
+    parser.add_argument(
+        "--chats",
+        metavar="PATH",
+        dest="conversations_dir",
+        help="Override conversations directory (default: from config or ~/.scriptchat/conversations)",
     )
     args = parser.parse_args()
 
@@ -963,6 +1082,12 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
     try:
         # Load configuration (this also initializes logging)
         config = load_config(args.config)
+
+        # Override chats_dir from CLI if provided
+        if args.conversations_dir:
+            chats_dir = Path(args.conversations_dir).expanduser().resolve()
+            chats_dir.mkdir(parents=True, exist_ok=True)
+            config.chats_dir = chats_dir
 
         # Log startup information (logger is now configured)
         logger.info("=== ScriptChat starting ===")
@@ -976,30 +1101,38 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
         for p in config.providers:
             if p.type == "ollama":
                 logger.debug("Initializing Ollama provider '%s'", p.id)
-                provider_clients[p.id] = OllamaChatClient(config, p.api_url, interactive=is_interactive)
+                provider_clients[p.id] = OllamaChatClient(
+                    config, p.api_url, interactive=is_interactive
+                )
             elif p.type == "openai-compatible":
                 logger.debug("Initializing OpenAI-compatible provider '%s'", p.id)
-                provider_clients[p.id] = OpenAIChatClient(config, p, timeout=config.timeout)
+                provider_clients[p.id] = OpenAIChatClient(
+                    config, p, timeout=config.timeout
+                )
             elif p.type == "anthropic":
                 logger.debug("Initializing Anthropic provider '%s'", p.id)
                 from .core.anthropic_client import AnthropicChatClient
-                provider_clients[p.id] = AnthropicChatClient(config, p, timeout=config.timeout)
+
+                provider_clients[p.id] = AnthropicChatClient(
+                    config, p, timeout=config.timeout
+                )
             else:
-                logger.warning("Provider type '%s' not supported yet (id=%s)", p.type, p.id)
+                logger.warning(
+                    "Provider type '%s' not supported yet (id=%s)", p.type, p.id
+                )
 
         dispatcher = ProviderDispatcher(provider_clients)
 
         if config.default_provider not in provider_clients:
             available = ", ".join(provider_clients.keys())
-            raise ValueError(f"Default provider '{config.default_provider}' not configured. Available: {available}")
+            raise ValueError(
+                f"Default provider '{config.default_provider}' not configured. Available: {available}"
+            )
 
         # Create initial conversation
         messages = []
         if config.system_prompt:
-            messages.append(Message(
-                role='system',
-                content=config.system_prompt
-            ))
+            messages.append(Message(role="system", content=config.system_prompt))
 
         # config.default_model and config.default_provider are set by load_config()
         initial_model = config.default_model
@@ -1013,7 +1146,11 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
             system_prompt=config.system_prompt,
             tokens_in=0,
             tokens_out=0,
-            reasoning_level=reasoning_default_for_model(config, config.default_provider, initial_model) if initial_model else None,
+            reasoning_level=reasoning_default_for_model(
+                config, config.default_provider, initial_model
+            )
+            if initial_model
+            else None,
         )
 
         # Create application state
@@ -1021,21 +1158,28 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
             config=config,
             current_conversation=initial_conversation,
             client=dispatcher,
-            conversations_root=config.conversations_dir,
+            conversations_root=config.chats_dir,
             file_registry={},
-            folder_registry={}
+            folder_registry={},
         )
 
         # Check if running in batch mode
         if args.run:
             # Run script in batch mode
-            exit_code = run_batch(args.run, state, continue_on_error=args.continue_on_error)
+            exit_code = run_batch(
+                args.run, state, continue_on_error=args.continue_on_error
+            )
             sys.exit(exit_code)
 
         # If stdin is not a TTY and no --run provided, treat stdin as a script
         if not sys.stdin.isatty():
             stdin_lines = sys.stdin.read().splitlines()
-            exit_code = run_batch_lines(stdin_lines, state, continue_on_error=args.continue_on_error, source_label="<stdin>")
+            exit_code = run_batch_lines(
+                stdin_lines,
+                state,
+                continue_on_error=args.continue_on_error,
+                source_label="<stdin>",
+            )
             sys.exit(exit_code)
 
         # Run the UI
@@ -1049,7 +1193,10 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
         if args.config:
             print(f"\nConfig file not found: {args.config}", file=sys.stderr)
         else:
-            print("\nPlease create a configuration file at ~/.scriptchat/config.toml", file=sys.stderr)
+            print(
+                "\nPlease create a configuration file at ~/.scriptchat/config.toml",
+                file=sys.stderr,
+            )
         print("See config.toml.example for reference.", file=sys.stderr)
         sys.exit(1)
 
@@ -1070,6 +1217,7 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
     except Exception as e:
         print(f"Unexpected error: {e}", file=sys.stderr)
         import traceback
+
         traceback.print_exc()
         # Log the full traceback
         try:
@@ -1079,5 +1227,5 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
         sys.exit(1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

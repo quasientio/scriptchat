@@ -42,7 +42,7 @@ def make_test_state(tmp_path: Path):
     cfg = Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=tmp_path,
         enable_streaming=False,
         system_prompt=None,
@@ -70,7 +70,7 @@ def make_test_state(tmp_path: Path):
         client=None,
         conversations_root=tmp_path,
         file_registry={},
-        folder_registry={}
+        folder_registry={},
     )
 
 
@@ -109,8 +109,7 @@ class HeadlessModeTests(unittest.TestCase):
             state = make_test_state(Path(tmpdir))
 
             mock = MockLLMClient(
-                responses={"hello": "Hi there!"},
-                default_response="I don't understand"
+                responses={"hello": "Hi there!"}, default_response="I don't understand"
             )
 
             with UITestHarness(state) as harness:
@@ -119,7 +118,9 @@ class HeadlessModeTests(unittest.TestCase):
                 harness.send_message("hello", wait_for_response=True)
 
                 # Should have user and assistant messages
-                harness.assert_message_count(3)  # user + assistant + status (thought for X secs)
+                harness.assert_message_count(
+                    3
+                )  # user + assistant + status (thought for X secs)
                 harness.assert_conversation_contains("hello")
                 harness.assert_conversation_contains("Hi there!")
 
@@ -135,7 +136,9 @@ class HeadlessModeTests(unittest.TestCase):
 
                 harness.assert_conversation_contains("test message")
 
-    @unittest.skip("Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing")
+    @unittest.skip(
+        "Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing"
+    )
     def test_escape_clears_input(self):
         """Test that Escape clears input.
 
@@ -153,7 +156,7 @@ class HeadlessModeTests(unittest.TestCase):
                 time.sleep(0.1)  # Wait for text to be processed
                 self.assertIn("some text", harness.get_input_text())
 
-                harness.send_key('escape', flush_delay=0.15)
+                harness.send_key("escape", flush_delay=0.15)
                 time.sleep(0.1)  # Wait for escape to be processed
 
                 self.assertEqual("", harness.get_input_text())
@@ -182,12 +185,17 @@ class MockClientTests(unittest.TestCase):
                 "weather": "It's sunny!",
                 "time": "It's noon.",
             },
-            default_response="I don't know"
+            default_response="I don't know",
         )
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         # Pattern match
@@ -207,24 +215,34 @@ class MockClientTests(unittest.TestCase):
         mock = MockLLMClient()
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         mock.chat(convo, "Hello")
         mock.chat(convo, "World")
 
         self.assertEqual(len(mock.calls), 2)
-        self.assertEqual(mock.calls[0]['message'], "Hello")
-        self.assertEqual(mock.calls[1]['message'], "World")
+        self.assertEqual(mock.calls[0]["message"], "Hello")
+        self.assertEqual(mock.calls[1]["message"], "World")
 
     def test_messages_added_to_conversation(self):
         """Test that responses are added to conversation."""
         mock = MockLLMClient(default_response="Test response")
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         mock.chat(convo, "Hello")
@@ -238,8 +256,13 @@ class MockClientTests(unittest.TestCase):
         mock = MockLLMClient(default_response="Short response")
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         mock.chat(convo, "Hello world")
@@ -256,25 +279,25 @@ class KeySequenceTests(unittest.TestCase):
         """Test that basic keys are mapped."""
         from scriptchat.ui.test_harness import KEY_SEQUENCES
 
-        self.assertIn('enter', KEY_SEQUENCES)
-        self.assertIn('escape', KEY_SEQUENCES)
-        self.assertIn('tab', KEY_SEQUENCES)
-        self.assertIn('up', KEY_SEQUENCES)
-        self.assertIn('down', KEY_SEQUENCES)
+        self.assertIn("enter", KEY_SEQUENCES)
+        self.assertIn("escape", KEY_SEQUENCES)
+        self.assertIn("tab", KEY_SEQUENCES)
+        self.assertIn("up", KEY_SEQUENCES)
+        self.assertIn("down", KEY_SEQUENCES)
 
     def test_ctrl_keys(self):
         """Test that ctrl keys are mapped."""
         from scriptchat.ui.test_harness import KEY_SEQUENCES
 
-        self.assertIn('ctrl-c', KEY_SEQUENCES)
-        self.assertIn('ctrl-d', KEY_SEQUENCES)
-        self.assertIn('ctrl-a', KEY_SEQUENCES)
+        self.assertIn("ctrl-c", KEY_SEQUENCES)
+        self.assertIn("ctrl-d", KEY_SEQUENCES)
+        self.assertIn("ctrl-a", KEY_SEQUENCES)
 
     def test_alt_keys(self):
         """Test that alt keys are mapped."""
         from scriptchat.ui.test_harness import KEY_SEQUENCES
 
-        self.assertIn('alt-enter', KEY_SEQUENCES)
+        self.assertIn("alt-enter", KEY_SEQUENCES)
 
 
 class HeadlessInputTests(unittest.TestCase):
@@ -290,9 +313,9 @@ class HeadlessInputTests(unittest.TestCase):
 
                 # Invalid key should raise
                 with self.assertRaises(ValueError) as ctx:
-                    harness.send_key('invalid-key')
+                    harness.send_key("invalid-key")
 
-                self.assertIn('Unknown key', str(ctx.exception))
+                self.assertIn("Unknown key", str(ctx.exception))
 
     def test_type_and_enter(self):
         """Test type_and_enter helper."""
@@ -347,12 +370,17 @@ class MockLLMClientAdvancedTests(unittest.TestCase):
                 "weather": "It's sunny!",
                 "what is": "Let me explain...",
             },
-            default_response="I don't know"
+            default_response="I don't know",
         )
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         # Partial match
@@ -361,14 +389,16 @@ class MockLLMClientAdvancedTests(unittest.TestCase):
 
     def test_case_insensitive_matching(self):
         """Test that pattern matching is case-insensitive."""
-        mock = MockLLMClient(
-            responses={"hello": "Hi!"},
-            default_response="Unknown"
-        )
+        mock = MockLLMClient(responses={"hello": "Hi!"}, default_response="Unknown")
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         resp = mock.chat(convo, "HELLO world")
@@ -379,12 +409,17 @@ class MockLLMClientAdvancedTests(unittest.TestCase):
         mock = MockLLMClient(
             responses={"calculate": "The answer is 42."},
             thinking_responses={"calculate": "Let me think step by step..."},
-            default_response="Unknown"
+            default_response="Unknown",
         )
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         mock.chat(convo, "Please calculate this")
@@ -397,14 +432,16 @@ class MockLLMClientAdvancedTests(unittest.TestCase):
         """Test that response delay works."""
         import time
 
-        mock = MockLLMClient(
-            default_response="Delayed response",
-            response_delay=0.1
-        )
+        mock = MockLLMClient(default_response="Delayed response", response_delay=0.1)
 
         convo = Conversation(
-            id=None, provider_id="test", model_name="test",
-            temperature=0.7, messages=[], tokens_in=0, tokens_out=0
+            id=None,
+            provider_id="test",
+            model_name="test",
+            temperature=0.7,
+            messages=[],
+            tokens_in=0,
+            tokens_out=0,
         )
 
         start = time.time()
@@ -427,7 +464,7 @@ class HeadlessMultipleMessagesTests(unittest.TestCase):
                     "first": "Response 1",
                     "second": "Response 2",
                 },
-                default_response="Default"
+                default_response="Default",
             )
 
             with UITestHarness(state) as harness:
@@ -452,10 +489,13 @@ class HeadlessMultipleMessagesTests(unittest.TestCase):
                     # Check that previous messages are in conversation
                     msg_count = len(convo.messages)
                     from scriptchat.core.conversations import Message
-                    convo.messages.append(Message(
-                        role='assistant',
-                        content=f"Response {call_count[0]}, saw {msg_count} messages"
-                    ))
+
+                    convo.messages.append(
+                        Message(
+                            role="assistant",
+                            content=f"Response {call_count[0]}, saw {msg_count} messages",
+                        )
+                    )
                     return f"Response {call_count[0]}"
 
             with UITestHarness(state) as harness:
@@ -520,8 +560,7 @@ class HeadlessCommandTests(unittest.TestCase):
 
                 # Temperature should be updated
                 self.assertAlmostEqual(
-                    harness.state.current_conversation.temperature,
-                    0.5
+                    harness.state.current_conversation.temperature, 0.5
                 )
 
 
@@ -548,12 +587,12 @@ class HeadlessArrowKeyTests(unittest.TestCase):
                 self.assertEqual(harness.ui.input_buffer.cursor_position, 5)
 
                 # Move left
-                harness.send_key('left')
+                harness.send_key("left")
                 harness.wait_for_idle(timeout=2)
                 self.assertEqual(harness.ui.input_buffer.cursor_position, 4)
 
                 # Move right
-                harness.send_key('right')
+                harness.send_key("right")
                 harness.wait_for_idle(timeout=2)
                 self.assertEqual(harness.ui.input_buffer.cursor_position, 5)
 
@@ -636,6 +675,7 @@ class HeadlessAssertionTests(unittest.TestCase):
                 harness.type_command("/echo test")
 
                 from scriptchat.ui.events import UIEventType
+
                 # /echo updates the conversation display
                 harness.assert_event_occurred(UIEventType.CONVERSATION_UPDATED)
 
@@ -656,14 +696,18 @@ class TabKeyFocusTests(unittest.TestCase):
                 harness.wait_for_idle(timeout=1)
 
                 # Initially focused on input
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.input_window)
+                )
 
                 # Press Tab - should switch to conversation pane
-                harness.send_key('tab')
+                harness.send_key("tab")
                 harness.wait_for_idle(timeout=1)
 
                 # Should now be focused on conversation buffer
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.conversation_buffer))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.conversation_buffer)
+                )
 
     def test_tab_from_conversation_returns_to_input(self):
         """Test that Tab returns to input when in conversation pane."""
@@ -674,18 +718,22 @@ class TabKeyFocusTests(unittest.TestCase):
                 harness.start_headless()
 
                 # First, focus on conversation pane using Ctrl+Up
-                harness.send_key('ctrl-up')
+                harness.send_key("ctrl-up")
                 harness.wait_for_idle(timeout=1)
 
                 # Should be focused on conversation
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.conversation_buffer))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.conversation_buffer)
+                )
 
                 # Press Tab - should return to input
-                harness.send_key('tab')
+                harness.send_key("tab")
                 harness.wait_for_idle(timeout=1)
 
                 # Should now be focused on input
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.input_window)
+                )
 
     def test_tab_completes_command_when_available(self):
         """Test that Tab triggers completion for commands."""
@@ -700,11 +748,13 @@ class TabKeyFocusTests(unittest.TestCase):
                 harness.wait_for_idle(timeout=1)
 
                 # Press Tab - should trigger completion
-                harness.send_key('tab')
+                harness.send_key("tab")
                 harness.wait_for_idle(timeout=1)
 
                 # Should still be in input window (not switched to conversation)
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.input_window)
+                )
 
                 # Input should be updated with completion
                 input_text = harness.get_input_text()
@@ -723,17 +773,23 @@ class TabKeyFocusTests(unittest.TestCase):
                 harness.wait_for_idle(timeout=1)
 
                 # Initially in input
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.input_window)
+                )
 
                 # Tab to conversation
-                harness.send_key('tab')
+                harness.send_key("tab")
                 harness.wait_for_idle(timeout=1)
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.conversation_buffer))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.conversation_buffer)
+                )
 
                 # Tab back to input
-                harness.send_key('tab')
+                harness.send_key("tab")
                 harness.wait_for_idle(timeout=1)
-                self.assertTrue(harness.ui.app.layout.has_focus(harness.ui.input_window))
+                self.assertTrue(
+                    harness.ui.app.layout.has_focus(harness.ui.input_window)
+                )
 
 
 def make_multi_model_state(tmp_path: Path, num_models: int = 5):
@@ -744,8 +800,7 @@ def make_multi_model_state(tmp_path: Path, num_models: int = 5):
         api_url="http://localhost:11434/api",
         api_key="",
         models=[
-            ModelConfig(name=f"model-{i}", context=1024)
-            for i in range(num_models)
+            ModelConfig(name=f"model-{i}", context=1024) for i in range(num_models)
         ],
         streaming=False,
         headers={},
@@ -754,7 +809,7 @@ def make_multi_model_state(tmp_path: Path, num_models: int = 5):
     cfg = Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=tmp_path,
         enable_streaming=False,
         system_prompt=None,
@@ -782,7 +837,7 @@ def make_multi_model_state(tmp_path: Path, num_models: int = 5):
         client=None,
         conversations_root=tmp_path,
         file_registry={},
-        folder_registry={}
+        folder_registry={},
     )
 
 
@@ -804,7 +859,9 @@ class HeadlessDialogTests(unittest.TestCase):
                 # Dialog should be visible
                 self.assertTrue(harness.ui.dialog.is_visible)
 
-    @unittest.skip("Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing")
+    @unittest.skip(
+        "Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing"
+    )
     def test_dialog_escape_closes(self):
         """Test that Escape closes the dialog.
 
@@ -823,7 +880,7 @@ class HeadlessDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Press Escape to close - need a small delay for escape sequence processing
-                harness.send_key('escape', flush_delay=0.15)
+                harness.send_key("escape", flush_delay=0.15)
                 time.sleep(0.2)
 
                 # Dialog should be closed
@@ -852,7 +909,7 @@ class HeadlessDialogTests(unittest.TestCase):
                 self.assertEqual(initial_index, 0)
 
                 # Navigate down using vim key (more reliable in headless mode)
-                harness.send_text('j')
+                harness.send_text("j")
                 harness.wait_for_idle(timeout=1)
 
                 # Selection should have moved down
@@ -878,13 +935,13 @@ class HeadlessDialogTests(unittest.TestCase):
                 harness.wait_for_idle(timeout=2)
 
                 # Navigate down first to have room to go up
-                harness.send_text('j')
+                harness.send_text("j")
                 harness.wait_for_idle(timeout=1)
                 down_index = harness.get_menu_index()
                 self.assertEqual(down_index, 1)
 
                 # Navigate up using vim key
-                harness.send_text('k')
+                harness.send_text("k")
                 harness.wait_for_idle(timeout=1)
 
                 # Selection should have moved up
@@ -908,12 +965,12 @@ class HeadlessDialogTests(unittest.TestCase):
                 self.assertEqual(initial_index, 0)
 
                 # Navigate down with 'j'
-                harness.send_text('j')
+                harness.send_text("j")
                 harness.wait_for_idle(timeout=1)
                 self.assertEqual(harness.get_menu_index(), 1)
 
                 # Navigate up with 'k'
-                harness.send_text('k')
+                harness.send_text("k")
                 harness.wait_for_idle(timeout=1)
                 self.assertEqual(harness.get_menu_index(), 0)
 
@@ -940,24 +997,28 @@ class HeadlessDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Navigate down with arrow key
-                harness.send_key('down')
+                harness.send_key("down")
                 harness.wait_for_idle(timeout=1)
 
                 # Dialog should still be visible (not closed/focus changed)
-                self.assertTrue(harness.ui.dialog.is_visible,
-                    "Dialog should remain visible after arrow key")
+                self.assertTrue(
+                    harness.ui.dialog.is_visible,
+                    "Dialog should remain visible after arrow key",
+                )
 
                 # Selection should have moved
-                self.assertEqual(harness.get_menu_index(), 1,
-                    "Arrow down should move selection")
+                self.assertEqual(
+                    harness.get_menu_index(), 1, "Arrow down should move selection"
+                )
 
                 # Navigate up with arrow key
-                harness.send_key('up')
+                harness.send_key("up")
                 harness.wait_for_idle(timeout=1)
 
                 self.assertTrue(harness.ui.dialog.is_visible)
-                self.assertEqual(harness.get_menu_index(), 0,
-                    "Arrow up should move selection back")
+                self.assertEqual(
+                    harness.get_menu_index(), 0, "Arrow up should move selection back"
+                )
 
     def test_dialog_enter_selects_item(self):
         """Test that Enter selects the current item and closes dialog."""
@@ -973,7 +1034,7 @@ class HeadlessDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Press Enter to select
-                harness.send_key('enter')
+                harness.send_key("enter")
                 harness.wait_for_idle(timeout=2)
 
                 # Dialog should be closed after selection
@@ -993,7 +1054,7 @@ class HeadlessDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Press Tab to select
-                harness.send_key('tab')
+                harness.send_key("tab")
                 harness.wait_for_idle(timeout=2)
 
                 # Dialog should be closed after selection
@@ -1032,7 +1093,7 @@ class HeadlessDialogTests(unittest.TestCase):
                 self.assertEqual(initial_index, 0)
 
                 # Page down should move more than 1
-                harness.send_key('page-down')
+                harness.send_key("page-down")
                 harness.wait_for_idle(timeout=1)
 
                 new_index = harness.get_menu_index()
@@ -1053,7 +1114,7 @@ class HeadlessDialogTests(unittest.TestCase):
                 harness.wait_for_idle(timeout=2)
 
                 # Get the dialog select instance
-                dialog_select = getattr(harness.ui, '_current_dialog_select', None)
+                dialog_select = getattr(harness.ui, "_current_dialog_select", None)
                 self.assertIsNotNone(dialog_select, "Dialog select should be available")
 
                 # Initial state: selected_index should be 0, viewport_start should be 0
@@ -1062,22 +1123,24 @@ class HeadlessDialogTests(unittest.TestCase):
 
                 # Navigate down multiple times
                 for i in range(1, 15):
-                    harness.send_text('j')
+                    harness.send_text("j")
                     harness.wait_for_idle(timeout=0.5)
 
                     # After each navigation, selection should be within visible range
                     idx = dialog_select.selected_index
                     viewport = dialog_select.viewport_start
-                    max_visible = dialog_select._get_max_visible_items()
 
                     self.assertEqual(idx, i, f"Selected index should be {i}")
                     # Selection should be at or after viewport start
-                    self.assertGreaterEqual(idx, viewport,
-                        f"Selection {idx} should be >= viewport start {viewport}")
+                    self.assertGreaterEqual(
+                        idx,
+                        viewport,
+                        f"Selection {idx} should be >= viewport start {viewport}",
+                    )
 
                 # Navigate back up
                 for i in range(14, 0, -1):
-                    harness.send_text('k')
+                    harness.send_text("k")
                     harness.wait_for_idle(timeout=0.5)
 
                     idx = dialog_select.selected_index
@@ -1085,8 +1148,11 @@ class HeadlessDialogTests(unittest.TestCase):
 
                     self.assertEqual(idx, i - 1, f"Selected index should be {i - 1}")
                     # Selection should still be visible
-                    self.assertGreaterEqual(idx, viewport,
-                        f"Selection {idx} should be >= viewport start {viewport}")
+                    self.assertGreaterEqual(
+                        idx,
+                        viewport,
+                        f"Selection {idx} should be >= viewport start {viewport}",
+                    )
 
     def test_dialog_scrolling_wraparound(self):
         """Test that scrolling wraps around and selection stays visible."""
@@ -1100,34 +1166,40 @@ class HeadlessDialogTests(unittest.TestCase):
                 harness.type_and_enter("/model")
                 harness.wait_for_idle(timeout=2)
 
-                dialog_select = getattr(harness.ui, '_current_dialog_select', None)
+                dialog_select = getattr(harness.ui, "_current_dialog_select", None)
                 self.assertIsNotNone(dialog_select)
 
                 # Go to the last item
-                harness.send_key('end')
+                harness.send_key("end")
                 harness.wait_for_idle(timeout=0.5)
 
                 self.assertEqual(dialog_select.selected_index, 19)  # Last item
 
                 # Now press j to wrap to first item
-                harness.send_text('j')
+                harness.send_text("j")
                 harness.wait_for_idle(timeout=0.5)
 
                 # Should wrap to index 0
                 self.assertEqual(dialog_select.selected_index, 0)
                 # Viewport should scroll to show item 0
-                self.assertEqual(dialog_select.viewport_start, 0,
-                    "Viewport should scroll to top when wrapping")
+                self.assertEqual(
+                    dialog_select.viewport_start,
+                    0,
+                    "Viewport should scroll to top when wrapping",
+                )
 
                 # Now go to first item and press k to wrap to last
-                harness.send_text('k')
+                harness.send_text("k")
                 harness.wait_for_idle(timeout=0.5)
 
                 # Should wrap to last item
                 self.assertEqual(dialog_select.selected_index, 19)
                 # Viewport should show the last item
-                self.assertLessEqual(dialog_select.viewport_start, 19,
-                    "Viewport should show the last item")
+                self.assertLessEqual(
+                    dialog_select.viewport_start,
+                    19,
+                    "Viewport should show the last item",
+                )
 
 
 class HeadlessConfirmDialogTests(unittest.TestCase):
@@ -1162,7 +1234,7 @@ class HeadlessConfirmDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Press 'y' to confirm
-                harness.send_text('y')
+                harness.send_text("y")
                 harness.wait_for_idle(timeout=2)
 
                 # Dialog should be closed
@@ -1182,13 +1254,15 @@ class HeadlessConfirmDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Press 'n' to cancel
-                harness.send_text('n')
+                harness.send_text("n")
                 harness.wait_for_idle(timeout=2)
 
                 # Dialog should be closed
                 self.assertFalse(harness.ui.dialog.is_visible)
 
-    @unittest.skip("Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing")
+    @unittest.skip(
+        "Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing"
+    )
     def test_confirm_dialog_escape_cancels(self):
         """Test that Escape cancels confirmation dialog.
 
@@ -1207,7 +1281,7 @@ class HeadlessConfirmDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Press Escape to cancel
-                harness.send_key('escape', flush_delay=0.15)
+                harness.send_key("escape", flush_delay=0.15)
                 time.sleep(0.2)
 
                 # Dialog should be closed
@@ -1237,18 +1311,23 @@ class HeadlessPromptDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Get the dialog instance
-                dialog = getattr(harness.ui, '_current_dialog_select', None)
+                dialog = getattr(harness.ui, "_current_dialog_select", None)
                 self.assertIsNotNone(dialog)
-                self.assertTrue(getattr(dialog, 'accepts_text_input', False),
-                    "Prompt dialog should have accepts_text_input=True")
+                self.assertTrue(
+                    getattr(dialog, "accepts_text_input", False),
+                    "Prompt dialog should have accepts_text_input=True",
+                )
 
                 # Type some letters that would be navigation keys in select dialogs
-                harness.send_text('jkhl')
+                harness.send_text("jkhl")
                 harness.wait_for_idle(timeout=1)
 
                 # The letters should be in the input buffer, not used for navigation
-                self.assertIn('jkhl', dialog.input_buffer.text,
-                    "Letters j/k/h/l should be typed into prompt input")
+                self.assertIn(
+                    "jkhl",
+                    dialog.input_buffer.text,
+                    "Letters j/k/h/l should be typed into prompt input",
+                )
 
     def test_prompt_dialog_submit_with_enter(self):
         """Test that Enter submits the prompt dialog."""
@@ -1264,11 +1343,11 @@ class HeadlessPromptDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Type a value
-                harness.send_text('0.5')
+                harness.send_text("0.5")
                 harness.wait_for_idle(timeout=0.5)
 
                 # Press Enter to submit
-                harness.send_key('enter')
+                harness.send_key("enter")
                 harness.wait_for_idle(timeout=2)
 
                 # Dialog should be closed

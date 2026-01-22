@@ -19,13 +19,25 @@ from unittest.mock import patch
 
 import json
 
-from scriptchat.core.commands import AppState, CommandResult, handle_command, set_model, set_temperature, resolve_placeholders, expand_variables
+from scriptchat.core.commands import (
+    AppState,
+    CommandResult,
+    handle_command,
+    set_model,
+    set_temperature,
+    resolve_placeholders,
+    expand_variables,
+)
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation, Message
 from scriptchat.core.provider_dispatcher import ProviderDispatcher
 
 
-def make_config(tmp_path: Path, system_prompt: str | None = "system says", roles: dict[str, str] | None = None):
+def make_config(
+    tmp_path: Path,
+    system_prompt: str | None = "system says",
+    roles: dict[str, str] | None = None,
+):
     provider = ProviderConfig(
         id="ollama",
         type="ollama",
@@ -41,7 +53,7 @@ def make_config(tmp_path: Path, system_prompt: str | None = "system says", roles
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=False,
         system_prompt=system_prompt,
@@ -70,7 +82,14 @@ def make_state(tmpdir: Path, system_prompt: str | None = "system says"):
         tokens_in=3,
         tokens_out=4,
     )
-    return AppState(config=cfg, current_conversation=convo, client=None, conversations_root=tmpdir, file_registry={}, folder_registry={})
+    return AppState(
+        config=cfg,
+        current_conversation=convo,
+        client=None,
+        conversations_root=tmpdir,
+        file_registry={},
+        folder_registry={},
+    )
 
 
 class CommandTests(unittest.TestCase):
@@ -82,7 +101,9 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(result.message, "Started new conversation")
             self.assertIsNone(state.current_conversation.id)
             self.assertEqual(state.current_conversation.provider_id, "ollama")
-            self.assertEqual([m.role for m in state.current_conversation.messages], ["system"])
+            self.assertEqual(
+                [m.role for m in state.current_conversation.messages], ["system"]
+            )
 
     def test_handle_exit_sets_flag(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -154,8 +175,13 @@ class CommandTests(unittest.TestCase):
             expected_full = str(file_path.resolve())
             # content is "hi" -> len 2 and known sha256
             digest = "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4"
-            self.assertIn(f"@{file_path} -> {expected_full} (2 bytes) sha256:{digest}", lines[1:])
-            self.assertIn(f"@{file_path.name} -> {expected_full} (2 bytes) sha256:{digest}", lines[1:])
+            self.assertIn(
+                f"@{file_path} -> {expected_full} (2 bytes) sha256:{digest}", lines[1:]
+            )
+            self.assertIn(
+                f"@{file_path.name} -> {expected_full} (2 bytes) sha256:{digest}",
+                lines[1:],
+            )
 
     def test_unfile_command_removes_file_and_aliases(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -336,7 +362,13 @@ class CommandTests(unittest.TestCase):
                 api_url="http://example",
                 api_key="",
                 models=[
-                    ModelConfig(name="gpt-5", context=400000, alias="g5", reasoning_levels=["low", "high"], reasoning_default="low"),
+                    ModelConfig(
+                        name="gpt-5",
+                        context=400000,
+                        alias="g5",
+                        reasoning_levels=["low", "high"],
+                        reasoning_default="low",
+                    ),
                 ],
                 streaming=True,
                 headers={},
@@ -356,7 +388,7 @@ class CommandTests(unittest.TestCase):
             self.assertIn("ctx: 400,000", result.message)
             self.assertIn("reasoning: low/high", result.message)
 
-    @patch('scriptchat.core.commands.check_ollama_running', return_value=True)
+    @patch("scriptchat.core.commands.check_ollama_running", return_value=True)
     def test_set_model_resets_token_counters_and_validates(self, mock_check):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
@@ -424,8 +456,16 @@ class CommandTests(unittest.TestCase):
                 api_url="http://example",
                 api_key="",
                 models=[
-                    ModelConfig(name="accounts/fireworks/models/deepseek-v3", context=1024, alias="dsv3"),
-                    ModelConfig(name="accounts/fireworks/models/deepseek-r1", context=1024, alias="dsr1"),
+                    ModelConfig(
+                        name="accounts/fireworks/models/deepseek-v3",
+                        context=1024,
+                        alias="dsv3",
+                    ),
+                    ModelConfig(
+                        name="accounts/fireworks/models/deepseek-r1",
+                        context=1024,
+                        alias="dsr1",
+                    ),
                 ],
                 streaming=True,
                 headers={},
@@ -438,12 +478,18 @@ class CommandTests(unittest.TestCase):
             self.assertIn("Switched to model", result.message)
             self.assertIn("alias: dsv3", result.message)
             self.assertEqual(state.current_conversation.provider_id, "fireworks")
-            self.assertEqual(state.current_conversation.model_name, "accounts/fireworks/models/deepseek-v3")
+            self.assertEqual(
+                state.current_conversation.model_name,
+                "accounts/fireworks/models/deepseek-v3",
+            )
 
             # Switch to another alias
             result = set_model(state, "dsr1")
             self.assertIn("alias: dsr1", result.message)
-            self.assertEqual(state.current_conversation.model_name, "accounts/fireworks/models/deepseek-r1")
+            self.assertEqual(
+                state.current_conversation.model_name,
+                "accounts/fireworks/models/deepseek-r1",
+            )
 
     def test_set_temperature_clamps_range(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -468,7 +514,9 @@ class CommandTests(unittest.TestCase):
     def test_assert_command_pass_fail(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
-            state.current_conversation.messages.append(Message(role="assistant", content="The capital is Paris"))
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="The capital is Paris")
+            )
 
             ok = handle_command("/assert Paris", state)
             self.assertTrue(ok.assert_passed)
@@ -565,7 +613,7 @@ class CommandTests(unittest.TestCase):
             state.current_conversation.messages.append(
                 Message(role="assistant", content='{"status": "success", "count": 42}')
             )
-            result = handle_command('/assert-json $.count=42', state)
+            result = handle_command("/assert-json $.count=42", state)
             self.assertTrue(result.assert_passed)
             self.assertIn("PASSED", result.message)
 
@@ -575,7 +623,9 @@ class CommandTests(unittest.TestCase):
 
             # Test nested field access
             state.current_conversation.messages.append(
-                Message(role="assistant", content='{"data": {"user": {"name": "Alice"}}}')
+                Message(
+                    role="assistant", content='{"data": {"user": {"name": "Alice"}}}'
+                )
             )
             result = handle_command('/assert-json $.data.user.name="Alice"', state)
             self.assertTrue(result.assert_passed)
@@ -587,7 +637,9 @@ class CommandTests(unittest.TestCase):
 
             # Test array indexing
             state.current_conversation.messages.append(
-                Message(role="assistant", content='{"items": ["first", "second", "third"]}')
+                Message(
+                    role="assistant", content='{"items": ["first", "second", "third"]}'
+                )
             )
             result = handle_command('/assert-json $.items.1="second"', state)
             self.assertTrue(result.assert_passed)
@@ -601,7 +653,7 @@ class CommandTests(unittest.TestCase):
             state.current_conversation.messages.append(
                 Message(role="assistant", content='{"active": true, "disabled": false}')
             )
-            result = handle_command('/assert-json $.active=true', state)
+            result = handle_command("/assert-json $.active=true", state)
             self.assertTrue(result.assert_passed)
             self.assertIn("PASSED", result.message)
 
@@ -672,7 +724,11 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
             # Enable reasoning on the model but don't set a level
-            state.config.providers[0].models[0].reasoning_levels = ["low", "medium", "high"]
+            state.config.providers[0].models[0].reasoning_levels = [
+                "low",
+                "medium",
+                "high",
+            ]
             result = handle_command("/profile", state)
             msg = result.message or ""
             self.assertIn("Reasoning: (off)", msg)
@@ -680,7 +736,11 @@ class CommandTests(unittest.TestCase):
     def test_profile_shows_reasoning_level_when_set(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
-            state.config.providers[0].models[0].reasoning_levels = ["low", "medium", "high"]
+            state.config.providers[0].models[0].reasoning_levels = [
+                "low",
+                "medium",
+                "high",
+            ]
             state.current_conversation.reasoning_level = "high"
             result = handle_command("/profile", state)
             msg = result.message or ""
@@ -748,7 +808,9 @@ class CommandTests(unittest.TestCase):
             self.assertIn("Remember to test edge cases", result.message)
 
             # Check that a note message was added
-            self.assertEqual(len(state.current_conversation.messages), initial_count + 1)
+            self.assertEqual(
+                len(state.current_conversation.messages), initial_count + 1
+            )
             note_msg = state.current_conversation.messages[-1]
             self.assertEqual(note_msg.role, "note")
             self.assertEqual(note_msg.content, "Remember to test edge cases")
@@ -809,7 +871,10 @@ class CommandTests(unittest.TestCase):
             ]
             res = handle_command("/undo", state)
             self.assertIn("Removed 1", res.message)
-            self.assertEqual([m.content for m in state.current_conversation.messages], ["u1", "a1", "u2", "a2"])
+            self.assertEqual(
+                [m.content for m in state.current_conversation.messages],
+                ["u1", "a1", "u2", "a2"],
+            )
 
             res2 = handle_command("/undo 2", state)
             self.assertIn("Removed 2", res2.message)
@@ -826,7 +891,9 @@ class CommandTests(unittest.TestCase):
             ]
             res = handle_command("/undo", state)
             self.assertIn("Removed 1", res.message)
-            self.assertEqual([m.role for m in state.current_conversation.messages], ["system"])
+            self.assertEqual(
+                [m.role for m in state.current_conversation.messages], ["system"]
+            )
 
     def test_undo_repeated_single_steps(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -842,11 +909,16 @@ class CommandTests(unittest.TestCase):
 
             res1 = handle_command("/undo 1", state)
             self.assertIn("Removed 1", res1.message)
-            self.assertEqual([m.content for m in state.current_conversation.messages], ["u1", "a1", "u2", "a2"])
+            self.assertEqual(
+                [m.content for m in state.current_conversation.messages],
+                ["u1", "a1", "u2", "a2"],
+            )
 
             res2 = handle_command("/undo 1", state)
             self.assertIn("Removed 1", res2.message)
-            self.assertEqual([m.content for m in state.current_conversation.messages], ["u1", "a1"])
+            self.assertEqual(
+                [m.content for m in state.current_conversation.messages], ["u1", "a1"]
+            )
 
             res3 = handle_command("/undo 1", state)
             self.assertIn("Removed 1", res3.message)
@@ -911,8 +983,13 @@ class CommandTests(unittest.TestCase):
 
             handle_command(f"/file {file_path}", state)
             from scriptchat.core.conversations import save_conversation
-            saved = save_conversation(root, state.current_conversation, save_name="save", system_prompt=None)
-            meta = json.loads((root / saved.id / "meta.json").read_text(encoding="utf-8"))
+
+            saved = save_conversation(
+                root, state.current_conversation, save_name="save", system_prompt=None
+            )
+            meta = json.loads(
+                (root / saved.id / "meta.json").read_text(encoding="utf-8")
+            )
             self.assertIn(str(file_path), meta.get("file_references", {}))
 
     def test_file_command_stores_sha256_hash(self):
@@ -924,8 +1001,13 @@ class CommandTests(unittest.TestCase):
 
             handle_command(f"/file {file_path}", state)
             from scriptchat.core.conversations import save_conversation
-            saved = save_conversation(root, state.current_conversation, save_name="save", system_prompt=None)
-            meta = json.loads((root / saved.id / "meta.json").read_text(encoding="utf-8"))
+
+            saved = save_conversation(
+                root, state.current_conversation, save_name="save", system_prompt=None
+            )
+            meta = json.loads(
+                (root / saved.id / "meta.json").read_text(encoding="utf-8")
+            )
 
             file_ref = meta.get("file_references", {}).get(str(file_path))
             self.assertIsInstance(file_ref, dict)
@@ -933,6 +1015,7 @@ class CommandTests(unittest.TestCase):
             self.assertIn("sha256", file_ref)
             # sha256 of "hello"
             import hashlib
+
             expected_hash = hashlib.sha256("hello".encode("utf-8")).hexdigest()
             self.assertEqual(file_ref["sha256"], expected_hash)
 
@@ -947,9 +1030,15 @@ class CommandTests(unittest.TestCase):
             handle_command(f"/file {file_path}", state)
 
             import hashlib
+
             hash1 = hashlib.sha256("hello".encode("utf-8")).hexdigest()
-            self.assertEqual(state.current_conversation.file_references[str(file_path)]["sha256"], hash1)
-            self.assertEqual(state.current_conversation.file_references["note.txt"]["sha256"], hash1)
+            self.assertEqual(
+                state.current_conversation.file_references[str(file_path)]["sha256"],
+                hash1,
+            )
+            self.assertEqual(
+                state.current_conversation.file_references["note.txt"]["sha256"], hash1
+            )
 
             # Modify file and re-register
             file_path.write_text("world", encoding="utf-8")
@@ -957,8 +1046,13 @@ class CommandTests(unittest.TestCase):
 
             hash2 = hashlib.sha256("world".encode("utf-8")).hexdigest()
             # Both full path and basename should have updated hash
-            self.assertEqual(state.current_conversation.file_references[str(file_path)]["sha256"], hash2)
-            self.assertEqual(state.current_conversation.file_references["note.txt"]["sha256"], hash2)
+            self.assertEqual(
+                state.current_conversation.file_references[str(file_path)]["sha256"],
+                hash2,
+            )
+            self.assertEqual(
+                state.current_conversation.file_references["note.txt"]["sha256"], hash2
+            )
 
     def test_tag_auto_saves_when_conversation_has_id(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -966,7 +1060,13 @@ class CommandTests(unittest.TestCase):
             state = make_state(root)
             # Save conversation to assign id and persist
             from scriptchat.core.conversations import save_conversation
-            saved = save_conversation(root, state.current_conversation, save_name="test", system_prompt=state.current_conversation.system_prompt)
+
+            saved = save_conversation(
+                root,
+                state.current_conversation,
+                save_name="test",
+                system_prompt=state.current_conversation.system_prompt,
+            )
             state.current_conversation = saved
 
             result = handle_command("/tag topic=science", state)
@@ -980,7 +1080,7 @@ class CommandTests(unittest.TestCase):
             # Without args, delegates to UI for selection menu
             res_no_args = handle_command("/log-level", state)
             self.assertTrue(res_no_args.needs_ui_interaction)
-            self.assertEqual(res_no_args.command_type, 'log-level')
+            self.assertEqual(res_no_args.command_type, "log-level")
             # With valid level
             res = handle_command("/log-level debug", state)
             self.assertIn("Log level set to DEBUG", res.message)
@@ -999,12 +1099,16 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
             # Enable reasoning on the configured model
-            state.config.providers[0].models[0].reasoning_levels = ["none", "medium", "high"]
+            state.config.providers[0].models[0].reasoning_levels = [
+                "none",
+                "medium",
+                "high",
+            ]
 
             # Without args, it delegates to UI for selection menu
             show = handle_command("/reason", state)
             self.assertTrue(show.needs_ui_interaction)
-            self.assertEqual(show.command_type, 'reason')
+            self.assertEqual(show.command_type, "reason")
 
             bad = handle_command("/reason low", state)
             self.assertIn("Unsupported", bad.message)
@@ -1027,7 +1131,7 @@ class CommandTests(unittest.TestCase):
             # Without args, it returns UI interaction request
             res = handle_command("/reason", state)
             self.assertTrue(res.needs_ui_interaction)
-            self.assertEqual(res.command_type, 'reason')
+            self.assertEqual(res.command_type, "reason")
             # With an invalid level on unsupported model
             res = handle_command("/reason high", state)
             self.assertIn("not available", res.message.lower())
@@ -1037,7 +1141,12 @@ class CommandTests(unittest.TestCase):
             state = make_state(Path(tmpdir))
             # Add another model with a default reasoning level
             state.config.providers[0].models.append(
-                ModelConfig(name="llama-reason", context=None, reasoning_levels=["none", "high"], reasoning_default="high")
+                ModelConfig(
+                    name="llama-reason",
+                    context=None,
+                    reasoning_levels=["none", "high"],
+                    reasoning_default="high",
+                )
             )
 
             res = set_model(state, "llama-reason")
@@ -1082,7 +1191,12 @@ class CommandTests(unittest.TestCase):
     def test_thinking_and_reason_clear_each_other(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
-            state.config.providers[0].models[0].reasoning_levels = ["low", "medium", "high", "max"]
+            state.config.providers[0].models[0].reasoning_levels = [
+                "low",
+                "medium",
+                "high",
+                "max",
+            ]
 
             # Set thinking budget, then reason level should clear it
             handle_command("/thinking 10000", state)
@@ -1170,7 +1284,10 @@ class CommandTests(unittest.TestCase):
                 Message(role="user", content="What is Python?"),
                 Message(role="assistant", content="Python is a programming language."),
                 Message(role="user", content="What about JavaScript?"),
-                Message(role="assistant", content="JavaScript is also a programming language."),
+                Message(
+                    role="assistant",
+                    content="JavaScript is also a programming language.",
+                ),
             ]
 
             # Mock client that returns a summary
@@ -1297,7 +1414,11 @@ class CommandTests(unittest.TestCase):
             class MockClient:
                 def chat(self, convo, message, streaming=False):
                     # Should only see user and assistant messages
-                    if "System prompt" in message or "User note" in message or "Status message" in message:
+                    if (
+                        "System prompt" in message
+                        or "User note" in message
+                        or "Status message" in message
+                    ):
                         return "ERROR: Included non-conversation messages"
                     return "Summary of conversation only"
 
@@ -1400,13 +1521,25 @@ class ResolvePlaceholdersTests(unittest.TestCase):
     """Tests for the resolve_placeholders function."""
 
     def test_expands_registered_file_reference(self):
-        registry = {"myfile.txt": {"content": "file contents here", "full_path": "/mock/myfile.txt"}}
-        result, err = resolve_placeholders("Please review @myfile.txt for issues", registry)
+        registry = {
+            "myfile.txt": {
+                "content": "file contents here",
+                "full_path": "/mock/myfile.txt",
+            }
+        }
+        result, err = resolve_placeholders(
+            "Please review @myfile.txt for issues", registry
+        )
         self.assertIsNone(err)
         self.assertEqual(result, "Please review file contents here for issues")
 
     def test_expands_braced_reference(self):
-        registry = {"path/to/file.py": {"content": "def foo(): pass", "full_path": "/home/user/path/to/file.py"}}
+        registry = {
+            "path/to/file.py": {
+                "content": "def foo(): pass",
+                "full_path": "/home/user/path/to/file.py",
+            }
+        }
         result, err = resolve_placeholders("Check @{path/to/file.py} now", registry)
         self.assertIsNone(err)
         self.assertEqual(result, "Check def foo(): pass now")
@@ -1425,7 +1558,12 @@ class ResolvePlaceholdersTests(unittest.TestCase):
         self.assertEqual(result, text)
 
     def test_leaves_unregistered_at_tokens_untouched(self):
-        registry = {"registered.txt": {"content": "CONTENT", "full_path": "/mock/registered.txt"}}
+        registry = {
+            "registered.txt": {
+                "content": "CONTENT",
+                "full_path": "/mock/registered.txt",
+            }
+        }
         text = "See @registered.txt and also @unregistered.txt"
         result, err = resolve_placeholders(text, registry)
         self.assertIsNone(err)
@@ -1441,7 +1579,9 @@ class ResolvePlaceholdersTests(unittest.TestCase):
         self.assertEqual(result, "First AAA then BBB")
 
     def test_mixed_registered_and_annotations(self):
-        registry = {"code.java": {"content": "System.out.println();", "full_path": "/code.java"}}
+        registry = {
+            "code.java": {"content": "System.out.println();", "full_path": "/code.java"}
+        }
         text = "File @code.java has @Override annotation"
         result, err = resolve_placeholders(text, registry)
         self.assertIsNone(err)
@@ -1481,13 +1621,18 @@ class ResolvePlaceholdersTests(unittest.TestCase):
     def test_expands_nested_file_references(self):
         """Test that file references inside expanded files are also expanded (one level)."""
         registry = {
-            "main.txt": {"content": "Main file includes @helper.txt here", "full_path": "/main.txt"},
+            "main.txt": {
+                "content": "Main file includes @helper.txt here",
+                "full_path": "/main.txt",
+            },
             "helper.txt": {"content": "HELPER CONTENT", "full_path": "/helper.txt"},
         }
         text = "Check @main.txt for details"
         result, err = resolve_placeholders(text, registry)
         self.assertIsNone(err)
-        self.assertEqual(result, "Check Main file includes HELPER CONTENT here for details")
+        self.assertEqual(
+            result, "Check Main file includes HELPER CONTENT here for details"
+        )
 
     def test_nested_expansion_stops_at_max_depth(self):
         """Test that expansion stops at max_depth to prevent infinite loops."""
@@ -1509,82 +1654,105 @@ class ResolvePlaceholdersTests(unittest.TestCase):
     def test_expands_folder_reference_with_xml_tags(self):
         """Test that @folder-name expands to all files with XML tags."""
         registry = {
-            "/mock/folder/file1.txt": {"content": "content1", "full_path": "/mock/folder/file1.txt"},
-            "/mock/folder/file2.txt": {"content": "content2", "full_path": "/mock/folder/file2.txt"},
+            "/mock/folder/file1.txt": {
+                "content": "content1",
+                "full_path": "/mock/folder/file1.txt",
+            },
+            "/mock/folder/file2.txt": {
+                "content": "content2",
+                "full_path": "/mock/folder/file2.txt",
+            },
         }
         folder_registry = {
             "/mock/folder": {
                 "path": "/mock/folder",
-                "files": ["/mock/folder/file1.txt", "/mock/folder/file2.txt"]
+                "files": ["/mock/folder/file1.txt", "/mock/folder/file2.txt"],
             }
         }
 
         text = "Review @{/mock/folder} please"
-        result, err = resolve_placeholders(text, registry, folder_registry=folder_registry)
+        result, err = resolve_placeholders(
+            text, registry, folder_registry=folder_registry
+        )
         self.assertIsNone(err)
 
         # Check that XML tags are present
         self.assertIn('<file path="/mock/folder/file1.txt">', result)
-        self.assertIn('content1', result)
-        self.assertIn('</file>', result)
+        self.assertIn("content1", result)
+        self.assertIn("</file>", result)
         self.assertIn('<file path="/mock/folder/file2.txt">', result)
-        self.assertIn('content2', result)
+        self.assertIn("content2", result)
 
     def test_expands_folder_by_basename(self):
         """Test that folders can be referenced by basename."""
         registry = {
-            "/mock/testfolder/file1.txt": {"content": "hello", "full_path": "/mock/testfolder/file1.txt"},
+            "/mock/testfolder/file1.txt": {
+                "content": "hello",
+                "full_path": "/mock/testfolder/file1.txt",
+            },
         }
         folder_registry = {
             "testfolder": {
                 "path": "/mock/testfolder",
-                "files": ["/mock/testfolder/file1.txt"]
+                "files": ["/mock/testfolder/file1.txt"],
             }
         }
 
         text = "Check @testfolder"
-        result, err = resolve_placeholders(text, registry, folder_registry=folder_registry)
+        result, err = resolve_placeholders(
+            text, registry, folder_registry=folder_registry
+        )
         self.assertIsNone(err)
         self.assertIn('<file path="/mock/testfolder/file1.txt">', result)
-        self.assertIn('hello', result)
+        self.assertIn("hello", result)
 
     def test_folder_takes_precedence_over_file_with_same_name(self):
         """Test that folder reference takes precedence when both exist."""
         registry = {
             "data": {"content": "just a file", "full_path": "/mock/data"},
-            "/mock/data/file1.txt": {"content": "folder file", "full_path": "/mock/data/file1.txt"},
+            "/mock/data/file1.txt": {
+                "content": "folder file",
+                "full_path": "/mock/data/file1.txt",
+            },
         }
         folder_registry = {
-            "data": {
-                "path": "/mock/data",
-                "files": ["/mock/data/file1.txt"]
-            }
+            "data": {"path": "/mock/data", "files": ["/mock/data/file1.txt"]}
         }
 
         text = "Check @data"
-        result, err = resolve_placeholders(text, registry, folder_registry=folder_registry)
+        result, err = resolve_placeholders(
+            text, registry, folder_registry=folder_registry
+        )
         self.assertIsNone(err)
         # Should expand as folder, not file
-        self.assertIn('<file path=', result)
-        self.assertIn('folder file', result)
-        self.assertNotIn('just a file', result)
+        self.assertIn("<file path=", result)
+        self.assertIn("folder file", result)
+        self.assertNotIn("just a file", result)
 
     def test_individual_files_in_folder_still_accessible(self):
         """Test that individual files can still be referenced after folder registration."""
         registry = {
-            "/mock/folder/file1.txt": {"content": "content1", "full_path": "/mock/folder/file1.txt"},
-            "/mock/folder/file2.txt": {"content": "content2", "full_path": "/mock/folder/file2.txt"},
+            "/mock/folder/file1.txt": {
+                "content": "content1",
+                "full_path": "/mock/folder/file1.txt",
+            },
+            "/mock/folder/file2.txt": {
+                "content": "content2",
+                "full_path": "/mock/folder/file2.txt",
+            },
         }
         folder_registry = {
             "/mock/folder": {
                 "path": "/mock/folder",
-                "files": ["/mock/folder/file1.txt", "/mock/folder/file2.txt"]
+                "files": ["/mock/folder/file1.txt", "/mock/folder/file2.txt"],
             }
         }
 
         # Reference individual file
         text = "Just show me @{/mock/folder/file1.txt}"
-        result, err = resolve_placeholders(text, registry, folder_registry=folder_registry)
+        result, err = resolve_placeholders(
+            text, registry, folder_registry=folder_registry
+        )
         self.assertIsNone(err)
         self.assertEqual(result, "Just show me content1")
 
@@ -1872,6 +2040,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_env_var_fallback(self):
         """Environment variables are used when script variable not set."""
         import os
+
         os.environ["SCRIPTCHAT_TEST_VAR"] = "from_env"
         try:
             result = expand_variables("Value: ${SCRIPTCHAT_TEST_VAR}", {})
@@ -1882,6 +2051,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_script_var_shadows_env(self):
         """Script variables take precedence over environment variables."""
         import os
+
         os.environ["SCRIPTCHAT_TEST_VAR"] = "from_env"
         try:
             variables = {"SCRIPTCHAT_TEST_VAR": "from_script"}
@@ -1893,6 +2063,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_env_var_not_found_unchanged(self):
         """Unknown variables (not in script or env) are left unchanged."""
         import os
+
         # Ensure var doesn't exist
         os.environ.pop("SCRIPTCHAT_NONEXISTENT_VAR", None)
         result = expand_variables("${SCRIPTCHAT_NONEXISTENT_VAR}", {})
@@ -1901,6 +2072,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_mixed_script_and_env_vars(self):
         """Mix of script and environment variables in same text."""
         import os
+
         os.environ["ENV_VAR"] = "env_value"
         try:
             variables = {"SCRIPT_VAR": "script_value"}
@@ -1912,6 +2084,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_blocks_sensitive_env_vars_by_default(self):
         """Default blocklist prevents expansion of sensitive env vars like *_KEY."""
         import os
+
         os.environ["OPENAI_API_KEY"] = "sk-secret123"
         os.environ["MY_SECRET"] = "hidden"
         os.environ["AUTH_TOKEN"] = "bearer-xyz"
@@ -1933,6 +2106,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_allows_non_sensitive_env_vars(self):
         """Non-sensitive env vars are expanded normally."""
         import os
+
         os.environ["LANGUAGE"] = "Python"
         os.environ["MY_VAR"] = "hello"
         try:
@@ -1945,6 +2119,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_env_disabled(self):
         """When env_expand=False, env vars are not expanded."""
         import os
+
         os.environ["SAFE_VAR"] = "value"
         try:
             result = expand_variables("${SAFE_VAR}", {}, env_expand=False)
@@ -1955,6 +2130,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_custom_blocklist_overrides_defaults(self):
         """Custom blocklist replaces defaults entirely."""
         import os
+
         os.environ["MY_PRIVATE_DATA"] = "sensitive"
         os.environ["OPENAI_API_KEY"] = "sk-secret"  # Normally blocked by default
         try:
@@ -1962,7 +2138,7 @@ class ScriptVariablesTests(unittest.TestCase):
             result = expand_variables(
                 "${MY_PRIVATE_DATA} ${OPENAI_API_KEY}",
                 {},
-                env_blocklist=["MY_PRIVATE_*"]
+                env_blocklist=["MY_PRIVATE_*"],
             )
             # MY_PRIVATE_DATA blocked, but OPENAI_API_KEY now allowed (not in custom list)
             self.assertEqual(result, "${MY_PRIVATE_DATA} sk-secret")
@@ -1973,6 +2149,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_empty_blocklist_allows_all(self):
         """Empty blocklist allows all env vars including sensitive ones."""
         import os
+
         os.environ["OPENAI_API_KEY"] = "sk-secret"
         try:
             result = expand_variables("${OPENAI_API_KEY}", {}, env_blocklist=[])
@@ -1983,6 +2160,7 @@ class ScriptVariablesTests(unittest.TestCase):
     def test_expand_script_var_overrides_blocked_env(self):
         """Script variables can still be set even if env var name is blocked."""
         import os
+
         os.environ["OPENAI_API_KEY"] = "env-secret"
         try:
             # Script var takes precedence and is not subject to blocklist
@@ -2024,7 +2202,14 @@ class RoleCommandTests(unittest.TestCase):
                 tokens_in=0,
                 tokens_out=0,
             )
-            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+            state = AppState(
+                config=cfg,
+                current_conversation=convo,
+                client=None,
+                conversations_root=Path(tmpdir),
+                file_registry={},
+                folder_registry={},
+            )
 
             result = handle_command("/role", state)
             self.assertIn("Available roles:", result.message)
@@ -2051,15 +2236,28 @@ class RoleCommandTests(unittest.TestCase):
                 tokens_in=0,
                 tokens_out=0,
             )
-            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+            state = AppState(
+                config=cfg,
+                current_conversation=convo,
+                client=None,
+                conversations_root=Path(tmpdir),
+                file_registry={},
+                folder_registry={},
+            )
 
             result = handle_command("/role dev", state)
             self.assertIn("Switched to role: dev", result.message)
-            self.assertEqual(state.current_conversation.system_prompt, "You are an expert software engineer.")
+            self.assertEqual(
+                state.current_conversation.system_prompt,
+                "You are an expert software engineer.",
+            )
             # Check that system message was updated
             self.assertEqual(len(state.current_conversation.messages), 1)
             self.assertEqual(state.current_conversation.messages[0].role, "system")
-            self.assertEqual(state.current_conversation.messages[0].content, "You are an expert software engineer.")
+            self.assertEqual(
+                state.current_conversation.messages[0].content,
+                "You are an expert software engineer.",
+            )
 
     def test_role_command_adds_system_message_if_missing(self):
         """If no system message exists, /role adds one."""
@@ -2076,14 +2274,24 @@ class RoleCommandTests(unittest.TestCase):
                 tokens_in=0,
                 tokens_out=0,
             )
-            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+            state = AppState(
+                config=cfg,
+                current_conversation=convo,
+                client=None,
+                conversations_root=Path(tmpdir),
+                file_registry={},
+                folder_registry={},
+            )
 
             result = handle_command("/role dev", state)
             self.assertIn("Switched to role: dev", result.message)
             # Check that system message was added at the beginning
             self.assertEqual(len(state.current_conversation.messages), 1)
             self.assertEqual(state.current_conversation.messages[0].role, "system")
-            self.assertEqual(state.current_conversation.messages[0].content, "You are an expert software engineer.")
+            self.assertEqual(
+                state.current_conversation.messages[0].content,
+                "You are an expert software engineer.",
+            )
 
     def test_role_command_unknown_role(self):
         """Trying to switch to an unknown role shows error."""
@@ -2100,7 +2308,14 @@ class RoleCommandTests(unittest.TestCase):
                 tokens_in=0,
                 tokens_out=0,
             )
-            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+            state = AppState(
+                config=cfg,
+                current_conversation=convo,
+                client=None,
+                conversations_root=Path(tmpdir),
+                file_registry={},
+                folder_registry={},
+            )
 
             result = handle_command("/role unknown", state)
             self.assertIn("not found", result.message)
@@ -2122,7 +2337,14 @@ class RoleCommandTests(unittest.TestCase):
                 tokens_in=0,
                 tokens_out=0,
             )
-            state = AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path(tmpdir), file_registry={}, folder_registry={})
+            state = AppState(
+                config=cfg,
+                current_conversation=convo,
+                client=None,
+                conversations_root=Path(tmpdir),
+                file_registry={},
+                folder_registry={},
+            )
 
             result = handle_command("/role", state)
             self.assertIn("...", result.message)  # Should be truncated
@@ -2169,7 +2391,11 @@ class BookmarkCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
             state.current_conversation.messages = [Message(role="user", content="m1")]
-            state.current_conversation.bookmarks = {"intro": 0, "checkpoint": 5, "outro": 10}
+            state.current_conversation.bookmarks = {
+                "intro": 0,
+                "checkpoint": 5,
+                "outro": 10,
+            }
 
             result = handle_command("/bookmark", state)
             self.assertIn("Bookmarks:", result.message)
@@ -2310,10 +2536,14 @@ class BookmarkCommandTests(unittest.TestCase):
 
             # Save the conversation
             from scriptchat.core.conversations import save_conversation
-            saved = save_conversation(root, state.current_conversation, save_name="test", system_prompt=None)
+
+            saved = save_conversation(
+                root, state.current_conversation, save_name="test", system_prompt=None
+            )
 
             # Load metadata and verify bookmark is present
             import json
+
             meta_path = root / saved.id / "meta.json"
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             self.assertIn("bookmarks", meta)
@@ -2337,7 +2567,9 @@ class TemplateCommandTests(unittest.TestCase):
             # Verify the template file was created
             template_path = state.config.templates_dir / "test-prompt.txt"
             self.assertTrue(template_path.exists())
-            self.assertEqual(template_path.read_text(encoding="utf-8"), "This is a test prompt")
+            self.assertEqual(
+                template_path.read_text(encoding="utf-8"), "This is a test prompt"
+            )
 
     def test_template_save_no_user_message(self):
         """Test saving when there's no user message"""
@@ -2376,8 +2608,13 @@ class TemplateCommandTests(unittest.TestCase):
             state = make_state(Path(tmpdir))
 
             # Create some template files
-            (state.config.templates_dir / "prompt1.txt").write_text("First prompt", encoding="utf-8")
-            (state.config.templates_dir / "prompt2.txt").write_text("Second prompt with a much longer text that should be truncated", encoding="utf-8")
+            (state.config.templates_dir / "prompt1.txt").write_text(
+                "First prompt", encoding="utf-8"
+            )
+            (state.config.templates_dir / "prompt2.txt").write_text(
+                "Second prompt with a much longer text that should be truncated",
+                encoding="utf-8",
+            )
 
             result = handle_command("/template list", state)
             self.assertIsNotNone(result.message)
@@ -2392,7 +2629,9 @@ class TemplateCommandTests(unittest.TestCase):
 
             # Create a template file
             template_content = "This is my template content"
-            (state.config.templates_dir / "my-template.txt").write_text(template_content, encoding="utf-8")
+            (state.config.templates_dir / "my-template.txt").write_text(
+                template_content, encoding="utf-8"
+            )
 
             result = handle_command("/template insert my-template", state)
             self.assertTrue(result.needs_ui_interaction)
@@ -2455,8 +2694,12 @@ class TemplateCommandTests(unittest.TestCase):
             state = make_state(Path(tmpdir))
 
             # Add some messages to the conversation
-            state.current_conversation.messages.append(Message(role='user', content='Hello'))
-            state.current_conversation.messages.append(Message(role='assistant', content='Hi there!'))
+            state.current_conversation.messages.append(
+                Message(role="user", content="Hello")
+            )
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="Hi there!")
+            )
 
             output_file = Path(tmpdir) / "output.txt"
             result = handle_command(f"/append {output_file}", state)
@@ -2465,7 +2708,7 @@ class TemplateCommandTests(unittest.TestCase):
             self.assertIn("Appended", result.message)
             self.assertTrue(output_file.exists())
 
-            content = output_file.read_text(encoding='utf-8')
+            content = output_file.read_text(encoding="utf-8")
             self.assertEqual(content, "Hi there!\n")
 
     def test_append_command_multiple_appends(self):
@@ -2474,22 +2717,30 @@ class TemplateCommandTests(unittest.TestCase):
             state = make_state(Path(tmpdir))
 
             # Add first response
-            state.current_conversation.messages.append(Message(role='user', content='First'))
-            state.current_conversation.messages.append(Message(role='assistant', content='Response 1'))
+            state.current_conversation.messages.append(
+                Message(role="user", content="First")
+            )
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="Response 1")
+            )
 
             output_file = Path(tmpdir) / "output.txt"
             result1 = handle_command(f"/append {output_file}", state)
             self.assertIn("Appended", result1.message)
 
             # Add second response
-            state.current_conversation.messages.append(Message(role='user', content='Second'))
-            state.current_conversation.messages.append(Message(role='assistant', content='Response 2'))
+            state.current_conversation.messages.append(
+                Message(role="user", content="Second")
+            )
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="Response 2")
+            )
 
             result2 = handle_command(f"/append {output_file}", state)
             self.assertIn("Appended", result2.message)
 
             # Verify both responses are in the file
-            content = output_file.read_text(encoding='utf-8')
+            content = output_file.read_text(encoding="utf-8")
             self.assertIn("Response 1", content)
             self.assertIn("Response 2", content)
 
@@ -2499,7 +2750,9 @@ class TemplateCommandTests(unittest.TestCase):
             state = make_state(Path(tmpdir))
 
             # Only user messages, no assistant response
-            state.current_conversation.messages.append(Message(role='user', content='Hello'))
+            state.current_conversation.messages.append(
+                Message(role="user", content="Hello")
+            )
 
             output_file = Path(tmpdir) / "output.txt"
             result = handle_command(f"/append {output_file}", state)
@@ -2523,7 +2776,9 @@ class TemplateCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
 
-            state.current_conversation.messages.append(Message(role='assistant', content='Test content'))
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="Test content")
+            )
 
             # Use a path with non-existent parent directories
             output_file = Path(tmpdir) / "subdir" / "nested" / "output.txt"
@@ -2533,7 +2788,7 @@ class TemplateCommandTests(unittest.TestCase):
             self.assertTrue(output_file.exists())
             self.assertTrue(output_file.parent.exists())
 
-            content = output_file.read_text(encoding='utf-8')
+            content = output_file.read_text(encoding="utf-8")
             self.assertEqual(content, "Test content\n")
 
     def test_append_command_with_newline_at_end(self):
@@ -2542,13 +2797,15 @@ class TemplateCommandTests(unittest.TestCase):
             state = make_state(Path(tmpdir))
 
             # Content already ends with newline
-            state.current_conversation.messages.append(Message(role='assistant', content='Content with newline\n'))
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="Content with newline\n")
+            )
 
             output_file = Path(tmpdir) / "output.txt"
             result = handle_command(f"/append {output_file}", state)
 
             self.assertIn("Appended", result.message)
-            content = output_file.read_text(encoding='utf-8')
+            content = output_file.read_text(encoding="utf-8")
             # Should not add extra newline
             self.assertEqual(content, "Content with newline\n")
 
@@ -2558,15 +2815,21 @@ class TemplateCommandTests(unittest.TestCase):
             state = make_state(Path(tmpdir))
 
             # Add multiple assistant responses
-            state.current_conversation.messages.append(Message(role='assistant', content='First response'))
-            state.current_conversation.messages.append(Message(role='user', content='Question'))
-            state.current_conversation.messages.append(Message(role='assistant', content='Second response'))
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="First response")
+            )
+            state.current_conversation.messages.append(
+                Message(role="user", content="Question")
+            )
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="Second response")
+            )
 
             output_file = Path(tmpdir) / "output.txt"
             result = handle_command(f"/append {output_file}", state)
 
             self.assertIn("Appended", result.message)
-            content = output_file.read_text(encoding='utf-8')
+            content = output_file.read_text(encoding="utf-8")
             # Should contain the latest (second) response
             self.assertEqual(content, "Second response\n")
 

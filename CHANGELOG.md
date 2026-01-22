@@ -17,6 +17,9 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- `--chats` CLI flag to override conversations directory
+  - Overrides the `chats_dir` from config without modifying config file
+  - Useful for testing or managing separate conversation sets
 - **Pre-commit hooks** for automated code quality checks
   - Ruff for linting and formatting
   - Mypy for type checking
@@ -66,6 +69,8 @@ Types of changes:
   - Example: `[[presets]]` with `name = "opus-high"`, `model = "anthropic/claude-opus-4-5"`, `reason = "high"`, `prompt = "You are an expert AI assistant."`, `temperature = 0.3`
 
 ### Changed
+- Config key `conversations_dir` renamed to `chats_dir` for consistency with `--chats` CLI flag
+  - Old key `conversations_dir` still supported for backward compatibility
 - **Improved `/help` command formatting**
   - Descriptions now wrap at 100 characters with proper indentation
   - Long command usage strings appear on separate line from description

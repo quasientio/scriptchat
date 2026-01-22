@@ -37,7 +37,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="https://api.anthropic.com",
         api_key="test-key",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=False,
         system_prompt=None,
@@ -102,7 +102,9 @@ class TestTokensCommand(unittest.TestCase):
                 Message(role="user", content="Hello"),
                 Message(role="assistant", content="Hi there!"),
             ]
-            state = make_state(Path(tmpdir), messages=messages, tokens_in=100, tokens_out=50)
+            state = make_state(
+                Path(tmpdir), messages=messages, tokens_in=100, tokens_out=50
+            )
             result = handle_command("/tokens", state)
 
             self.assertIn("API-reported:", result.message)
@@ -134,7 +136,7 @@ class TestTokensCommand(unittest.TestCase):
                 Message(
                     role="assistant",
                     content="Here's the solution",
-                    thinking="Let me think about this step by step..."
+                    thinking="Let me think about this step by step...",
                 ),
             ]
             state = make_state(Path(tmpdir), messages=messages)
@@ -169,7 +171,9 @@ class TestTokensCommand(unittest.TestCase):
                 Message(role="user", content="Hello"),
                 Message(role="assistant", content="Hi"),
             ]
-            state = make_state(Path(tmpdir), messages=messages, tokens_in=100, tokens_out=50)
+            state = make_state(
+                Path(tmpdir), messages=messages, tokens_in=100, tokens_out=50
+            )
             result = handle_command("/tokens", state)
 
             self.assertIn("Cost Estimate:", result.message)

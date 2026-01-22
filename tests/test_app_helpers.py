@@ -38,7 +38,7 @@ def make_state():
     cfg = Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=Path("."),
+        chats_dir=Path("."),
         exports_dir=None,
         enable_streaming=False,
         system_prompt=None,
@@ -68,7 +68,14 @@ def make_state():
         context_length_configured=1000,
         context_length_used=100,
     )
-    return AppState(config=cfg, current_conversation=convo, client=None, conversations_root=Path("."), file_registry={}, folder_registry={})
+    return AppState(
+        config=cfg,
+        current_conversation=convo,
+        client=None,
+        conversations_root=Path("."),
+        file_registry={},
+        folder_registry={},
+    )
 
 
 class AppHelperTests(unittest.TestCase):
@@ -82,7 +89,7 @@ class AppHelperTests(unittest.TestCase):
 
         status = ui._get_status_bar()
         # Status bar returns list of (style, text) tuples
-        full_text = ''.join(text for _, text in status)
+        full_text = "".join(text for _, text in status)
         self.assertIn("ollama/llama3", full_text)
         self.assertIn("Thinking", full_text)
         self.assertEqual(ui._get_prompt_prefix(), "Enter ")
@@ -99,9 +106,11 @@ class AppHelperTests(unittest.TestCase):
         ui.state.conversation_index = 3
 
         status = ui._get_status_bar()
-        full_text = ''.join(text for _, text in status)
+        full_text = "".join(text for _, text in status)
         self.assertIn("[3] my-chat", full_text)
-        self.assertNotIn("202401010101_llama3_chat", full_text)  # Should not show raw ID
+        self.assertNotIn(
+            "202401010101_llama3_chat", full_text
+        )  # Should not show raw ID
 
     def test_status_bar_with_display_name_only(self):
         """Test that status bar shows display name without index when index is not set."""
@@ -115,7 +124,7 @@ class AppHelperTests(unittest.TestCase):
         ui.state.conversation_index = None
 
         status = ui._get_status_bar()
-        full_text = ''.join(text for _, text in status)
+        full_text = "".join(text for _, text in status)
         self.assertIn("my-chat", full_text)
         self.assertNotIn("[", full_text)  # No index bracket
 
@@ -131,7 +140,7 @@ class AppHelperTests(unittest.TestCase):
         ui.state.conversation_index = None
 
         status = ui._get_status_bar()
-        full_text = ''.join(text for _, text in status)
+        full_text = "".join(text for _, text in status)
         self.assertIn("202401010101_llama3_chat", full_text)
 
     def test_status_bar_unsaved_conversation(self):
@@ -147,7 +156,7 @@ class AppHelperTests(unittest.TestCase):
         ui.state.conversation_index = None
 
         status = ui._get_status_bar()
-        full_text = ''.join(text for _, text in status)
+        full_text = "".join(text for _, text in status)
         self.assertIn("<unsaved>", full_text)
 
     def test_build_conversation_text_and_lexer(self):
@@ -226,7 +235,7 @@ class AppHelperTests(unittest.TestCase):
             conv_dir = root / "conversations"
             conv_dir.mkdir(parents=True, exist_ok=True)
             state = make_state()
-            state.config.conversations_dir = conv_dir
+            state.config.chats_dir = conv_dir
             ui = ScriptChatUI(state)
             ui._append_history("first")
             ui._append_history("second")
@@ -242,7 +251,7 @@ class AppHelperTests(unittest.TestCase):
             conv_dir = root / "conversations"
             conv_dir.mkdir(parents=True, exist_ok=True)
             state = make_state()
-            state.config.conversations_dir = conv_dir
+            state.config.chats_dir = conv_dir
             ui = ScriptChatUI(state)
 
             # Add a multi-line entry
@@ -259,12 +268,13 @@ class AppHelperTests(unittest.TestCase):
     def test_history_json_format(self):
         """History file should be stored in JSON format."""
         import json
+
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             conv_dir = root / "conversations"
             conv_dir.mkdir(parents=True, exist_ok=True)
             state = make_state()
-            state.config.conversations_dir = conv_dir
+            state.config.chats_dir = conv_dir
             ui = ScriptChatUI(state)
 
             ui._append_history("entry one")

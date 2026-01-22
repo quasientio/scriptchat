@@ -18,7 +18,12 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from scriptchat.__main__ import handle_batch_command, parse_script_lines, run_batch, run_batch_lines
+from scriptchat.__main__ import (
+    handle_batch_command,
+    parse_script_lines,
+    run_batch,
+    run_batch_lines,
+)
 from scriptchat.core.commands import AppState
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation, Message
@@ -38,7 +43,7 @@ def make_config(root: Path):
     cfg = Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=root,
+        chats_dir=root,
         exports_dir=root,
         enable_streaming=False,
         system_prompt=None,
@@ -67,14 +72,28 @@ def make_state(tmp_path: Path):
         tokens_in=0,
         tokens_out=0,
     )
-    return AppState(config=cfg, current_conversation=convo, client=None, conversations_root=tmp_path, file_registry={}, folder_registry={})
+    return AppState(
+        config=cfg,
+        current_conversation=convo,
+        client=None,
+        conversations_root=tmp_path,
+        file_registry={},
+        folder_registry={},
+    )
 
 
 class FakeClient:
     def __init__(self):
         self.calls = []
 
-    def chat(self, convo, new_user_message: str, streaming: bool = False, on_chunk=None, expanded_history=None):
+    def chat(
+        self,
+        convo,
+        new_user_message: str,
+        streaming: bool = False,
+        on_chunk=None,
+        expanded_history=None,
+    ):
         self.calls.append(new_user_message)
         convo.messages.append(Message(role="assistant", content="ACK"))
         return "ACK"
@@ -90,8 +109,8 @@ class MainBatchTests(unittest.TestCase):
         """Test basic multi-line message with triple quotes."""
         lines = [
             '"""\n',
-            'Line one\n',
-            'Line two\n',
+            "Line one\n",
+            "Line two\n",
             '"""\n',
         ]
         parsed = parse_script_lines(lines)
@@ -101,9 +120,9 @@ class MainBatchTests(unittest.TestCase):
         """Test that indentation inside multi-line blocks is preserved."""
         lines = [
             '"""\n',
-            'First line\n',
-            '  Indented line\n',
-            '    More indented\n',
+            "First line\n",
+            "  Indented line\n",
+            "    More indented\n",
             '"""\n',
         ]
         parsed = parse_script_lines(lines)
@@ -112,23 +131,25 @@ class MainBatchTests(unittest.TestCase):
     def test_parse_script_lines_multiline_with_commands(self):
         """Test multi-line messages mixed with commands."""
         lines = [
-            '/temp 0.5\n',
+            "/temp 0.5\n",
             '"""\n',
-            'Multi-line\n',
-            'message here\n',
+            "Multi-line\n",
+            "message here\n",
             '"""\n',
-            '/save test\n',
+            "/save test\n",
         ]
         parsed = parse_script_lines(lines)
-        self.assertEqual(parsed, ["/temp 0.5", "Multi-line\nmessage here", "/save test"])
+        self.assertEqual(
+            parsed, ["/temp 0.5", "Multi-line\nmessage here", "/save test"]
+        )
 
     def test_parse_script_lines_multiline_empty_lines_preserved(self):
         """Test that empty lines inside multi-line blocks are preserved."""
         lines = [
             '"""\n',
-            'First paragraph\n',
-            '\n',
-            'Second paragraph\n',
+            "First paragraph\n",
+            "\n",
+            "Second paragraph\n",
             '"""\n',
         ]
         parsed = parse_script_lines(lines)
@@ -138,7 +159,7 @@ class MainBatchTests(unittest.TestCase):
         """Test handling of unclosed multi-line block."""
         lines = [
             '"""\n',
-            'Unclosed block\n',
+            "Unclosed block\n",
         ]
         parsed = parse_script_lines(lines)
         self.assertEqual(parsed, ["Unclosed block"])
@@ -147,21 +168,27 @@ class MainBatchTests(unittest.TestCase):
         """Test multiple multi-line blocks in same script."""
         lines = [
             '"""\n',
-            'First block\n',
+            "First block\n",
             '"""\n',
-            '/echo between\n',
+            "/echo between\n",
             '"""\n',
-            'Second block\n',
+            "Second block\n",
             '"""\n',
         ]
         parsed = parse_script_lines(lines)
         self.assertEqual(parsed, ["First block", "/echo between", "Second block"])
 
     def test_handle_batch_command_stream_prompt_send(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             # stream toggle
-            should_continue, msg, exit_code = handle_batch_command("/stream on", state, 1)
+            should_continue, msg, exit_code = handle_batch_command(
+                "/stream on", state, 1
+            )
             self.assertTrue(should_continue)
             self.assertIsNone(exit_code)
             self.assertTrue(state.config.enable_streaming)
@@ -228,7 +255,9 @@ class MainBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             script = root / "assert.txt"
-            script.write_text("hi\n/assert nope\n/assert-not ACK\n/exit\n", encoding="utf-8")
+            script.write_text(
+                "hi\n/assert nope\n/assert-not ACK\n/exit\n", encoding="utf-8"
+            )
             state = make_state(root)
             state.client = FakeClient()
             with io.StringIO() as buf, redirect_stdout(buf):
@@ -242,8 +271,17 @@ class MainBatchTests(unittest.TestCase):
 
         # Create a fake client that returns JSON
         class JsonClient:
-            def chat(self, convo, new_user_message: str, streaming: bool = False, on_chunk=None, expanded_history=None):
-                response = '{"status": "success", "count": 42, "items": ["first", "second"]}'
+            def chat(
+                self,
+                convo,
+                new_user_message: str,
+                streaming: bool = False,
+                on_chunk=None,
+                expanded_history=None,
+            ):
+                response = (
+                    '{"status": "success", "count": 42, "items": ["first", "second"]}'
+                )
                 convo.messages.append(Message(role="assistant", content=response))
                 return response
 
@@ -263,7 +301,9 @@ class MainBatchTests(unittest.TestCase):
             self.assertIn("valid JSON", out)
 
             # Test field matching
-            script.write_text('test\n/assert-json $.status="success"\n/exit\n', encoding="utf-8")
+            script.write_text(
+                'test\n/assert-json $.status="success"\n/exit\n', encoding="utf-8"
+            )
             state = make_state(root)
             state.client = JsonClient()
             with io.StringIO() as buf, redirect_stdout(buf):
@@ -273,7 +313,9 @@ class MainBatchTests(unittest.TestCase):
             self.assertIn("PASSED", out)
 
             # Test number matching
-            script.write_text('test\n/assert-json $.count=42\n/exit\n', encoding="utf-8")
+            script.write_text(
+                "test\n/assert-json $.count=42\n/exit\n", encoding="utf-8"
+            )
             state = make_state(root)
             state.client = JsonClient()
             with io.StringIO() as buf, redirect_stdout(buf):
@@ -283,7 +325,9 @@ class MainBatchTests(unittest.TestCase):
             self.assertIn("PASSED", out)
 
             # Test array indexing
-            script.write_text('test\n/assert-json $.items.0="first"\n/exit\n', encoding="utf-8")
+            script.write_text(
+                'test\n/assert-json $.items.0="first"\n/exit\n', encoding="utf-8"
+            )
             state = make_state(root)
             state.client = JsonClient()
             with io.StringIO() as buf, redirect_stdout(buf):
@@ -293,7 +337,9 @@ class MainBatchTests(unittest.TestCase):
             self.assertIn("PASSED", out)
 
             # Test failed assertion (wrong value)
-            script.write_text('test\n/assert-json $.status="failure"\n/exit\n', encoding="utf-8")
+            script.write_text(
+                'test\n/assert-json $.status="failure"\n/exit\n', encoding="utf-8"
+            )
             state = make_state(root)
             state.client = JsonClient()
             with io.StringIO() as buf, redirect_stdout(buf):
@@ -330,7 +376,9 @@ class MainBatchTests(unittest.TestCase):
             state.client = FakeClient()
             lines = ["hello", "/send hi", "/assert ACK"]
             with io.StringIO() as buf, redirect_stdout(buf):
-                code = run_batch_lines(lines, state, continue_on_error=False, source_label="<stdin>")
+                code = run_batch_lines(
+                    lines, state, continue_on_error=False, source_label="<stdin>"
+                )
                 output = buf.getvalue()
             self.assertEqual(code, 0)
             self.assertIn("[User]: hello", output)
@@ -347,7 +395,9 @@ class MainBatchTests(unittest.TestCase):
 
             # Create main script that includes the setup script
             main_script = root / "main.sc"
-            main_script.write_text(f"/include {included}\nhello\n/exit\n", encoding="utf-8")
+            main_script.write_text(
+                f"/include {included}\nhello\n/exit\n", encoding="utf-8"
+            )
 
             state = make_state(root)
             state.client = FakeClient()
@@ -374,7 +424,9 @@ class MainBatchTests(unittest.TestCase):
 
             # Create a mid-level script that includes level2
             level1 = root / "level1.sc"
-            level1.write_text(f"/echo Level 1 executed\n/include {level2}\n", encoding="utf-8")
+            level1.write_text(
+                f"/echo Level 1 executed\n/include {level2}\n", encoding="utf-8"
+            )
 
             # Create main script that includes level1
             main_script = root / "main.sc"
@@ -417,11 +469,16 @@ class MainBatchTests(unittest.TestCase):
 
             # Create an included script that uses variables
             included = root / "config.sc"
-            included.write_text("/temp ${temp_value}\n/echo Configured for ${temp_value}\n", encoding="utf-8")
+            included.write_text(
+                "/temp ${temp_value}\n/echo Configured for ${temp_value}\n",
+                encoding="utf-8",
+            )
 
             # Create main script that sets a variable and includes config
             main_script = root / "main.sc"
-            main_script.write_text(f"/set temp_value=0.9\n/include {included}\n/exit\n", encoding="utf-8")
+            main_script.write_text(
+                f"/set temp_value=0.9\n/include {included}\n/exit\n", encoding="utf-8"
+            )
 
             state = make_state(root)
             state.client = FakeClient()
@@ -468,7 +525,9 @@ class MainBatchTests(unittest.TestCase):
 
             # Create main script that includes the failing script
             main_script = root / "main.sc"
-            main_script.write_text(f"/include {included}\n/echo After include\n/exit\n", encoding="utf-8")
+            main_script.write_text(
+                f"/include {included}\n/echo After include\n/exit\n", encoding="utf-8"
+            )
 
             state = make_state(root)
             state.client = FakeClient()

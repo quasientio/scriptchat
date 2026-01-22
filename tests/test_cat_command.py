@@ -40,7 +40,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=False,
         system_prompt="You are a helpful assistant",
@@ -75,7 +75,7 @@ def make_state(tmpdir: Path, messages=None):
         client=None,
         conversations_root=tmpdir,
         file_registry={},
-        folder_registry={}
+        folder_registry={},
     )
 
 
@@ -93,114 +93,114 @@ class CatCommandTests(unittest.TestCase):
         """Default /cat shows all user and assistant messages only."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='system', content='System prompt'),
-                Message(role='user', content='Hello'),
-                Message(role='assistant', content='Hi there'),
-                Message(role='note', content='My note'),
-                Message(role='user', content='How are you?'),
-                Message(role='assistant', content='Great!'),
+                Message(role="system", content="System prompt"),
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi there"),
+                Message(role="note", content="My note"),
+                Message(role="user", content="How are you?"),
+                Message(role="assistant", content="Great!"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat", state)
 
             # Should have all 4 user+assistant messages
-            self.assertIn('Hello', result.message)
-            self.assertIn('Hi there', result.message)
-            self.assertIn('How are you?', result.message)
-            self.assertIn('Great!', result.message)
-            self.assertNotIn('System prompt', result.message)
-            self.assertNotIn('My note', result.message)
+            self.assertIn("Hello", result.message)
+            self.assertIn("Hi there", result.message)
+            self.assertIn("How are you?", result.message)
+            self.assertIn("Great!", result.message)
+            self.assertNotIn("System prompt", result.message)
+            self.assertNotIn("My note", result.message)
 
     def test_cat_with_notes_filter(self):
         """--notes flag includes note messages along with user/assistant."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='note', content='Note 1'),
-                Message(role='user', content='Hello'),
-                Message(role='note', content='Note 2'),
-                Message(role='note', content='Note 3'),
-                Message(role='assistant', content='Hi'),
+                Message(role="note", content="Note 1"),
+                Message(role="user", content="Hello"),
+                Message(role="note", content="Note 2"),
+                Message(role="note", content="Note 3"),
+                Message(role="assistant", content="Hi"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --notes", state)
 
             # Should show all 3 notes plus user/assistant
-            self.assertIn('Note 1', result.message)
-            self.assertIn('Note 2', result.message)
-            self.assertIn('Note 3', result.message)
-            self.assertIn('Hello', result.message)
-            self.assertIn('Hi', result.message)
+            self.assertIn("Note 1", result.message)
+            self.assertIn("Note 2", result.message)
+            self.assertIn("Note 3", result.message)
+            self.assertIn("Hello", result.message)
+            self.assertIn("Hi", result.message)
 
     def test_cat_with_system_filter(self):
         """--system flag includes system messages."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='system', content='System msg'),
-                Message(role='user', content='Hello'),
-                Message(role='assistant', content='Hi'),
+                Message(role="system", content="System msg"),
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --system", state)
 
             # Should show system, user, and assistant
-            self.assertIn('System msg', result.message)
-            self.assertIn('Hello', result.message)
-            self.assertIn('Hi', result.message)
+            self.assertIn("System msg", result.message)
+            self.assertIn("Hello", result.message)
+            self.assertIn("Hi", result.message)
 
     def test_cat_with_all_filter(self):
         """--all flag shows all message types."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='system', content='System'),
-                Message(role='user', content='User'),
-                Message(role='assistant', content='Assistant'),
-                Message(role='note', content='Note'),
+                Message(role="system", content="System"),
+                Message(role="user", content="User"),
+                Message(role="assistant", content="Assistant"),
+                Message(role="note", content="Note"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --all", state)
 
-            self.assertIn('System', result.message)
-            self.assertIn('User', result.message)
-            self.assertIn('Assistant', result.message)
-            self.assertIn('Note', result.message)
+            self.assertIn("System", result.message)
+            self.assertIn("User", result.message)
+            self.assertIn("Assistant", result.message)
+            self.assertIn("Note", result.message)
 
     def test_cat_with_only_filter(self):
         """--only flag shows only specified roles."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='user', content='User 1'),
-                Message(role='assistant', content='Assistant 1'),
-                Message(role='user', content='User 2'),
-                Message(role='assistant', content='Assistant 2'),
+                Message(role="user", content="User 1"),
+                Message(role="assistant", content="Assistant 1"),
+                Message(role="user", content="User 2"),
+                Message(role="assistant", content="Assistant 2"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --only assistant", state)
 
             # Should show both assistant messages
-            self.assertIn('Assistant 1', result.message)
-            self.assertIn('Assistant 2', result.message)
-            self.assertNotIn('User 1', result.message)
-            self.assertNotIn('User 2', result.message)
+            self.assertIn("Assistant 1", result.message)
+            self.assertIn("Assistant 2", result.message)
+            self.assertNotIn("User 1", result.message)
+            self.assertNotIn("User 2", result.message)
 
     def test_cat_with_thinking_content(self):
         """--thinking flag shows thinking content."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='user', content='Question'),
-                Message(role='assistant', content='Answer', thinking='Let me think...'),
+                Message(role="user", content="Question"),
+                Message(role="assistant", content="Answer", thinking="Let me think..."),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --thinking", state)
 
-            self.assertIn('Answer', result.message)
-            self.assertIn('Let me think...', result.message)
+            self.assertIn("Answer", result.message)
+            self.assertIn("Let me think...", result.message)
 
     def test_cat_json_format(self):
         """--format json outputs JSON."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='user', content='Hello'),
-                Message(role='assistant', content='Hi'),
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --format json", state)
@@ -208,23 +208,23 @@ class CatCommandTests(unittest.TestCase):
             # Parse JSON
             data = json.loads(result.message)
             self.assertEqual(len(data), 2)
-            self.assertEqual(data[0]['role'], 'user')
-            self.assertEqual(data[0]['content'], 'Hello')
-            self.assertEqual(data[1]['role'], 'assistant')
-            self.assertEqual(data[1]['content'], 'Hi')
+            self.assertEqual(data[0]["role"], "user")
+            self.assertEqual(data[0]["content"], "Hello")
+            self.assertEqual(data[1]["role"], "assistant")
+            self.assertEqual(data[1]["content"], "Hi")
 
     def test_cat_with_numbers(self):
         """--numbers flag shows message indices."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='user', content='First'),
-                Message(role='assistant', content='Second'),
+                Message(role="user", content="First"),
+                Message(role="assistant", content="Second"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --numbers", state)
 
-            self.assertIn('[1]', result.message)
-            self.assertIn('[2]', result.message)
+            self.assertIn("[1]", result.message)
+            self.assertIn("[2]", result.message)
 
     def test_cat_by_name(self):
         """Can cat a saved conversation by name."""
@@ -239,8 +239,8 @@ class CatCommandTests(unittest.TestCase):
                 temperature=0.5,
                 system_prompt="test",
                 messages=[
-                    Message(role='user', content='Saved message'),
-                    Message(role='assistant', content='Saved response'),
+                    Message(role="user", content="Saved message"),
+                    Message(role="assistant", content="Saved response"),
                 ],
                 tokens_in=0,
                 tokens_out=0,
@@ -248,17 +248,20 @@ class CatCommandTests(unittest.TestCase):
             save_conversation(tmpdir, convo, save_name="myconvo", system_prompt="test")
 
             # Create state with different conversation
-            state = make_state(tmpdir, messages=[
-                Message(role='user', content='Current message'),
-            ])
+            state = make_state(
+                tmpdir,
+                messages=[
+                    Message(role="user", content="Current message"),
+                ],
+            )
 
             # Cat the saved conversation by name
             result = handle_command("/cat myconvo", state)
 
             # Should show saved conversation, not current
-            self.assertIn('Saved message', result.message)
-            self.assertIn('Saved response', result.message)
-            self.assertNotIn('Current message', result.message)
+            self.assertIn("Saved message", result.message)
+            self.assertIn("Saved response", result.message)
+            self.assertNotIn("Current message", result.message)
 
     def test_cat_by_index(self):
         """Can cat a conversation by index."""
@@ -267,7 +270,7 @@ class CatCommandTests(unittest.TestCase):
 
             # Create and save multiple conversations (like tail test)
             for i in range(3):
-                messages = [Message(role='user', content=f'Message from convo {i}')]
+                messages = [Message(role="user", content=f"Message from convo {i}")]
                 convo = Conversation(
                     id=None,
                     provider_id="ollama",
@@ -284,7 +287,7 @@ class CatCommandTests(unittest.TestCase):
             # Cat by index
             result = handle_command("/cat --idx 1", state)
 
-            self.assertIn('Message from convo', result.message)
+            self.assertIn("Message from convo", result.message)
 
     def test_cat_nonexistent_conversation(self):
         """Error when conversation doesn't exist."""
@@ -298,8 +301,8 @@ class CatCommandTests(unittest.TestCase):
         """-n flag should be rejected for /cat command."""
         with tempfile.TemporaryDirectory() as tmpdir:
             messages = [
-                Message(role='user', content='Message 1'),
-                Message(role='user', content='Message 2'),
+                Message(role="user", content="Message 1"),
+                Message(role="user", content="Message 2"),
             ]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat -n 1", state)
@@ -311,38 +314,34 @@ class CatCommandTests(unittest.TestCase):
         """Cat shows all messages, not limited."""
         with tempfile.TemporaryDirectory() as tmpdir:
             # Create 20 messages
-            messages = [
-                Message(role='user', content=f'Message {i}')
-                for i in range(20)
-            ]
+            messages = [Message(role="user", content=f"Message {i}") for i in range(20)]
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat", state)
 
             # Should show all 20 messages
             for i in range(20):
-                self.assertIn(f'Message {i}', result.message)
+                self.assertIn(f"Message {i}", result.message)
 
     def test_cat_filter_then_display_all(self):
         """Cat filters by role first, then displays all filtered messages."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            messages = [
-                Message(role='note', content=f'Note {i}')
-                for i in range(15)
-            ]
+            messages = [Message(role="note", content=f"Note {i}") for i in range(15)]
             # Add some assistant messages that shouldn't appear with --only note
-            messages.extend([
-                Message(role='assistant', content='Assistant 1'),
-                Message(role='assistant', content='Assistant 2'),
-            ])
+            messages.extend(
+                [
+                    Message(role="assistant", content="Assistant 1"),
+                    Message(role="assistant", content="Assistant 2"),
+                ]
+            )
             state = make_state(Path(tmpdir), messages=messages)
             result = handle_command("/cat --only note", state)
 
             # Should show all 15 notes
             for i in range(15):
-                self.assertIn(f'Note {i}', result.message)
+                self.assertIn(f"Note {i}", result.message)
             # Should not show assistant messages
-            self.assertNotIn('Assistant 1', result.message)
-            self.assertNotIn('Assistant 2', result.message)
+            self.assertNotIn("Assistant 1", result.message)
+            self.assertNotIn("Assistant 2", result.message)
 
 
 if __name__ == "__main__":

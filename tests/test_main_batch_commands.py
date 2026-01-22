@@ -39,7 +39,7 @@ def make_state(tmp_path: Path):
     cfg = Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=tmp_path,
         enable_streaming=False,
         system_prompt=None,
@@ -63,12 +63,23 @@ def make_state(tmp_path: Path):
         tokens_in=0,
         tokens_out=0,
     )
-    return AppState(config=cfg, current_conversation=convo, client=None, conversations_root=tmp_path, file_registry={}, folder_registry={})
+    return AppState(
+        config=cfg,
+        current_conversation=convo,
+        client=None,
+        conversations_root=tmp_path,
+        file_registry={},
+        folder_registry={},
+    )
 
 
 class MainBatchCommandBranches(unittest.TestCase):
     def test_invalid_temp_stream_and_export(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/temp not-a-number", state, 1)
             handle_batch_command("/stream maybe", state, 2)
@@ -81,7 +92,11 @@ class MainBatchCommandBranches(unittest.TestCase):
         self.assertIn("requires a pattern", output)
 
     def test_prompt_and_sleep_branches(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/prompt", state, 1)
             handle_batch_command("/sleep -1", state, 2)
@@ -90,7 +105,11 @@ class MainBatchCommandBranches(unittest.TestCase):
         self.assertIn("must be positive", output)
 
     def test_file_permission_and_invalid_command(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             protected = Path(tmpdir) / "protected.txt"
             protected.write_text("content", encoding="utf-8")
@@ -106,7 +125,11 @@ class MainBatchCommandBranches(unittest.TestCase):
         self.assertIn("not supported", output)
 
     def test_timeout_command_branch(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/timeout 9", state, 1)
             handle_batch_command("/timeout", state, 2)
@@ -116,7 +139,11 @@ class MainBatchCommandBranches(unittest.TestCase):
         self.assertIn("Current timeout: 9", output)
 
     def test_export_json_succeeds(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/export json", state, 1)
             output = buf.getvalue()
@@ -125,7 +152,11 @@ class MainBatchCommandBranches(unittest.TestCase):
             self.assertIn("Exported to:", output)
 
     def test_export_html_succeeds(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             # Mock browser opening to prevent actual browser windows during tests
             with patch("scriptchat.__main__.open_html_in_browser", return_value=True):
@@ -135,14 +166,23 @@ class MainBatchCommandBranches(unittest.TestCase):
             self.assertTrue(files)
             self.assertIn("Exported to:", output)
             # Should mention browser opening (success or failure)
-            self.assertTrue("Opened in browser" in output or "Could not open browser" in output)
+            self.assertTrue(
+                "Opened in browser" in output or "Could not open browser" in output
+            )
 
     def test_import_command_branch(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             # create an export to import
             export_path = Path(tmpdir) / "exp.json"
-            export_path.write_text('{"model": "llama3", "provider_id": "ollama", "temperature": 0.7, "messages": [{"role":"user","content":"hi"}]}', encoding="utf-8")
+            export_path.write_text(
+                '{"model": "llama3", "provider_id": "ollama", "temperature": 0.7, "messages": [{"role":"user","content":"hi"}]}',
+                encoding="utf-8",
+            )
             handle_batch_command(f"/import {export_path}", state, 1)
             output = buf.getvalue()
             self.assertIn("Imported conversation as:", output)
@@ -151,7 +191,11 @@ class MainBatchCommandBranches(unittest.TestCase):
             self.assertTrue(dirs)
 
     def test_profile_branch(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/profile", state, 1)
             output = buf.getvalue()
@@ -159,7 +203,11 @@ class MainBatchCommandBranches(unittest.TestCase):
             self.assertIn("Model:", output)
 
     def test_retry_branch(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             state.current_conversation.messages.append(
                 type("M", (), {"role": "user", "content": "hi again"})()
@@ -172,7 +220,11 @@ class MainBatchCommandBranches(unittest.TestCase):
             self.assertEqual(msg, "hi again")
 
     def test_tag_command_batch(self):
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/tag topic=science", state, 1)
             output = buf.getvalue()
@@ -186,22 +238,32 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
     def test_chats_filter_by_tag(self):
         """Test /chats --tag key=value filters by tag."""
 
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             root = Path(tmpdir)
             state = make_state(root)
 
             # Create conversations with different tags
             convo1 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")],
-                tags={"project": "demo"}
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "demo"},
             )
             save_conversation(root, convo1, "demo-chat")
 
             convo2 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")],
-                tags={"project": "prod"}
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "prod"},
             )
             save_conversation(root, convo2, "prod-chat")
 
@@ -213,20 +275,30 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_chats_filter_by_model(self):
         """Test /chats --model filters by model name."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             root = Path(tmpdir)
             state = make_state(root)
 
             # Create conversations with different models
             convo1 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")]
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
             )
             save_conversation(root, convo1, "llama-chat")
 
             convo2 = Conversation(
-                id=None, provider_id="openai", model_name="gpt4",
-                temperature=0.7, messages=[Message(role="user", content="test")]
+                id=None,
+                provider_id="openai",
+                model_name="gpt4",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
             )
             save_conversation(root, convo2, "gpt-chat")
 
@@ -242,42 +314,52 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
         from datetime import datetime, timedelta
         import json
 
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             root = Path(tmpdir)
             state = make_state(root)
 
             # Create old conversation
             convo1 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")]
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
             )
             convo1 = save_conversation(root, convo1, "old-chat")
 
             # Manually set created_at to 10 days ago
             meta_path = root / convo1.id / "meta.json"
-            with open(meta_path, 'r') as f:
+            with open(meta_path, "r") as f:
                 meta = json.load(f)
             old_date = (datetime.now() - timedelta(days=10)).isoformat()
-            meta['created_at'] = old_date
-            meta['last_modified'] = old_date
-            with open(meta_path, 'w') as f:
+            meta["created_at"] = old_date
+            meta["last_modified"] = old_date
+            with open(meta_path, "w") as f:
                 json.dump(meta, f)
 
             # Create recent conversation
             convo2 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")]
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
             )
             convo2 = save_conversation(root, convo2, "new-chat")
 
             # Set created_at to 2 days ago
             meta_path = root / convo2.id / "meta.json"
-            with open(meta_path, 'r') as f:
+            with open(meta_path, "r") as f:
                 meta = json.load(f)
             recent_date = (datetime.now() - timedelta(days=2)).isoformat()
-            meta['created_at'] = recent_date
-            meta['last_modified'] = recent_date
-            with open(meta_path, 'w') as f:
+            meta["created_at"] = recent_date
+            meta["last_modified"] = recent_date
+            with open(meta_path, "w") as f:
                 json.dump(meta, f)
 
             # Filter to show only conversations from last 5 days
@@ -289,31 +371,44 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_chats_combined_filters(self):
         """Test /chats with multiple filters combined."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             root = Path(tmpdir)
             state = make_state(root)
 
             # Create conversation matching both filters
             convo1 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")],
-                tags={"project": "demo"}
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "demo"},
             )
             save_conversation(root, convo1, "demo-llama")
 
             # Create conversation matching only tag
             convo2 = Conversation(
-                id=None, provider_id="openai", model_name="gpt4",
-                temperature=0.7, messages=[Message(role="user", content="test")],
-                tags={"project": "demo"}
+                id=None,
+                provider_id="openai",
+                model_name="gpt4",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "demo"},
             )
             save_conversation(root, convo2, "demo-gpt")
 
             # Create conversation matching only model
             convo3 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")],
-                tags={"project": "other"}
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "other"},
             )
             save_conversation(root, convo3, "other-llama")
 
@@ -326,30 +421,43 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_chats_filter_untagged(self):
         """Test /chats --untagged shows only conversations without tags."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             root = Path(tmpdir)
             state = make_state(root)
 
             # Create conversation with tags
             convo1 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")],
-                tags={"project": "demo"}
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "demo"},
             )
             save_conversation(root, convo1, "tagged-chat")
 
             # Create conversation without tags
             convo2 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")],
-                tags={}
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={},
             )
             save_conversation(root, convo2, "untagged-chat")
 
             # Create another conversation without tags
             convo3 = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.7, messages=[Message(role="user", content="test")]
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
             )
             save_conversation(root, convo3, "another-untagged")
 
@@ -364,7 +472,11 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_chats_invalid_arguments(self):
         """Test /chats with invalid arguments."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Test invalid flag
@@ -375,7 +487,11 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_chats_tag_missing_value(self):
         """Test /chats --tag without proper key=value format."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/chats --tag invalid", state, 1)
             output = buf.getvalue()
@@ -384,7 +500,11 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_chats_invalid_date_format(self):
         """Test /chats with invalid date format."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             handle_batch_command("/chats --since invalid-date", state, 1)
             output = buf.getvalue()
@@ -398,8 +518,12 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
                 state = make_state(Path(tmpdir))
 
                 # Add an assistant response to the conversation
-                state.current_conversation.messages.append(Message(role='user', content='Test question'))
-                state.current_conversation.messages.append(Message(role='assistant', content='Test response'))
+                state.current_conversation.messages.append(
+                    Message(role="user", content="Test question")
+                )
+                state.current_conversation.messages.append(
+                    Message(role="assistant", content="Test response")
+                )
 
                 output_file = Path(tmpdir) / "batch_output.txt"
                 handle_batch_command(f"/append {output_file}", state, 1)
@@ -410,12 +534,16 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
             # Verify the file was created with correct content
             self.assertTrue(output_file.exists())
-            content = output_file.read_text(encoding='utf-8')
+            content = output_file.read_text(encoding="utf-8")
             self.assertEqual(content, "Test response\n")
 
     def test_append_command_no_response_batch(self):
         """Test /append command fails gracefully when no response exists in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
             # No assistant messages in conversation
 
@@ -428,12 +556,18 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
 
     def test_tool_command_batch_mode(self):
         """Test /tool command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Create a tool definition file
             tool_file = Path(tmpdir) / "test_tool.json"
-            tool_file.write_text('{"name": "test_tool", "description": "Test", "parameters": {"type": "object", "properties": {}}}')
+            tool_file.write_text(
+                '{"name": "test_tool", "description": "Test", "parameters": {"type": "object", "properties": {}}}'
+            )
 
             # Add tool from file
             handle_batch_command(f"/tool add --file {tool_file}", state, 1)
@@ -467,7 +601,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_tags_command_batch_mode(self):
         """Test /tags command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Add some tags first (use .tags not .metadata_tags)
@@ -481,7 +619,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_untag_command_batch_mode(self):
         """Test /untag command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Add a tag first (use .tags not .metadata_tags)
@@ -495,7 +637,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_unfile_command_batch_mode(self):
         """Test /unfile command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Register a file first (use dict format with full_path)
@@ -503,7 +649,7 @@ class NewlyAddedBatchCommands(unittest.TestCase):
             test_file.write_text("test content")
             state.file_registry["test.txt"] = {
                 "full_path": str(test_file),
-                "tokens": 10
+                "tokens": 10,
             }
 
             # Unfile it
@@ -514,7 +660,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_usage_command_batch_mode(self):
         """Test /usage command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Set some token usage
@@ -529,7 +679,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_thinking_command_batch_mode(self):
         """Test /thinking command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Run /thinking
@@ -540,7 +694,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_models_command_batch_mode(self):
         """Test /models command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Run /models
@@ -551,7 +709,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_keys_command_batch_mode(self):
         """Test /keys command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Run /keys
@@ -562,7 +724,11 @@ class NewlyAddedBatchCommands(unittest.TestCase):
 
     def test_examples_command_batch_mode(self):
         """Test /examples command works in batch mode."""
-        with tempfile.TemporaryDirectory() as tmpdir, io.StringIO() as buf, redirect_stdout(buf):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
             state = make_state(Path(tmpdir))
 
             # Run /examples for a command

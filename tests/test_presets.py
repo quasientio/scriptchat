@@ -36,7 +36,7 @@ class PresetConfigTests(unittest.TestCase):
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -82,7 +82,7 @@ var2 = "value2"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -114,7 +114,7 @@ model = "llama"
         toml_text = """
 [general]
 default_model = "ollama/phi3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -147,7 +147,7 @@ reason = "high"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -176,7 +176,7 @@ model = "nonexistent/model"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -205,7 +205,7 @@ model = "nonexistent-alias"
         toml_text = """
 [general]
 default_model = "ollama/phi3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -235,7 +235,7 @@ reason = "extreme"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -265,7 +265,7 @@ reason = "high"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -295,7 +295,7 @@ log_level = "INVALID"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -325,7 +325,7 @@ temperature = 3.0
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -357,7 +357,7 @@ class PresetCommandTests(unittest.TestCase):
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -380,13 +380,13 @@ models = [
                 provider_id="ollama",
                 model_name="llama3",
                 temperature=0.7,
-                messages=[]
+                messages=[],
             )
             state = AppState(
                 config=cfg,
                 current_conversation=convo,
                 client=None,
-                conversations_root=conv_dir
+                conversations_root=conv_dir,
             )
 
             result = handle_command("/preset", state)
@@ -397,7 +397,7 @@ models = [
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -432,13 +432,13 @@ timeout = 120
                 provider_id="ollama",
                 model_name="llama3",
                 temperature=0.7,
-                messages=[]
+                messages=[],
             )
             state = AppState(
                 config=cfg,
                 current_conversation=convo,
                 client=None,
-                conversations_root=conv_dir
+                conversations_root=conv_dir,
             )
 
             result = handle_command("/preset", state)
@@ -453,7 +453,7 @@ timeout = 120
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -481,13 +481,13 @@ model = "ollama/phi3"
                 provider_id="ollama",
                 model_name="llama3",
                 temperature=0.7,
-                messages=[]
+                messages=[],
             )
             state = AppState(
                 config=cfg,
                 current_conversation=convo,
                 client=None,
-                conversations_root=conv_dir
+                conversations_root=conv_dir,
             )
 
             result = handle_command("/preset quick", state)
@@ -500,7 +500,7 @@ model = "ollama/phi3"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -529,13 +529,13 @@ reason = "high"
                 provider_id="ollama",
                 model_name="llama3",
                 temperature=0.7,
-                messages=[]
+                messages=[],
             )
             state = AppState(
                 config=cfg,
                 current_conversation=convo,
                 client=None,
-                conversations_root=conv_dir
+                conversations_root=conv_dir,
             )
 
             result = handle_command("/preset thoughtful", state)
@@ -548,7 +548,7 @@ reason = "high"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -579,13 +579,13 @@ debug = "false"
                 provider_id="ollama",
                 model_name="llama3",
                 temperature=0.7,
-                messages=[]
+                messages=[],
             )
             state = AppState(
                 config=cfg,
                 current_conversation=convo,
                 client=None,
-                conversations_root=conv_dir
+                conversations_root=conv_dir,
             )
 
             result = handle_command("/preset dev", state)
@@ -598,7 +598,7 @@ debug = "false"
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -627,18 +627,21 @@ temperature = 0.9
                 provider_id="ollama",
                 model_name="llama3",
                 temperature=0.7,
-                messages=[]
+                messages=[],
             )
             state = AppState(
                 config=cfg,
                 current_conversation=convo,
                 client=None,
-                conversations_root=conv_dir
+                conversations_root=conv_dir,
             )
 
             result = handle_command("/preset creative", state)
             self.assertIn("Preset 'creative' applied", result.message)
-            self.assertEqual(state.current_conversation.system_prompt, "You are a creative writing assistant.")
+            self.assertEqual(
+                state.current_conversation.system_prompt,
+                "You are a creative writing assistant.",
+            )
             self.assertEqual(state.current_conversation.temperature, 0.9)
 
     def test_preset_command_nonexistent(self):
@@ -646,7 +649,7 @@ temperature = 0.9
         toml_text = """
 [general]
 default_model = "ollama/llama3"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 log_level = "INFO"
 
 [[providers]]
@@ -673,13 +676,13 @@ model = "ollama/llama3"
                 provider_id="ollama",
                 model_name="llama3",
                 temperature=0.7,
-                messages=[]
+                messages=[],
             )
             state = AppState(
                 config=cfg,
                 current_conversation=convo,
                 client=None,
-                conversations_root=conv_dir
+                conversations_root=conv_dir,
             )
 
             result = handle_command("/preset nonexistent", state)
@@ -687,5 +690,5 @@ model = "ollama/llama3"
             self.assertIn("Available: quick", result.message)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

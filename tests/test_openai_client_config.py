@@ -31,7 +31,7 @@ class OpenAIClientSmokeTest(unittest.TestCase):
 [general]
 default_provider = "openai"
 default_model = "gpt-4o"
-conversations_dir = "{conv}"
+chats_dir = "{conv}"
 
 [[providers]]
 id = "openai"
@@ -45,7 +45,9 @@ models = "gpt-4o"
             conv_dir = Path(tmpdir) / "conversations"
             cfg_dir = Path(tmpdir) / ".scriptchat"
             cfg_dir.mkdir()
-            (cfg_dir / "config.toml").write_text(config_text.format(conv=conv_dir.as_posix()), encoding="utf-8")
+            (cfg_dir / "config.toml").write_text(
+                config_text.format(conv=conv_dir.as_posix()), encoding="utf-8"
+            )
             cfg = load_config()
             provider = cfg.get_provider("openai")
             client = OpenAIChatClient(cfg, provider, timeout=1)
@@ -56,7 +58,7 @@ models = "gpt-4o"
                 temperature=0.7,
                 messages=[],
                 tokens_in=0,
-                tokens_out=0
+                tokens_out=0,
             )
             with self.assertRaises(ValueError):
                 client.chat(convo, "hi")
@@ -75,7 +77,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -113,7 +115,16 @@ models = "gpt-4o"
             def post(self, url, json=None, timeout=None, stream=False):
                 self.calls.append({"url": url, "json": json, "stream": stream})
                 if len(self.calls) == 1:
-                    return FakeResponse(400, {"error": {"param": "temperature", "message": "bad temperature"}}, reason="Bad Request")
+                    return FakeResponse(
+                        400,
+                        {
+                            "error": {
+                                "param": "temperature",
+                                "message": "bad temperature",
+                            }
+                        },
+                        reason="Bad Request",
+                    )
                 return FakeResponse(
                     200,
                     {
@@ -157,7 +168,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -218,7 +229,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -300,7 +311,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -319,7 +330,9 @@ models = "gpt-4o"
                 self.calls = []
 
             def post(self, url, json=None, timeout=None, stream=False):
-                self.calls.append({"url": url, "json": json, "timeout": timeout, "stream": stream})
+                self.calls.append(
+                    {"url": url, "json": json, "timeout": timeout, "stream": stream}
+                )
 
                 class Resp:
                     status_code = 200
@@ -356,7 +369,9 @@ models = "gpt-4o"
         reply = client.chat(convo, "hello")
         self.assertEqual(reply, "done")
         self.assertIn("reasoning", client.session.calls[0]["json"])
-        self.assertEqual(client.session.calls[0]["json"]["reasoning"], {"effort": "medium"})
+        self.assertEqual(
+            client.session.calls[0]["json"]["reasoning"], {"effort": "medium"}
+        )
         self.assertTrue(client.session.calls[0]["url"].endswith("/v1/responses"))
 
     def test_responses_api_streaming_and_nonstream_content_extraction(self):
@@ -373,7 +388,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=True,
             system_prompt=None,
@@ -488,7 +503,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -515,7 +530,10 @@ models = "gpt-4o"
                     text = ""
 
                     def json(self_inner):
-                        return {"choices": [{"message": {"content": "ok"}}], "usage": {}}
+                        return {
+                            "choices": [{"message": {"content": "ok"}}],
+                            "usage": {},
+                        }
 
                     def raise_for_status(self_inner):
                         return None
@@ -557,7 +575,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -605,7 +623,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -637,9 +655,11 @@ models = "gpt-4o"
 
         with self.assertRaises(ConnectionError) as ctx:
             client.chat(convo, "hi")
-        self.assertIn("Failed to connect to provider at https://api.openai.com", str(ctx.exception))
+        self.assertIn(
+            "Failed to connect to provider at https://api.openai.com",
+            str(ctx.exception),
+        )
         self.assertIn("/timeout", str(ctx.exception))
-
 
     def test_api_format_responses_uses_responses_endpoint_with_store_false(self):
         """When api_format='responses', should use /v1/responses with store=false."""
@@ -657,7 +677,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.fireworks.ai/inference",
             api_key="test-key",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -732,7 +752,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.fireworks.ai/inference",
             api_key="test-key",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -806,7 +826,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.deepseek.com",
             api_key="test-key",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -879,7 +899,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.fireworks.ai/inference",
             api_key="test-key",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -952,7 +972,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.fireworks.ai/inference",
             api_key="test-key",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -1023,7 +1043,7 @@ models = "gpt-4o"
         cfg = Config(
             api_url="https://api.fireworks.ai/inference",
             api_key="test-key",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -1105,7 +1125,7 @@ class ExtractThinkTagsTests(unittest.TestCase):
         cfg = Config(
             api_url="https://api.test.com",
             api_key="test-key",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -1123,7 +1143,9 @@ class ExtractThinkTagsTests(unittest.TestCase):
     def test_extract_think_tags_deepseek_format(self):
         """Test extraction of <think>...</think> tags (DeepSeek R1 format)."""
         client = self._make_client()
-        content = "<think>I need to analyze this carefully.</think>\n\nThe answer is 42."
+        content = (
+            "<think>I need to analyze this carefully.</think>\n\nThe answer is 42."
+        )
         result, thinking = client._extract_think_tags(content)
         self.assertEqual(result, "The answer is 42.")
         self.assertEqual(thinking, "I need to analyze this carefully.")
@@ -1195,7 +1217,7 @@ class OpenAIToolCallingTests(unittest.TestCase):
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -1226,7 +1248,9 @@ class OpenAIToolCallingTests(unittest.TestCase):
 
                     def json(self_inner):
                         return {
-                            "choices": [{"message": {"content": "I'll check the weather"}}],
+                            "choices": [
+                                {"message": {"content": "I'll check the weather"}}
+                            ],
                             "usage": {"prompt_tokens": 20, "completion_tokens": 10},
                         }
 
@@ -1254,21 +1278,21 @@ class OpenAIToolCallingTests(unittest.TestCase):
                             "type": "object",
                             "properties": {
                                 "city": {"type": "string", "description": "City name"},
-                                "unit": {"type": "string", "enum": ["c", "f"]}
+                                "unit": {"type": "string", "enum": ["c", "f"]},
                             },
-                            "required": ["city"]
-                        }
-                    }
+                            "required": ["city"],
+                        },
+                    },
                 },
                 "disabled_tool": {
                     "enabled": False,
                     "schema": {
                         "name": "disabled_tool",
                         "description": "This should not be sent",
-                        "parameters": {"type": "object", "properties": {}}
-                    }
-                }
-            }
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                },
+            },
         )
 
         client = OpenAIChatClient(cfg, provider, timeout=1)
@@ -1317,7 +1341,7 @@ class OpenAIToolCallingTests(unittest.TestCase):
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,
@@ -1378,11 +1402,11 @@ class OpenAIToolCallingTests(unittest.TestCase):
                             "properties": {
                                 "city": {"type": "string", "description": "City name"}
                             },
-                            "required": ["city"]
-                        }
-                    }
+                            "required": ["city"],
+                        },
+                    },
                 }
-            }
+            },
         )
 
         client = OpenAIChatClient(cfg, provider, timeout=1)
@@ -1423,7 +1447,7 @@ class OpenAIToolCallingTests(unittest.TestCase):
         cfg = Config(
             api_url="https://api.openai.com",
             api_key="sk-test",
-            conversations_dir=Path("."),
+            chats_dir=Path("."),
             exports_dir=None,
             enable_streaming=False,
             system_prompt=None,

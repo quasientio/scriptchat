@@ -38,7 +38,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=False,
         system_prompt="system says",
@@ -84,7 +84,10 @@ class TestSearchUI(unittest.TestCase):
                 Message(role="user", content="Hello world"),
                 Message(role="assistant", content="Hi there! How can I help?"),
                 Message(role="user", content="Tell me about Python programming"),
-                Message(role="assistant", content="Python is a powerful programming language"),
+                Message(
+                    role="assistant",
+                    content="Python is a powerful programming language",
+                ),
             ]
 
             harness = UITestHarness(state)

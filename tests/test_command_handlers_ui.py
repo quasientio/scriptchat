@@ -37,7 +37,7 @@ def make_config(root: Path, system_prompt: str | None = None):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=root,
+        chats_dir=root,
         exports_dir=root,
         enable_streaming=False,
         system_prompt=system_prompt,
@@ -60,7 +60,8 @@ class FakeDialogContext:
     (e.g., DialogConfirm, DialogSelect) which can be used to trigger
     callbacks like confirm(), cancel(), etc.
     """
-    def __init__(self, app: 'FakeApp'):
+
+    def __init__(self, app: "FakeApp"):
         self.app = app
         self._visible = False
         self._on_close = None
@@ -90,10 +91,10 @@ class FakeDialogContext:
     def simulate_confirm(self):
         """Simulate user confirming a dialog (for DialogConfirm tests)."""
         dialog = self.app._current_dialog_select
-        if dialog and hasattr(dialog, 'on_confirm'):
+        if dialog and hasattr(dialog, "on_confirm"):
             self.clear()
             dialog.on_confirm()
-        elif dialog and hasattr(dialog, '_del_confirmed'):
+        elif dialog and hasattr(dialog, "_del_confirmed"):
             # For handlers that store callbacks as methods
             self.clear()
             dialog._del_confirmed()
@@ -101,7 +102,7 @@ class FakeDialogContext:
     def simulate_cancel(self):
         """Simulate user cancelling a dialog."""
         dialog = self.app._current_dialog_select
-        if dialog and hasattr(dialog, 'on_cancel') and dialog.on_cancel:
+        if dialog and hasattr(dialog, "on_cancel") and dialog.on_cancel:
             self.clear()
             dialog.on_cancel()
         elif self._on_close:
@@ -152,7 +153,14 @@ def make_state(tmp_path: Path, system_prompt: str | None = None):
         tokens_in=0,
         tokens_out=0,
     )
-    return AppState(config=cfg, current_conversation=convo, client=None, conversations_root=tmp_path, file_registry={}, folder_registry={})
+    return AppState(
+        config=cfg,
+        current_conversation=convo,
+        client=None,
+        conversations_root=tmp_path,
+        file_registry={},
+        folder_registry={},
+    )
 
 
 class CommandHandlersUiTests(unittest.TestCase):
@@ -249,14 +257,20 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers = CommandHandlers(app)
 
             # Add messages and save
-            state.current_conversation.messages.append(Message(role="user", content="hello"))
-            state.current_conversation.messages.append(Message(role="assistant", content="hi"))
+            state.current_conversation.messages.append(
+                Message(role="user", content="hello")
+            )
+            state.current_conversation.messages.append(
+                Message(role="assistant", content="hi")
+            )
             handlers.handle_save("test-convo")
             saved_dir = root / state.current_conversation.id
             self.assertTrue(saved_dir.exists())
 
             # Verify message files exist
-            message_files = list(saved_dir.glob("*_user.txt")) + list(saved_dir.glob("*_llm.txt"))
+            message_files = list(saved_dir.glob("*_user.txt")) + list(
+                saved_dir.glob("*_llm.txt")
+            )
             self.assertGreater(len(message_files), 0)
 
             # Clear messages
@@ -269,10 +283,14 @@ class CommandHandlersUiTests(unittest.TestCase):
             # meta.json should still exist
             self.assertTrue((saved_dir / "meta.json").exists())
             # But message files should be gone
-            message_files = list(saved_dir.glob("*_user.txt")) + list(saved_dir.glob("*_llm.txt"))
+            message_files = list(saved_dir.glob("*_user.txt")) + list(
+                saved_dir.glob("*_llm.txt")
+            )
             self.assertEqual(len(message_files), 0)
             # Current conversation should have no user/assistant messages (only system prompt if any)
-            non_system_messages = [m for m in state.current_conversation.messages if m.role != 'system']
+            non_system_messages = [
+                m for m in state.current_conversation.messages if m.role != "system"
+            ]
             self.assertEqual(len(non_system_messages), 0)
             self.assertIn("cleared", " ".join(app.messages).lower())
 
@@ -300,7 +318,9 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers = CommandHandlers(app)
 
             # Save first conversation
-            state.current_conversation.messages.append(Message(role="user", content="first"))
+            state.current_conversation.messages.append(
+                Message(role="user", content="first")
+            )
             handlers.handle_save("conv1")
 
             # Create and save second conversation
@@ -333,7 +353,9 @@ class CommandHandlersUiTests(unittest.TestCase):
             handlers = CommandHandlers(app)
 
             # Save first conversation (will stay active)
-            state.current_conversation.messages.append(Message(role="user", content="active"))
+            state.current_conversation.messages.append(
+                Message(role="user", content="active")
+            )
             handlers.handle_save("active-conv")
             _active_id = state.current_conversation.id  # noqa: F841
 
@@ -409,10 +431,13 @@ class CommandHandlersUiTests(unittest.TestCase):
                 messages=[Message(role="user", content=f"See @{file_path}")],
                 tokens_in=0,
                 tokens_out=0,
-                file_references={str(file_path): str(file_path)}
+                file_references={str(file_path): str(file_path)},
             )
             from scriptchat.core.conversations import save_conversation
-            saved = save_conversation(root, convo, save_name="withfile", system_prompt=None)
+
+            saved = save_conversation(
+                root, convo, save_name="withfile", system_prompt=None
+            )
 
             state = make_state(root)
             app = FakeApp(state)
@@ -423,7 +448,9 @@ class CommandHandlersUiTests(unittest.TestCase):
             self.assertEqual(state.current_conversation.id, saved.id)
             self.assertIn(str(file_path), state.file_registry)
             self.assertIn(file_path.name, state.file_registry)
-            self.assertEqual(state.file_registry[str(file_path)]["content"], "hello world")
+            self.assertEqual(
+                state.file_registry[str(file_path)]["content"], "hello world"
+            )
 
     def test_open_warns_missing_file_references(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -440,6 +467,7 @@ class CommandHandlersUiTests(unittest.TestCase):
                 file_references={"absent.txt": str(root / "absent.txt")},
             )
             from scriptchat.core.conversations import save_conversation
+
             save_conversation(root, convo, save_name="missing", system_prompt=None)
 
             state = make_state(root)
@@ -500,9 +528,14 @@ class CommandHandlersUiTests(unittest.TestCase):
 
             # Create a new conversation
             state.current_conversation = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.5, system_prompt=None, messages=[],
-                tokens_in=0, tokens_out=0,
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.5,
+                system_prompt=None,
+                messages=[],
+                tokens_in=0,
+                tokens_out=0,
             )
 
             # Open by display name
@@ -523,9 +556,14 @@ class CommandHandlersUiTests(unittest.TestCase):
 
             # Create a new conversation
             state.current_conversation = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.5, system_prompt=None, messages=[],
-                tokens_in=0, tokens_out=0,
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.5,
+                system_prompt=None,
+                messages=[],
+                tokens_in=0,
+                tokens_out=0,
             )
 
             # Open by full dir_name
@@ -556,6 +594,7 @@ class CommandHandlersUiTests(unittest.TestCase):
 
             # Manually create two directories with same display_name but different timestamps
             import json
+
             for ts in ["202412010000", "202412020000"]:
                 dir_name = f"{ts}_llama3_samename"
                 conv_dir = root / dir_name
@@ -580,17 +619,27 @@ class CommandHandlersUiTests(unittest.TestCase):
             _first_id = state.current_conversation.id  # noqa: F841
 
             state.current_conversation = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.5, system_prompt=None, messages=[],
-                tokens_in=0, tokens_out=0,
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.5,
+                system_prompt=None,
+                messages=[],
+                tokens_in=0,
+                tokens_out=0,
             )
             handlers.handle_save("second-chat")
             second_id = state.current_conversation.id
 
             state.current_conversation = Conversation(
-                id=None, provider_id="ollama", model_name="llama3",
-                temperature=0.5, system_prompt=None, messages=[],
-                tokens_in=0, tokens_out=0,
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.5,
+                system_prompt=None,
+                messages=[],
+                tokens_in=0,
+                tokens_out=0,
             )
             handlers.handle_save("third-chat")
 
@@ -685,10 +734,13 @@ class CommandHandlersUiTests(unittest.TestCase):
             # Verify it's archived
             from scriptchat.core.conversations import ARCHIVE_ZIP
             import zipfile
+
             archive_path = root / ARCHIVE_ZIP
             self.assertTrue(archive_path.exists())
-            with zipfile.ZipFile(archive_path, 'r') as zf:
-                self.assertTrue(any(name.startswith(f"{conv_id}/") for name in zf.namelist()))
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                self.assertTrue(
+                    any(name.startswith(f"{conv_id}/") for name in zf.namelist())
+                )
             self.assertFalse((root / conv_id).exists())
 
             # Open the archived conversation
@@ -700,8 +752,10 @@ class CommandHandlersUiTests(unittest.TestCase):
 
             # Verify it was unarchived
             self.assertTrue((root / conv_id).exists())
-            with zipfile.ZipFile(archive_path, 'r') as zf:
-                self.assertFalse(any(name.startswith(f"{conv_id}/") for name in zf.namelist()))
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                self.assertFalse(
+                    any(name.startswith(f"{conv_id}/") for name in zf.namelist())
+                )
             self.assertIn("Unarchived", app.messages[-1])
 
     def test_unarchive_without_args_on_active_conversation(self):

@@ -38,7 +38,7 @@ def make_config(tmp_path: Path, command_aliases: dict[str, str] | None = None):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=None,
         enable_streaming=False,
         system_prompt="test prompt",
@@ -226,7 +226,7 @@ class CommandAliasTests(unittest.TestCase):
             config_path = Path(tmpdir) / "config.toml"
             config_path.write_text("""
 [general]
-conversations_dir = "~/.scriptchat/conversations"
+chats_dir = "~/.scriptchat/conversations"
 default_model = "ollama/llama3"
 
 [general.command_aliases]
@@ -248,7 +248,7 @@ models = [{ name = "llama3", context = 2048 }]
             config_path = Path(tmpdir) / "config.toml"
             config_path.write_text("""
 [general]
-conversations_dir = "~/.scriptchat/conversations"
+chats_dir = "~/.scriptchat/conversations"
 default_model = "ollama/llama3"
 
 [general.command_aliases]

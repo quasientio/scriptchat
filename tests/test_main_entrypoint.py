@@ -37,7 +37,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=tmp_path,
         enable_streaming=False,
         system_prompt=None,
@@ -104,7 +104,9 @@ class MainEntrypointTests(unittest.TestCase):
             with (
                 mock.patch.object(__main__, "load_config", return_value=cfg),
                 mock.patch.object(__main__, "run_ui") as mock_run_ui,
-                mock.patch.object(__main__, "run_batch_lines", return_value=0) as mock_run_lines,
+                mock.patch.object(
+                    __main__, "run_batch_lines", return_value=0
+                ) as mock_run_lines,
                 mock.patch.object(__main__, "OllamaChatClient") as mock_ollama_client,
                 mock.patch.object(__main__, "ProviderDispatcher") as mock_dispatcher,
                 mock.patch.object(sys.stdin, "isatty", return_value=True),

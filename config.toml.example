@@ -11,8 +11,8 @@ log_level = "INFO"  # Options: DEBUG, INFO, WARN, ERROR, CRITICAL
 # Use an absolute path or ~ for home directory
 # log_file = "~/.scriptchat/logs/scriptchat.log"
 
-# Directory for storing conversations
-conversations_dir = "~/.scriptchat/conversations"
+# Directory for storing conversations (also accepts deprecated 'conversations_dir')
+chats_dir = "~/.scriptchat/conversations"
 
 # Directory for exports (optional). If not set, exports go to the current working directory.
 # exports_dir = "~/.scriptchat/exports"

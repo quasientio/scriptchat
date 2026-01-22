@@ -99,7 +99,7 @@ Key options:
 - `[[providers]]` - Provider configs with `id`, `type`, `api_url`, `models`
 - `[roles]` - Named system prompts for quick switching (use with `/role` command)
 
-**Path resolution:** Relative paths in the config file (e.g., `conversations_dir`, `exports_dir`, `templates_dir`, `log_file`) are resolved relative to the config file's directory, not the current working directory. For example, if your config is at `~/.scriptchat/config.toml` and you set `exports_dir = "exports"`, it resolves to `~/.scriptchat/exports`.
+**Path resolution:** Relative paths in the config file (e.g., `chats_dir`, `exports_dir`, `templates_dir`, `log_file`) are resolved relative to the config file's directory, not the current working directory. For example, if your config is at `~/.scriptchat/config.toml` and you set `exports_dir = "exports"`, it resolves to `~/.scriptchat/exports`.
 
 **Model aliases:** Models can have an optional `alias` for shorter `/model` commands. Useful for providers with long model names:
 ```toml
@@ -210,6 +210,7 @@ What is the capital of France?
 | `--run FILE` | Run a script file in batch mode |
 | `--continue-on-error` | Don't stop on assertion failures |
 | `--config PATH` | Use config file at PATH instead of `~/.scriptchat/config.toml` |
+| `--chats PATH` | Override conversations directory |
 | `--version` | Show version |
 
 ### Exit Codes
@@ -598,7 +599,7 @@ pip install scriptchat[deepseek]   # or: pipx inject scriptchat transformers
 
 ### Conversation Storage
 
-Conversations are stored in `~/.scriptchat/conversations/` (or `conversations_dir` in config) with the following structure:
+Conversations are stored in `~/.scriptchat/conversations/` (or `chats_dir` in config) with the following structure:
 
 - Each conversation is a directory: `YYYYMMDDHHMM_modelname_savename/`
 - Messages are stored as individual files: `0001_user.txt`, `0002_llm.txt`, etc.

@@ -81,6 +81,13 @@ markers = [
     "flaky: mark test as flaky (will be retried on failure using pytest-rerunfailures)",
 ]
 
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_return_any = false
+warn_unused_ignores = false
+exclude = ["tests/"]
+
 [tool.coverage.run]
 source = ["scriptchat"]
 omit = ["tests/*"]

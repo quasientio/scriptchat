@@ -43,7 +43,7 @@ def make_config(tmp_path: Path):
     return Config(
         api_url="http://localhost:11434/api",
         api_key="",
-        conversations_dir=tmp_path,
+        chats_dir=tmp_path,
         exports_dir=tmp_path / "exports",
         enable_streaming=False,
         system_prompt="",
@@ -109,7 +109,14 @@ class MockLLMClient:
             r".*summarize.*Python.*": "Python: readable programming language",
         }
 
-    def chat(self, convo, new_user_message: str, streaming: bool = False, on_chunk=None, expanded_history=None):
+    def chat(
+        self,
+        convo,
+        new_user_message: str,
+        streaming: bool = False,
+        on_chunk=None,
+        expanded_history=None,
+    ):
         """Mock chat method that returns predefined responses."""
         import re
 
@@ -143,7 +150,9 @@ class ExampleScriptTests(unittest.TestCase):
             state = make_state(root)
             state.client = MockLLMClient()
 
-            script_path = Path(__file__).parent.parent / "examples" / "ci-prompt-testing.sc"
+            script_path = (
+                Path(__file__).parent.parent / "examples" / "ci-prompt-testing.sc"
+            )
 
             with io.StringIO() as buf, redirect_stdout(buf):
                 exit_code = run_batch(str(script_path), state)
@@ -228,24 +237,25 @@ class ExampleScriptTests(unittest.TestCase):
             root = Path(tmpdir)
             state = make_state(root)
             # Custom responses for batch-testing.sc
-            state.client = MockLLMClient({
-                r".*prime.*": "def is_prime(n):\n    if n < 2:\n        return False\n    return True",
-                r".*advantages.*Python.*": "1. Easy to learn and read\n2. Large standard library\n3. Cross-platform support",
-                r".*2 \+ 2.*|.*2\+2.*": "4",
-            })
+            state.client = MockLLMClient(
+                {
+                    r".*prime.*": "def is_prime(n):\n    if n < 2:\n        return False\n    return True",
+                    r".*advantages.*Python.*": "1. Easy to learn and read\n2. Large standard library\n3. Cross-platform support",
+                    r".*2 \+ 2.*|.*2\+2.*": "4",
+                }
+            )
 
             # Set environment variables for the script
             original_env = {}
-            test_vars = {
-                "MODEL": "test/test-model",
-                "LANGUAGE": "Python"
-            }
+            test_vars = {"MODEL": "test/test-model", "LANGUAGE": "Python"}
             for key, value in test_vars.items():
                 original_env[key] = os.environ.get(key)
                 os.environ[key] = value
 
             try:
-                script_path = Path(__file__).parent.parent / "examples" / "batch-testing.sc"
+                script_path = (
+                    Path(__file__).parent.parent / "examples" / "batch-testing.sc"
+                )
 
                 with io.StringIO() as buf, redirect_stdout(buf):
                     exit_code = run_batch(str(script_path), state)
@@ -269,7 +279,6 @@ class ExampleScriptTests(unittest.TestCase):
                     else:
                         os.environ[key] = value
 
-
     def test_tool_calling_script(self):
         """Test tool-calling.sc with mocked tool call responses."""
         import os
@@ -278,11 +287,13 @@ class ExampleScriptTests(unittest.TestCase):
             root = Path(tmpdir)
             state = make_state(root)
             # Mock responses that include proper tool call format
-            state.client = MockLLMClient({
-                r".*weather.*Tokyo.*": '[Calling tool: get_weather with arguments: {"city": "Tokyo", "unit": "celsius"}]',
-                r".*calculate.*147.*28.*": '[Calling tool: calculate with arguments: {"operation": "multiply", "a": 147, "b": 28}]',
-                r".*weather.*Paris.*power.*3.*": '[Calling tool: get_weather with arguments: {"city": "Paris", "unit": "celsius"}]\n\n[Calling tool: calculate with arguments: {"operation": "power", "base": 15, "exponent": 3}]',
-            })
+            state.client = MockLLMClient(
+                {
+                    r".*weather.*Tokyo.*": '[Calling tool: get_weather with arguments: {"city": "Tokyo", "unit": "celsius"}]',
+                    r".*calculate.*147.*28.*": '[Calling tool: calculate with arguments: {"operation": "multiply", "a": 147, "b": 28}]',
+                    r".*weather.*Paris.*power.*3.*": '[Calling tool: get_weather with arguments: {"city": "Paris", "unit": "celsius"}]\n\n[Calling tool: calculate with arguments: {"operation": "power", "base": 15, "exponent": 3}]',
+                }
+            )
 
             # Set environment variables for the script
             original_env = {}
@@ -294,7 +305,9 @@ class ExampleScriptTests(unittest.TestCase):
                 os.environ[key] = value
 
             try:
-                script_path = Path(__file__).parent.parent / "examples" / "tool-calling.sc"
+                script_path = (
+                    Path(__file__).parent.parent / "examples" / "tool-calling.sc"
+                )
 
                 with io.StringIO() as buf, redirect_stdout(buf):
                     exit_code = run_batch(str(script_path), state)
@@ -324,5 +337,5 @@ class ExampleScriptTests(unittest.TestCase):
                         os.environ[key] = value
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
