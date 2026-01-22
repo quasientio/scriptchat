@@ -17,6 +17,11 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Pre-commit hooks** for automated code quality checks
+  - Ruff for linting and formatting
+  - Mypy for type checking
+  - Bandit for security scanning (medium/high severity)
+  - Run `pre-commit install` after installing dev dependencies
 - **Centered floating dialog system** for UI modals and alerts
   - Dialogs are centered in the terminal viewport with a bordered frame
   - Supports customizable title, content, and key hints
