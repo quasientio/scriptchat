@@ -18,23 +18,20 @@ Provides a centered dialog with optional search filtering, categories,
 keyboard navigation, and customizable keybinds.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Generic, Optional, TypeVar
 
 from prompt_toolkit.buffer import Buffer
-from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import (
     BufferControl,
     Container,
-    Dimension,
     HSplit,
-    VSplit,
     Window,
 )
 from prompt_toolkit.layout.controls import FormattedTextControl
 
-from .dialog import DialogContext, DialogSize
+from .dialog import DialogSize
 from .events import UIEventType
 
 if TYPE_CHECKING:
@@ -374,7 +371,6 @@ class DialogSelect(Generic[T]):
         # Track which category we're in for rendering headers
         current_category: str | None = None
         last_rendered_idx = self.viewport_start
-        selection_rendered = False
 
         # Render items starting from viewport_start until we fill the space
         for idx in range(self.viewport_start, total_items):
@@ -405,9 +401,6 @@ class DialogSelect(Generic[T]):
 
             is_selected = idx == self.selected_index
             is_current = self.current is not None and opt.value == self.current
-
-            if is_selected:
-                selection_rendered = True
 
             # Build the line
             style = "class:dialog-item-selected" if is_selected else "class:dialog-item"
@@ -492,7 +485,9 @@ class DialogSelect(Generic[T]):
     def move_up(self) -> None:
         """Move selection up."""
         if self._filtered_options:
-            self.selected_index = (self.selected_index - 1) % len(self._filtered_options)
+            self.selected_index = (self.selected_index - 1) % len(
+                self._filtered_options
+            )
             self._ensure_selection_visible()
             self._notify_move()
             self.app.app.invalidate()
@@ -500,7 +495,9 @@ class DialogSelect(Generic[T]):
     def move_down(self) -> None:
         """Move selection down."""
         if self._filtered_options:
-            self.selected_index = (self.selected_index + 1) % len(self._filtered_options)
+            self.selected_index = (self.selected_index + 1) % len(
+                self._filtered_options
+            )
             self._ensure_selection_visible()
             self._notify_move()
             self.app.app.invalidate()
@@ -516,7 +513,9 @@ class DialogSelect(Generic[T]):
     def page_down(self) -> None:
         """Move selection down by page."""
         if self._filtered_options:
-            self.selected_index = min(len(self._filtered_options) - 1, self.selected_index + 10)
+            self.selected_index = min(
+                len(self._filtered_options) - 1, self.selected_index + 10
+            )
             self._ensure_selection_visible()
             self._notify_move()
             self.app.app.invalidate()

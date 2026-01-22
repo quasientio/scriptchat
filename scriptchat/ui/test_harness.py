@@ -202,28 +202,29 @@ class UITestHarness:
         from .command_handlers import CommandHandlers
 
         # Create UI object without full init
-        self.ui = object.__new__(ScriptChatUI)
+        ui = object.__new__(ScriptChatUI)
+        self.ui = ui
 
         # Initialize essential attributes
-        self.ui.state = self.state
-        self.ui.thinking = False
-        self.ui.thinking_dots = 0
-        self.ui.multiline_mode = False
-        self.ui.prompt_message = ""
-        self.ui.pending_callback = None
-        self.ui.expecting_single_key = False
-        self.ui.inference_cancelled = False
-        self.ui.cancel_requested_at = None
-        self.ui.input_history = []
-        self.ui.input_history_index = None
-        self.ui.message_queue = []
-        self.ui.script_queue = []
-        self.ui.running_script = False
-        self.ui.history_path = self.state.config.chats_dir.parent / "history.json"
+        ui.state = self.state
+        ui.thinking = False
+        ui.thinking_dots = 0
+        ui.multiline_mode = False
+        ui.prompt_message = ""
+        ui.pending_callback = None
+        ui.expecting_single_key = False
+        ui.inference_cancelled = False
+        ui.cancel_requested_at = None
+        ui.input_history = []
+        ui.input_history_index = None
+        ui.message_queue = []
+        ui.script_queue = []
+        ui.running_script = False
+        ui.history_path = self.state.config.chats_dir.parent / "history.json"
 
         # Create buffers
-        self.ui.input_buffer = Buffer()
-        self.ui.conversation_buffer = Buffer()
+        ui.input_buffer = Buffer()
+        ui.conversation_buffer = Buffer()
 
         # Create mock app for invalidation
         class MockLayout:
@@ -242,31 +243,31 @@ class UITestHarness:
             def exit(self):
                 pass
 
-        self.ui.app = MockApp()  # type: ignore[assignment]
+        ui.app = MockApp()  # type: ignore[assignment]
 
         # Create events emitter
-        self.ui.events = UIEventEmitter(log_events=True)
+        ui.events = UIEventEmitter(log_events=True)
 
         # Create dialog context
-        self.ui.dialog = DialogContext(self.ui)  # type: ignore[arg-type]
-        self.ui._current_dialog_select = None
+        ui.dialog = DialogContext(ui)
+        ui._current_dialog_select = None
 
         # Create command handlers
-        self.ui.handlers = CommandHandlers(self.ui)  # type: ignore[arg-type]
+        ui.handlers = CommandHandlers(ui)
 
         # Bind methods from the real class
-        self.ui._build_conversation_text = (
-            lambda: ScriptChatUI._build_conversation_text(self.ui)
-        )  # type: ignore[method-assign,arg-type]
-        self.ui._get_status_bar = lambda: ScriptChatUI._get_status_bar(self.ui)  # type: ignore[method-assign,arg-type]
-        self.ui._get_prompt_prefix = lambda: ScriptChatUI._get_prompt_prefix(self.ui)  # type: ignore[method-assign,arg-type]
-        self.ui._markdown_to_ansi = lambda text: ScriptChatUI._markdown_to_ansi(
-            self.ui, text
-        )  # type: ignore[method-assign,arg-type]
-        self.ui.update_conversation_display = lambda: self._component_update_display()  # type: ignore[method-assign]
-        self.ui.add_system_message = lambda text: self._component_add_system_message(
+        ui._build_conversation_text = (  # type: ignore[method-assign]
+            lambda: ScriptChatUI._build_conversation_text(ui)
+        )
+        ui._get_status_bar = lambda: ScriptChatUI._get_status_bar(ui)  # type: ignore[method-assign]
+        ui._get_prompt_prefix = lambda: ScriptChatUI._get_prompt_prefix(ui)  # type: ignore[method-assign]
+        ui._markdown_to_ansi = lambda text: ScriptChatUI._markdown_to_ansi(  # type: ignore[method-assign]
+            ui, text
+        )
+        ui.update_conversation_display = lambda: self._component_update_display()  # type: ignore[method-assign]
+        ui.add_system_message = lambda text: self._component_add_system_message(  # type: ignore[method-assign]
             text
-        )  # type: ignore[method-assign]
+        )
 
         self._headless = False
         return self
@@ -548,6 +549,8 @@ class UITestHarness:
 
     def _get_dialog_items(self) -> list[tuple]:
         """Get selection items from the dialog system."""
+        if self.ui is None:
+            return []
         if self.ui.dialog.is_visible and self.ui._current_dialog_select:
             dialog = self.ui._current_dialog_select
             if hasattr(dialog, "_filtered_options"):
@@ -564,6 +567,8 @@ class UITestHarness:
 
     def _get_dialog_index(self) -> int:
         """Get selected index from the dialog system."""
+        if self.ui is None:
+            return 0
         if self.ui.dialog.is_visible and self.ui._current_dialog_select:
             dialog = self.ui._current_dialog_select
             if hasattr(dialog, "selected_index"):
@@ -637,8 +642,8 @@ class UITestHarness:
             time.sleep(0.05)
 
         raise TimeoutError(
-            f"UI not idle within {timeout}s (thinking={self.ui.thinking})"
-        )  # type: ignore[union-attr]
+            f"UI not idle within {timeout}s (thinking={self.ui.thinking})"  # type: ignore[union-attr]
+        )
 
     def wait_for_thinking(self, timeout: float = 5.0):
         """Wait for thinking to start.

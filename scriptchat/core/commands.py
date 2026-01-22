@@ -613,7 +613,9 @@ def format_help_all() -> str:
         lines.append(f"\n  {cat}:")
         for cmd, info in sorted(by_category[cat], key=lambda x: x[0]):
             # Wrap long descriptions
-            wrapped_lines = _wrap_description(info["usage"], info["description"])
+            wrapped_lines = _wrap_description(
+                str(info["usage"]), str(info["description"])
+            )
             lines.extend(wrapped_lines)
 
     lines.append("\nUse /help <command> for details, or /help <keyword> to search.")

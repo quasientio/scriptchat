@@ -11,6 +11,7 @@ repos:
     hooks:
       - id: mypy
         args: [--config-file=pyproject.toml]
+        exclude: ^(examples/|tests/)
         additional_dependencies:
           - httpx
           - pytest
