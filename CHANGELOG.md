@@ -100,6 +100,9 @@ Types of changes:
   - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
 
 ### Fixed
+- `/unfolder` now expands `~` to home directory consistently with `/folder` command
+  - Previously `/folder ~/path` worked but `/unfolder ~/path` failed with "Folder not registered"
+  - Both commands now use `Path.expanduser()` to resolve tilde paths before registry operations
 - **Reasoning models on Fireworks now work correctly** - Fixed regression where `api_format="chat"` was ignored for models with `reasoning_levels` configured
   - Affected models: `kimi-k2-thinking`, `gpt-oss-120b`, `deepseek-v3p2` on Fireworks
   - Bug introduced in tool calling feature (commit e0bb1f0e) which forced Responses API for all reasoning models

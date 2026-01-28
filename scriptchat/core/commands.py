@@ -2392,11 +2392,13 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         if len(parts) < 2 or not parts[1].strip():
             return CommandResult(message="Usage: /unfolder <folder-key>")
         key = parts[1].strip()
-        if key not in state.folder_registry:
+        # Expand ~ to home directory for consistency with /folder
+        expanded_key = str(Path(key).expanduser())
+        if expanded_key not in state.folder_registry:
             return CommandResult(message=f"Folder not registered: {key}")
 
         # Get the folder entry
-        folder_entry = state.folder_registry[key]
+        folder_entry = state.folder_registry[expanded_key]
         folder_path = folder_entry["path"]
         registered_files = folder_entry["files"]
 

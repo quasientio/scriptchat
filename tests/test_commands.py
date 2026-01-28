@@ -352,6 +352,53 @@ class CommandTests(unittest.TestCase):
             result = handle_command("/unfolder nonexistent", state)
             self.assertIn("not registered", result.message)
 
+    def test_folder_and_unfolder_expand_tilde(self):
+        """Test that both /folder and /unfolder consistently expand ~ to home directory."""
+        # Use a real directory in the user's home to test tilde expansion
+        import os
+
+        # Create a test folder in a temp directory that we'll reference with ~
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+
+            # Create a folder inside tmpdir
+            test_folder = Path(tmpdir) / "test_tilde_folder"
+            test_folder.mkdir()
+            (test_folder / "file.txt").write_text("content", encoding="utf-8")
+
+            # Register using full path
+            handle_command(f"/folder {test_folder}", state)
+            self.assertIn(str(test_folder), state.folder_registry)
+
+            # Create a relative path with ~ by temporarily changing HOME
+            # This simulates the user typing ~/... in the command
+            original_home = os.environ.get("HOME")
+            try:
+                # Set HOME to tmpdir so ~/ expands to tmpdir
+                os.environ["HOME"] = tmpdir
+
+                # Now ~/test_tilde_folder should expand to test_folder
+                tilde_path = "~/test_tilde_folder"
+
+                # Verify that Path expansion works as expected
+                expanded = Path(tilde_path).expanduser()
+                self.assertEqual(expanded, test_folder)
+
+                # Unfolder with tilde path should work
+                result = handle_command(f"/unfolder {tilde_path}", state)
+
+                # Should successfully unregister
+                self.assertIn("Unregistered", result.message)
+                self.assertNotIn(str(test_folder), state.folder_registry)
+                self.assertNotIn("test_tilde_folder", state.folder_registry)
+
+            finally:
+                # Restore original HOME
+                if original_home is not None:
+                    os.environ["HOME"] = original_home
+                else:
+                    os.environ.pop("HOME", None)
+
     def test_models_command_lists_providers_and_models(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
