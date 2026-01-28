@@ -104,6 +104,11 @@ Types of changes:
   - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
 
 ### Fixed
+- **UP/DOWN arrow keys now navigate history at multiline text boundaries**
+  - When cursor is on first line, UP navigates to previous history entry
+  - When cursor is on last line, DOWN navigates to next history entry or clears input
+  - Middle lines still use UP/DOWN for cursor movement within the text
+  - Resolves issue where multiline messages blocked all history navigation
 - `/unfolder` now expands `~` to home directory consistently with `/folder` command
   - Previously `/folder ~/path` worked but `/unfolder ~/path` failed with "Folder not registered"
   - Both commands now use `Path.expanduser()` to resolve tilde paths before registry operations

@@ -538,8 +538,14 @@ class ScriptChatUI:
                 if buff.complete_state:
                     buff.complete_previous()
                 elif "\n" in buff.text:
-                    # Multiline text - only navigate within text, no history
-                    buff.cursor_up()
+                    # Multiline text - check if on first line
+                    doc = buff.document
+                    if doc.cursor_position_row == 0:
+                        # On first line - navigate to previous history
+                        self._history_previous()
+                    else:
+                        # Not on first line - move cursor up within text
+                        buff.cursor_up()
                 elif not self.multiline_mode:
                     # Single line - history navigation
                     self._history_previous()
@@ -552,8 +558,14 @@ class ScriptChatUI:
                 if buff.complete_state:
                     buff.complete_next()
                 elif "\n" in buff.text:
-                    # Multiline text - only navigate within text, no history
-                    buff.cursor_down()
+                    # Multiline text - check if on last line
+                    doc = buff.document
+                    if doc.cursor_position_row == doc.line_count - 1:
+                        # On last line - navigate to next history or clear
+                        self._history_next()
+                    else:
+                        # Not on last line - move cursor down within text
+                        buff.cursor_down()
                 elif not self.multiline_mode:
                     # Single line - history navigation
                     self._history_next()

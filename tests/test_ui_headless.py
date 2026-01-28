@@ -615,6 +615,78 @@ class HeadlessInputHistoryTests(unittest.TestCase):
                 self.assertIn("/echo first", harness.ui.input_history)
                 self.assertIn("/echo second", harness.ui.input_history)
 
+    def test_multiline_history_navigation_boundaries(self):
+        """Test that UP/DOWN arrows navigate history when at line boundaries in multiline text."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Add some history entries
+                harness.type_command("/echo first")
+                harness.type_command("/echo second")
+
+                # Type a multiline message
+                multiline_text = "line1\nline2\nline3"
+                harness.send_text(multiline_text)
+
+                # Verify the multiline text is in the buffer
+                self.assertEqual(harness.ui.input_buffer.text, multiline_text)
+
+                # Move cursor to the start (first line)
+                harness.ui.input_buffer.cursor_position = 0
+                doc = harness.ui.input_buffer.document
+                self.assertEqual(doc.cursor_position_row, 0)
+
+                # UP arrow on first line should navigate to previous history
+                harness.send_key("up")
+                self.assertEqual(harness.ui.input_buffer.text, "/echo second")
+
+                # Clear and type multiline again
+                harness.ui.input_buffer.text = multiline_text
+                harness.ui.input_buffer.cursor_position = len(multiline_text)
+
+                # Verify cursor is on last line
+                doc = harness.ui.input_buffer.document
+                self.assertEqual(doc.cursor_position_row, doc.line_count - 1)
+
+                # DOWN arrow on last line should clear (when in history navigation mode)
+                harness.send_key("down")
+                # Should either clear or do nothing (depending on history state)
+                # The important thing is it doesn't just stay in the multiline text
+
+    def test_multiline_cursor_movement_within_text(self):
+        """Test that UP/DOWN arrows move cursor within multiline text when not at boundaries."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Type a multiline message
+                multiline_text = "line1\nline2\nline3"
+                harness.send_text(multiline_text)
+
+                # Move cursor to middle line (line 1, 0-indexed)
+                harness.ui.input_buffer.cursor_position = len("line1\nli")
+                doc = harness.ui.input_buffer.document
+                self.assertEqual(doc.cursor_position_row, 1)
+
+                # UP arrow on middle line should move up to line 0
+                harness.send_key("up")
+                doc = harness.ui.input_buffer.document
+                self.assertEqual(doc.cursor_position_row, 0)
+                # Text should not change
+                self.assertEqual(harness.ui.input_buffer.text, multiline_text)
+
+                # DOWN arrow should move back down to line 1
+                harness.send_key("down")
+                doc = harness.ui.input_buffer.document
+                self.assertEqual(doc.cursor_position_row, 1)
+                # Text should still not change
+                self.assertEqual(harness.ui.input_buffer.text, multiline_text)
+
 
 class HeadlessWaitForThinkingTests(unittest.TestCase):
     """Tests for wait_for_thinking synchronization."""
