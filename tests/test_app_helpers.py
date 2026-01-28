@@ -86,6 +86,7 @@ class AppHelperTests(unittest.TestCase):
         ui.thinking = True
         ui.thinking_dots = 1
         ui.prompt_message = "Enter"
+        ui.search_highlight = None
 
         status = ui._get_status_bar()
         # Status bar returns list of (style, text) tuples
@@ -100,6 +101,7 @@ class AppHelperTests(unittest.TestCase):
         ui = object.__new__(ScriptChatUI)
         ui.state = state
         ui.thinking = False
+        ui.search_highlight = None
 
         # Test with display name and index
         ui.state.conversation_display_name = "my-chat"
@@ -118,6 +120,7 @@ class AppHelperTests(unittest.TestCase):
         ui = object.__new__(ScriptChatUI)
         ui.state = state
         ui.thinking = False
+        ui.search_highlight = None
 
         # Test with display name but no index
         ui.state.conversation_display_name = "my-chat"
@@ -134,6 +137,7 @@ class AppHelperTests(unittest.TestCase):
         ui = object.__new__(ScriptChatUI)
         ui.state = state
         ui.thinking = False
+        ui.search_highlight = None
 
         # Test without display name (should fall back to convo.id)
         ui.state.conversation_display_name = None
@@ -150,6 +154,7 @@ class AppHelperTests(unittest.TestCase):
         ui = object.__new__(ScriptChatUI)
         ui.state = state
         ui.thinking = False
+        ui.search_highlight = None
 
         # Test unsaved conversation
         ui.state.conversation_display_name = None
@@ -163,6 +168,7 @@ class AppHelperTests(unittest.TestCase):
         state = make_state()
         ui = object.__new__(ScriptChatUI)
         ui.state = state
+        ui.search_highlight = None
 
         text = ui._build_conversation_text()
         self.assertIn("[user]", text)

@@ -221,6 +221,7 @@ class UITestHarness:
         ui.script_queue = []
         ui.running_script = False
         ui.history_path = self.state.config.chats_dir.parent / "history.json"
+        ui.search_highlight = None
 
         # Create buffers
         ui.input_buffer = Buffer()
@@ -264,7 +265,7 @@ class UITestHarness:
         ui._markdown_to_ansi = lambda text: ScriptChatUI._markdown_to_ansi(  # type: ignore[method-assign]
             ui, text
         )
-        ui.update_conversation_display = lambda: self._component_update_display()  # type: ignore[method-assign]
+        ui.update_conversation_display = lambda: self._component_update_display()  # type: ignore[method-assign,misc,assignment]
         ui.add_system_message = lambda text: self._component_add_system_message(  # type: ignore[method-assign]
             text
         )

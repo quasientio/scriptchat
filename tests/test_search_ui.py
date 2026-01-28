@@ -104,15 +104,16 @@ class TestSearchUI(unittest.TestCase):
             self.assertEqual(len(ui_state.selection_menu_items), 2)
 
             # Verify menu items contain expected data
+            # items format: ((msg_idx, is_thinking), display_text)
             items = ui_state.selection_menu_items
             # First match should be at index 2 (user message)
-            self.assertEqual(items[0][0], 2)
+            self.assertEqual(items[0][0][0], 2)  # msg_idx
             self.assertIn("#2", items[0][1])
             self.assertIn("user", items[0][1])
             self.assertIn("Python", items[0][1])
 
             # Second match should be at index 3 (assistant message)
-            self.assertEqual(items[1][0], 3)
+            self.assertEqual(items[1][0][0], 3)  # msg_idx
             self.assertIn("#3", items[1][1])
             self.assertIn("assistant", items[1][1])
             self.assertIn("Python", items[1][1])
@@ -161,9 +162,10 @@ class TestSearchUI(unittest.TestCase):
             self.assertEqual(len(ui_state.selection_menu_items), 2)
 
             # Verify matches are at indices 0 and 2
+            # items format: ((msg_idx, is_thinking), display_text)
             items = ui_state.selection_menu_items
-            self.assertEqual(items[0][0], 0)
-            self.assertEqual(items[1][0], 2)
+            self.assertEqual(items[0][0][0], 0)  # msg_idx
+            self.assertEqual(items[1][0][0], 2)  # msg_idx
 
     def test_search_case_insensitive(self):
         """Test that /search is case-insensitive."""

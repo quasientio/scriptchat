@@ -888,9 +888,14 @@ class ScriptChatUI:
 
         # Add search progress indicator if we have active search results
         search_indicator = ""
-        if self.handlers.search_results and self.handlers.search_current_index >= 0:
-            current = self.handlers.search_current_index + 1
-            total = len(self.handlers.search_results)
+        handlers = getattr(self, "handlers", None)
+        if (
+            handlers
+            and getattr(handlers, "search_results", None)
+            and handlers.search_current_index >= 0
+        ):
+            current = handlers.search_current_index + 1
+            total = len(handlers.search_results)
             search_indicator = f" | Search: {current}/{total} (n/N)"
 
         prefix = (
