@@ -19,11 +19,14 @@ from pathlib import Path
 from typing import Optional
 import re
 import json
+import logging
 
 from .config import Config, reasoning_levels_for_model, reasoning_default_for_model
 from .conversations import Conversation, Message, save_conversation
 from .ollama_client import check_ollama_running
 from .provider_dispatcher import ProviderDispatcher
+
+logger = logging.getLogger(__name__)
 
 
 # Command registry with metadata for help system
@@ -4082,6 +4085,8 @@ def resolve_placeholders(
     """
     import re
 
+    logger.debug("resolve_placeholders called (text length: %d chars)", len(text))
+
     # Match @{path} or @path where path contains valid file path characters
     # (excludes backticks, quotes, brackets to handle markdown code blocks)
     pattern = re.compile(r"@(?:\{([^}]+)\}|([a-zA-Z0-9_./-]+))")
@@ -4096,6 +4101,9 @@ def resolve_placeholders(
         if key in folder_registry:
             folder_entry = folder_registry[key]
             file_paths = folder_entry.get("files", [])
+            logger.debug(
+                "Expanding folder reference @%s with %d file(s)", key, len(file_paths)
+            )
 
             # Build XML-tagged content for each file in the folder
             parts = []
@@ -4109,15 +4117,27 @@ def resolve_placeholders(
                     )
                     # Use the file path as the XML attribute
                     parts.append(f'<file path="{file_path}">\n{content}\n</file>')
+                    logger.debug(
+                        "  - Included file: %s (%d chars)", file_path, len(content)
+                    )
 
-            return "\n".join(parts) if parts else match.group(0)
+            if parts:
+                return "\n".join(parts)
+            else:
+                logger.debug(
+                    "Folder @%s has no registered files, leaving unexpanded", key
+                )
+                return match.group(0)
 
         # Check if it's a file reference
         if key not in registry:
             # Not a registered file reference; leave as-is
+            logger.debug("Reference @%s not in registry, leaving as-is", key)
             return match.group(0)
         entry = registry[key]
-        return entry["content"] if isinstance(entry, dict) else entry
+        content = entry["content"] if isinstance(entry, dict) else entry
+        logger.debug("Expanding file reference @%s (%d chars)", key, len(content))
+        return content
 
     expanded = text
     for _ in range(max_depth):
@@ -4126,5 +4146,15 @@ def resolve_placeholders(
             # No more substitutions possible
             break
         expanded = new_expanded
+
+    if expanded != text:
+        logger.debug(
+            "Expansion complete: %d chars -> %d chars (%+d)",
+            len(text),
+            len(expanded),
+            len(expanded) - len(text),
+        )
+    else:
+        logger.debug("No expansion occurred")
 
     return expanded, None

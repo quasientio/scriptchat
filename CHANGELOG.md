@@ -17,6 +17,10 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Debug logging for file reference expansion** to help trace `@file` and `@{folder}` expansions
+  - Use `/log-level DEBUG` in interactive mode or set `log_level = "DEBUG"` in config
+  - Logs show: when references are expanded, file sizes, folder contents, and expansion results
+  - Example output: `Expanding file reference @config.py (1234 chars)`
 - `--chats` CLI flag to override conversations directory
   - Overrides the `chats_dir` from config without modifying config file
   - Useful for testing or managing separate conversation sets
