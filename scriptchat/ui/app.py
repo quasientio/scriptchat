@@ -192,6 +192,9 @@ class ScriptChatUI:
         history_dir = self.state.config.chats_dir.expanduser().parent
         self.history_path = history_dir / "history.json"
 
+        # Search highlighting: (message_index, pattern, is_thinking) or None
+        self.search_highlight: Optional[tuple[int, str, bool]] = None
+
         # Create command handlers
         self.handlers = CommandHandlers(self)
 
@@ -574,14 +577,14 @@ class ScriptChatUI:
         def handle_left(event):
             """Move cursor left, crossing line boundaries."""
             buff = event.current_buffer
-            if buff == self.input_buffer and buff.cursor_position > 0:
+            if buff.cursor_position > 0:
                 buff.cursor_position -= 1
 
         @kb.add("right")
         def handle_right(event):
             """Move cursor right, crossing line boundaries."""
             buff = event.current_buffer
-            if buff == self.input_buffer and buff.cursor_position < len(buff.text):
+            if buff.cursor_position < len(buff.text):
                 buff.cursor_position += 1
 
         @kb.add("c-up")
@@ -626,6 +629,24 @@ class ScriptChatUI:
             """Scroll conversation down with Down arrow when focused."""
             buff = self.conversation_buffer
             buff.cursor_down(count=1)
+
+        @kb.add(
+            "n",
+            filter=dialog_not_visible
+            & Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)),
+        )
+        def handle_search_next(event):
+            """Navigate to next search result (when conversation focused)."""
+            self.handlers.search_next()
+
+        @kb.add(
+            "N",
+            filter=dialog_not_visible
+            & Condition(lambda: self.app.layout.has_focus(self.conversation_buffer)),
+        )
+        def handle_search_previous(event):
+            """Navigate to previous search result (when conversation focused)."""
+            self.handlers.search_previous()
 
         # Prevent typing in conversation buffer
         @kb.add(
@@ -865,11 +886,18 @@ class ScriptChatUI:
             else ""
         )
 
+        # Add search progress indicator if we have active search results
+        search_indicator = ""
+        if self.handlers.search_results and self.handlers.search_current_index >= 0:
+            current = self.handlers.search_current_index + 1
+            total = len(self.handlers.search_results)
+            search_indicator = f" | Search: {current}/{total} (n/N)"
+
         prefix = (
             f"{convo.provider_id}/{convo.model_name}{reasoning_display} | "
             f"{convo.tokens_in} in / {convo.tokens_out} out"
         )
-        suffix = f" | {conv_id}{thinking_indicator}"
+        suffix = f"{search_indicator} | {conv_id}{thinking_indicator}"
 
         # Return with reverse video, context portion colored if needed
         return [("reverse", prefix)] + context_parts + [("reverse", suffix)]
@@ -955,6 +983,106 @@ class ScriptChatUI:
         text = re.sub(r"`([^`\n]+)`", rf"{CYAN}\1{RESET}", text)
         return text
 
+    def _apply_search_highlight(self, content: str, pattern: str) -> str:
+        """Apply search highlighting to content.
+
+        Args:
+            content: Message content (may contain ANSI codes from markdown)
+            pattern: Search pattern (regex or literal)
+
+        Returns:
+            Content with highlighting applied if match found
+        """
+        # Use bright yellow background with black text - more visible
+        HIGHLIGHT = "\033[30;103m"  # Black on bright yellow
+        RESET = "\033[0m"  # Full reset
+
+        # Strip existing ANSI codes to find pattern position in plain text
+        import re
+
+        ansi_pattern = re.compile(r"\x1b\[[0-9;]*m")
+        plain_content = ansi_pattern.sub("", content)
+
+        # Try to compile as regex, fall back to literal
+        match_start = -1
+        match_end = -1
+
+        try:
+            regex = re.compile(pattern, flags=re.IGNORECASE)
+            match = regex.search(plain_content)
+            if match:
+                match_start = match.start()
+                match_end = match.end()
+                logger.debug(
+                    f"Regex match found at [{match_start}:{match_end}] in: {plain_content[:50]}"
+                )
+        except re.error:
+            # Literal search
+            pos = plain_content.lower().find(pattern.lower())
+            if pos >= 0:
+                match_start = pos
+                match_end = pos + len(pattern)
+                logger.debug(
+                    f"Literal match found at [{match_start}:{match_end}] in: {plain_content[:50]}"
+                )
+
+        if match_start < 0:
+            logger.debug(
+                f"No match found for pattern '{pattern}' in: {plain_content[:50]}"
+            )
+            return content
+
+        logger.debug(f"Applying highlight: wrapping chars [{match_start}:{match_end}]")
+
+        # Now insert highlighting at the right position in the original content (with ANSI codes)
+        # We need to map plain text position to position in content with ANSI codes
+        result = []
+        plain_pos = 0
+        i = 0
+        highlight_inserted = False
+        highlight_ended = False
+
+        while i < len(content):
+            # Check if we're at an ANSI escape sequence
+            if content[i : i + 2] == "\x1b[":
+                # Find end of ANSI sequence
+                end = content.find("m", i)
+                if end != -1:
+                    result.append(content[i : end + 1])
+                    i = end + 1
+                    continue
+
+            # Insert highlight start marker BEFORE the character at match_start
+            if not highlight_inserted and plain_pos == match_start:
+                result.append(HIGHLIGHT)
+                highlight_inserted = True
+                logger.debug(f"Inserted highlight start at plain_pos={plain_pos}")
+
+            # Append the current character
+            result.append(content[i])
+
+            # Insert highlight end marker AFTER the character at match_end-1
+            if (
+                highlight_inserted
+                and not highlight_ended
+                and plain_pos == match_end - 1
+            ):
+                result.append(RESET)
+                highlight_ended = True
+                logger.debug(f"Inserted highlight end after plain_pos={plain_pos}")
+
+            plain_pos += 1
+            i += 1
+
+        # Handle case where match extends to end
+        if highlight_inserted and not highlight_ended:
+            result.append(RESET)
+            logger.debug("Inserted highlight end at document end")
+
+        highlighted = "".join(result)
+        logger.debug(f"Highlight result: {repr(highlighted[:150])}")
+        return highlighted
+
     def _build_conversation_text(self) -> str:
         """Build conversation text with ANSI color codes.
 
@@ -972,15 +1100,35 @@ class ScriptChatUI:
         MAGENTA = "\033[95m"
         RESET = "\033[0m"
 
-        for msg in self.state.current_conversation.messages:
+        # Debug: Log if we have active search highlighting
+        if self.search_highlight:
+            logger.debug(
+                f"Building conversation with search_highlight: {self.search_highlight}"
+            )
+
+        for idx, msg in enumerate(self.state.current_conversation.messages):
             if msg.role == "system":
-                content = self._markdown_to_ansi(msg.content or "")
+                content = msg.content or ""
+                content = self._markdown_to_ansi(content)
+                # Apply highlighting after markdown conversion
+                if self.search_highlight and self.search_highlight[0] == idx:
+                    logger.debug(f"Applying highlight to system message #{idx}")
+                    content = self._apply_search_highlight(
+                        content, self.search_highlight[1]
+                    )
                 is_error = content.strip().lower().startswith("error")
                 color = RED if is_error else GRAY
                 lines.append(f"{color}[system] {content}{RESET}")
             elif msg.role == "user":
                 # User messages in cyan
-                lines.append(f"{CYAN}[user]{RESET} {msg.content}")
+                content = msg.content
+                # Apply highlighting to plain text
+                if self.search_highlight and self.search_highlight[0] == idx:
+                    logger.debug(f"Applying highlight to user message #{idx}")
+                    content = self._apply_search_highlight(
+                        content, self.search_highlight[1]
+                    )
+                lines.append(f"{CYAN}[user]{RESET} {content}")
             elif msg.role == "assistant":
                 # Assistant messages in green, with markdown rendering
                 # Include thinking content if present
@@ -993,29 +1141,79 @@ class ScriptChatUI:
                 if thinking:
                     logger.debug("Displaying thinking content: %d chars", len(thinking))
                     thinking_formatted = self._markdown_to_ansi(thinking)
+                    # Apply highlighting to thinking if this is a thinking match
+                    if (
+                        self.search_highlight
+                        and self.search_highlight[0] == idx
+                        and len(self.search_highlight) > 2
+                        and self.search_highlight[2]
+                    ):
+                        logger.debug(
+                            f"Applying highlight to thinking content in message #{idx}"
+                        )
+                        thinking_formatted = self._apply_search_highlight(
+                            thinking_formatted, self.search_highlight[1]
+                        )
                     lines.append(f"{GRAY}<thinking>{RESET}")
                     lines.append(f"{GRAY}{thinking_formatted}{RESET}")
                     lines.append(f"{GRAY}</thinking>{RESET}")
-                content = self._markdown_to_ansi(msg.content or "")
+                content = msg.content or ""
+                content = self._markdown_to_ansi(content)
+                # Apply highlighting after markdown conversion (only if NOT a thinking match)
+                if self.search_highlight and self.search_highlight[0] == idx:
+                    is_thinking_match = (
+                        len(self.search_highlight) > 2 and self.search_highlight[2]
+                    )
+                    if not is_thinking_match:
+                        logger.debug(f"Applying highlight to assistant message #{idx}")
+                        content = self._apply_search_highlight(
+                            content, self.search_highlight[1]
+                        )
                 lines.append(f"{GREEN}[assistant]{RESET} {content}")
             elif msg.role == "echo":
                 # Echo messages in yellow, no prefix
-                content = self._markdown_to_ansi(msg.content or "")
+                content = msg.content or ""
+                content = self._markdown_to_ansi(content)
+                # Apply highlighting after markdown conversion
+                if self.search_highlight and self.search_highlight[0] == idx:
+                    content = self._apply_search_highlight(
+                        content, self.search_highlight[1]
+                    )
                 lines.append(f"{YELLOW}{content}{RESET}")
             elif msg.role == "note":
                 # Note messages in magenta with [note] prefix
-                lines.append(f"{MAGENTA}[note]{RESET} {msg.content}")
+                content = msg.content
+                # Apply highlighting to plain text
+                if self.search_highlight and self.search_highlight[0] == idx:
+                    content = self._apply_search_highlight(
+                        content, self.search_highlight[1]
+                    )
+                lines.append(f"{MAGENTA}[note]{RESET} {content}")
             elif msg.role == "status":
                 # UI status messages in gray (not sent to LLM, not saved), with markdown rendering
-                content = self._markdown_to_ansi(msg.content or "")
+                content = msg.content or ""
+                content = self._markdown_to_ansi(content)
+                # Apply highlighting after markdown conversion
+                if self.search_highlight and self.search_highlight[0] == idx:
+                    content = self._apply_search_highlight(
+                        content, self.search_highlight[1]
+                    )
                 is_error = content.strip().lower().startswith("error")
                 color = RED if is_error else GRAY
                 lines.append(f"{color}[system] {content}{RESET}")
 
         return "\n".join(lines)
 
-    def update_conversation_display(self):
-        """Update the conversation display and scroll to bottom."""
+    def update_conversation_display(self, keep_highlight: bool = False):
+        """Update the conversation display and scroll to bottom.
+
+        Args:
+            keep_highlight: If True, preserve search highlighting. Default False.
+        """
+        # Clear search highlight unless explicitly told to keep it
+        if not keep_highlight:
+            self.search_highlight = None
+
         # Build text with ANSI colors
         text = self._build_conversation_text()
 

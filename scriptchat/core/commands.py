@@ -298,7 +298,7 @@ COMMAND_REGISTRY = {
     "search": {
         "category": "Messaging",
         "usage": "/search <pattern>",
-        "description": "Search the current conversation for text/regex matches. Shows results in a selection menu to navigate.",
+        "description": "Search the current conversation for text/regex matches (including <thinking> blocks). Shows results in a selection menu to navigate. After selecting a result, use 'n' to jump to next match and 'N' (Shift+n) to jump to previous match. Navigation cycles through all results.",
         "examples": ["/search error", "/search function.*def", "/search important"],
     },
     "bookmark": {
@@ -679,6 +679,9 @@ Keyboard Shortcuts:
 
   In conversation pane:
     Up/Down          Scroll line by line
+    Left/Right       Move cursor through text
+    n                Jump to next search result (after /search)
+    N (Shift+n)      Jump to previous search result
     Tab              Return to input pane
 
   In input pane (single line):
@@ -978,6 +981,22 @@ def search_conversation(
         if msg.role not in ("user", "assistant", "system"):
             continue
 
+        # Search in thinking content first (for assistant messages)
+        if msg.role == "assistant":
+            thinking = getattr(msg, "thinking", None)
+            if thinking:
+                if is_regex:
+                    match = regex.search(thinking)
+                    if match:
+                        snippet = _extract_snippet(thinking, match.start(), match.end())
+                        matches.append((idx, "thinking", snippet))
+                else:
+                    pos = thinking.lower().find(pattern_lower)
+                    if pos >= 0:
+                        snippet = _extract_snippet(thinking, pos, pos + len(pattern))
+                        matches.append((idx, "thinking", snippet))
+
+        # Search in main content
         content = msg.content or ""
 
         # Search for pattern

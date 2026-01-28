@@ -17,6 +17,15 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Search highlighting and keyboard navigation** for `/search` command results
+  - Matched text is highlighted with yellow background for easy identification
+  - Press `n` to jump to next search result, `N` (Shift+n) for previous
+  - Navigation cycles through all results seamlessly
+  - Status bar shows current position (e.g., "Search: 2/5 (n/N)")
+  - Cursor automatically positions at the start of matched text
+  - Search now includes `<thinking>` blocks in addition to regular message content
+  - Highlighting works with ANSI escape codes and markdown formatting
+  - Left/right arrow keys now work in conversation buffer for text navigation
 - **Debug logging for file reference expansion** to help trace `@file` and `@{folder}` expansions
   - Use `/log-level DEBUG` in interactive mode or set `log_level = "DEBUG"` in config
   - Logs show: when references are expanded, file sizes, folder contents, and expansion results

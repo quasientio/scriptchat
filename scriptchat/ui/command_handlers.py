@@ -70,6 +70,13 @@ class CommandHandlers:
         self.pending_clear_index: Optional[int] = None
         self.pending_clear_target_id: Optional[str] = None
 
+        # Search navigation state
+        self.search_results: list[
+            tuple[int, bool]
+        ] = []  # List of (msg_idx, is_thinking)
+        self.search_current_index: int = -1  # Current position in search_results
+        self.search_pattern: str = ""  # Current search pattern
+
     def handle_command(self, command_line: str):
         """Handle a command.
 
@@ -1444,23 +1451,39 @@ class CommandHandlers:
             self.app.add_system_message("Usage: /search <pattern>")
             return
 
+        # Store pattern for later use in result selection
+        self.search_pattern = pattern
+
         # Search conversation
         matches = search_conversation(self.app.state.current_conversation, pattern)
 
         if not matches:
             self.app.add_system_message(f"No matches found for: {pattern}")
+            # Clear search navigation state
+            self.search_results = []
+            self.search_current_index = -1
             return
 
+        # Store search results for navigation
+        self.search_results = [
+            (msg_idx, role == "thinking") for msg_idx, role, snippet in matches
+        ]
+        self.search_current_index = -1  # Will be set when user selects a result
+
         # Build options for selection dialog
-        options: list[DialogSelectOption[int]] = []
+        # Use tuple (msg_idx, is_thinking) as value to distinguish thinking vs content matches
+        options: list[DialogSelectOption[tuple[int, bool]]] = []
         for msg_idx, role, snippet in matches:
+            is_thinking = role == "thinking"
             options.append(
                 DialogSelectOption(
-                    value=msg_idx,
+                    value=(msg_idx, is_thinking),
                     title=f"#{msg_idx} {role}",
                     description=snippet[:60] + "..." if len(snippet) > 60 else snippet,
                 )
             )
+
+        logger.debug(f"Search found {len(matches)} matches for pattern: {pattern}")
 
         # Show selection dialog
         show_select_dialog(
@@ -1473,9 +1496,62 @@ class CommandHandlers:
             size="large",
         )
 
-    def _on_search_result_selected(self, option: DialogSelectOption[int]) -> None:
+    def _on_search_result_selected(
+        self, option: DialogSelectOption[tuple[int, bool]]
+    ) -> None:
         """Handle search result selection - scroll to message in conversation."""
-        self._scroll_to_message(option.value)
+        msg_idx, is_thinking = option.value
+        logger.debug(
+            f"Search result selected: msg_idx={msg_idx}, is_thinking={is_thinking}, pattern={self.search_pattern}"
+        )
+
+        # Find this result in our search_results list to set current_index
+        for i, (result_msg_idx, result_is_thinking) in enumerate(self.search_results):
+            if result_msg_idx == msg_idx and result_is_thinking == is_thinking:
+                self.search_current_index = i
+                break
+
+        self._jump_to_search_result(self.search_current_index)
+
+    def _jump_to_search_result(self, index: int):
+        """Jump to a specific search result by index.
+
+        Args:
+            index: Index into self.search_results
+        """
+        if not self.search_results or index < 0 or index >= len(self.search_results):
+            return
+
+        msg_idx, is_thinking = self.search_results[index]
+        self.search_current_index = index
+
+        # Show progress indicator
+        total = len(self.search_results)
+        # Don't add system message - it would trigger a display update and lose focus
+        # Instead, we'll show it in the status bar or via a temporary message
+        logger.info(f"Search result {index + 1}/{total}")
+
+        self._scroll_to_message(
+            msg_idx, pattern=self.search_pattern, is_thinking=is_thinking
+        )
+
+    def search_next(self):
+        """Navigate to next search result."""
+        if not self.search_results:
+            return
+
+        # Cycle to next result
+        next_index = (self.search_current_index + 1) % len(self.search_results)
+        self._jump_to_search_result(next_index)
+
+    def search_previous(self):
+        """Navigate to previous search result."""
+        if not self.search_results:
+            return
+
+        # Cycle to previous result
+        prev_index = (self.search_current_index - 1) % len(self.search_results)
+        self._jump_to_search_result(prev_index)
 
     def handle_goto(self, args: str):
         """Handle /goto command - navigate to bookmark or message index."""
@@ -1506,12 +1582,20 @@ class CommandHandlers:
         # Scroll to message (reuse logic from search handler)
         self._scroll_to_message(msg_idx, label=arg if not arg.isdigit() else None)
 
-    def _scroll_to_message(self, msg_idx: int, label: Optional[str] = None):
+    def _scroll_to_message(
+        self,
+        msg_idx: int,
+        label: Optional[str] = None,
+        pattern: Optional[str] = None,
+        is_thinking: bool = False,
+    ):
         """Scroll conversation view to a specific message index.
 
         Args:
             msg_idx: Index of message to scroll to
             label: Optional label for the message (bookmark name)
+            pattern: Optional search pattern to highlight and position at
+            is_thinking: Whether the match is in thinking content (for assistant messages)
         """
         messages = self.app.state.current_conversation.messages
 
@@ -1520,50 +1604,199 @@ class CommandHandlers:
             self.app.add_system_message(f"Invalid message index: {msg_idx}")
             return
 
-        # Calculate character position of the message in the buffer
-        # Build text up to the selected message
-        lines = []
-        for idx, msg in enumerate(messages[: msg_idx + 1]):
-            if msg.role == "system":
-                # Don't include ANSI codes in position calculation
-                lines.append(f"[system] {msg.content or ''}")
-            elif msg.role == "user":
-                lines.append(f"[user] {msg.content}")
-            elif msg.role == "assistant":
-                thinking = getattr(msg, "thinking", None)
-                if thinking:
-                    lines.append("<thinking>")
-                    lines.append(thinking)
-                    lines.append("</thinking>")
-                lines.append(f"[assistant] {msg.content or ''}")
-            elif msg.role == "echo":
-                lines.append(msg.content or "")
-            elif msg.role == "note":
-                lines.append(f"[note] {msg.content}")
-            elif msg.role == "status":
-                lines.append(f"[system] {msg.content or ''}")
-
-        # Calculate position (without ANSI codes)
-        text_before_message = "\n".join(lines[:-1]) if len(lines) > 1 else ""
-        position = len(text_before_message)
-        if position > 0:
-            position += 1  # Account for newline
-
-        # Update conversation buffer cursor to scroll to this position
-        # Focus conversation pane and set cursor
-        self.app.app.layout.focus(self.app.conversation_buffer)
-        # Clamp position to valid range
-        max_pos = len(self.app.conversation_buffer.text)
-        position = max(0, min(position, max_pos))
-        self.app.conversation_buffer.cursor_position = position
-
-        # Show message with appropriate label
-        if label:
-            self.app.add_system_message(
-                f"Jumped to bookmark '{label}' (message #{msg_idx})"
+        # Set search highlighting if pattern provided
+        if pattern:
+            self.app.search_highlight = (msg_idx, pattern, is_thinking)
+            logger.debug(
+                f"Set search_highlight: msg_idx={msg_idx}, pattern={pattern}, is_thinking={is_thinking}"
+            )
+            # Verify it was set
+            logger.debug(
+                f"Verified search_highlight is now: {self.app.search_highlight}"
             )
         else:
-            self.app.add_system_message(f"Jumped to message #{msg_idx}")
+            self.app.search_highlight = None
+
+        # Rebuild display to apply highlighting (preserve the highlight we just set)
+        logger.debug("About to call update_conversation_display(keep_highlight=True)")
+        self.app.update_conversation_display(keep_highlight=True)
+        logger.debug(f"After update, search_highlight is: {self.app.search_highlight}")
+
+        # Early return if no pattern - just scroll to message without positioning
+        if not pattern:
+            self.app.app.layout.focus(self.app.conversation_buffer)
+            self.app.app.invalidate()
+            return
+
+        # Find position in buffer by searching for the message
+        buffer_text = self.app.conversation_buffer.text
+        import re
+
+        # Strip ANSI codes to work with plain text
+        ansi_escape = re.compile(r"\x1b\[[0-9;]*m")
+        plain_buffer = ansi_escape.sub("", buffer_text)
+
+        # STEP 1: Find all occurrences of the pattern in the plain buffer
+        # Then select the Nth occurrence based on which message we're jumping to
+
+        # First, find how many matches exist in messages BEFORE our target message
+        # Also count matches in thinking content of the target message if we're looking for a content match
+        matches_before = 0
+        for idx in range(msg_idx):
+            msg = messages[idx]
+
+            # Count matches in thinking content (for assistant messages)
+            if msg.role == "assistant":
+                thinking = getattr(msg, "thinking", None)
+                if thinking:
+                    try:
+                        regex = re.compile(pattern, flags=re.IGNORECASE)
+                        matches_before += len(regex.findall(thinking))
+                    except re.error:
+                        pattern_lower = pattern.lower()
+                        thinking_lower = thinking.lower()
+                        pos = 0
+                        while True:
+                            pos = thinking_lower.find(pattern_lower, pos)
+                            if pos == -1:
+                                break
+                            matches_before += 1
+                            pos += 1
+
+            # Count matches in main content
+            msg_content = msg.content or ""
+            if msg_content:
+                try:
+                    regex = re.compile(pattern, flags=re.IGNORECASE)
+                    matches_before += len(regex.findall(msg_content))
+                except re.error:
+                    # Literal search - count occurrences
+                    pattern_lower = pattern.lower()
+                    content_lower = msg_content.lower()
+                    pos = 0
+                    while True:
+                        pos = content_lower.find(pattern_lower, pos)
+                        if pos == -1:
+                            break
+                        matches_before += 1
+                        pos += 1
+
+        # If we're jumping to a content match (not thinking), also count matches in the thinking of target message
+        if not is_thinking and messages[msg_idx].role == "assistant":
+            thinking = getattr(messages[msg_idx], "thinking", None)
+            if thinking:
+                try:
+                    regex = re.compile(pattern, flags=re.IGNORECASE)
+                    matches_before += len(regex.findall(thinking))
+                except re.error:
+                    pattern_lower = pattern.lower()
+                    thinking_lower = thinking.lower()
+                    pos = 0
+                    while True:
+                        pos = thinking_lower.find(pattern_lower, pos)
+                        if pos == -1:
+                            break
+                        matches_before += 1
+                        pos += 1
+
+        logger.debug(
+            f"Found {matches_before} matches before target (msg #{msg_idx}, is_thinking={is_thinking})"
+        )
+
+        # Now find the (matches_before + 1)th occurrence in the plain buffer
+        # This is the first match in our target message
+        occurrence_index = matches_before  # 0-indexed
+
+        try:
+            regex = re.compile(pattern, flags=re.IGNORECASE)
+            all_matches = list(regex.finditer(plain_buffer))
+            if occurrence_index < len(all_matches):
+                match = all_matches[occurrence_index]
+                plain_cursor_pos = match.start()
+                logger.debug(
+                    f"Using occurrence #{occurrence_index} (0-indexed) at plain position: {plain_cursor_pos}"
+                )
+                logger.debug(
+                    f"Match context: ...{plain_buffer[max(0, plain_cursor_pos-20):plain_cursor_pos+20]}..."
+                )
+            else:
+                logger.warning(
+                    f"Not enough matches found. Wanted occurrence {occurrence_index}, found {len(all_matches)} total"
+                )
+                plain_cursor_pos = 0
+        except re.error:
+            # Literal search
+            pattern_lower = pattern.lower()
+            buffer_lower = plain_buffer.lower()
+            pos = 0
+            current_occurrence = 0
+            plain_cursor_pos = 0
+
+            while True:
+                pos = buffer_lower.find(pattern_lower, pos)
+                if pos == -1:
+                    break
+                if current_occurrence == occurrence_index:
+                    plain_cursor_pos = pos
+                    logger.debug(
+                        f"Found literal match at occurrence {occurrence_index}, plain position: {plain_cursor_pos}"
+                    )
+                    break
+                current_occurrence += 1
+                pos += 1
+
+            if plain_cursor_pos == 0 and occurrence_index > 0:
+                logger.warning(f"Could not find occurrence {occurrence_index}")
+
+        # Map plain text position to buffer position (accounting for ANSI codes)
+        buffer_pos = 0
+        plain_pos = 0
+        i = 0
+
+        while i < len(buffer_text):
+            # If we've reached the target position in plain text, stop
+            if plain_pos >= plain_cursor_pos:
+                buffer_pos = i
+                break
+
+            # Skip ANSI escape sequences
+            if buffer_text[i : i + 2] == "\x1b[":
+                end_pos = buffer_text.find("m", i)
+                if end_pos != -1:
+                    i = end_pos + 1
+                    continue
+
+            # Regular character - advance both positions
+            plain_pos += 1
+            i += 1
+
+        # Show context around where we're positioning
+        context_start = max(0, buffer_pos - 30)
+        context_end = min(len(buffer_text), buffer_pos + 30)
+        context = buffer_text[context_start:context_end]
+        # Strip ANSI for logging
+        ansi_escape = re.compile(r"\x1b\[[0-9;]*m")
+        context_plain = ansi_escape.sub("", context)
+
+        logger.debug(
+            f"Mapped plain_pos={plain_cursor_pos} to buffer_pos={buffer_pos} (buffer len={len(buffer_text)})"
+        )
+        logger.debug(f"Cursor context: ...{context_plain}...")
+
+        # Set cursor position
+        final_pos = min(buffer_pos, len(buffer_text))
+        self.app.conversation_buffer.cursor_position = final_pos
+        logger.debug(f"Set cursor to position: {final_pos}")
+
+        # Focus the conversation pane and ensure it stays focused
+        self.app.app.layout.focus(self.app.conversation_buffer)
+
+        # Force invalidate to ensure the UI updates with the cursor position
+        self.app.app.invalidate()
+
+        logger.debug(
+            f"Focused conversation buffer, cursor should be visible at position {final_pos}"
+        )
 
 
 def format_conversation_list(summaries: list[ConversationSummary]) -> list[str]:

@@ -281,7 +281,7 @@ All commands start with `/`:
 **Messaging**
 - `/send <message>` - Queue a message (sends immediately if the model is idle)
 - `/history [n|all]` - Show recent user messages in current conversation (persists if saved/opened; default: last 10)
-- `/search <pattern>` - Search the current conversation for text/regex matches. Shows results in a selection menu with context snippets. Navigate with arrow keys and press Enter to jump to a message.
+- `/search <pattern>` - Search the current conversation for text/regex matches (including `<thinking>` blocks). Shows results in a selection menu with context snippets. Select a result to jump to it with highlighting. Use `n`/`N` to navigate between results.
 - `/bookmark [name]` - Create a named bookmark at the current message position. Without args, lists all bookmarks.
 - `/goto <name|index>` - Navigate to a bookmark by name or message by index. Examples: `/goto intro`, `/goto 15`
 - `/note <text>` - Add a note to the conversation (saved and visible, but not sent to model)
@@ -439,6 +439,9 @@ include_thinking_in_history = true
 | `Ctrl+Up` | Focus conversation pane |
 | `Ctrl+Home/End` | Jump to start/end of conversation |
 | `Up/Down` | Scroll (conversation) or history (input) |
+| `Left/Right` | Navigate text in conversation pane |
+| `n` | Jump to next search result (after `/search`) |
+| `N` (Shift+n) | Jump to previous search result |
 | `Tab` | Complete commands, paths, and registered keys (bash-like behavior) |
 | `Escape` | Clear input or return to input pane |
 | `Escape` ×2 | Cancel ongoing inference |
