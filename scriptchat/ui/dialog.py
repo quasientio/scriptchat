@@ -182,14 +182,19 @@ class DialogContext:
                     UIEventType.SELECTION_MENU_HIDDEN, dialog_count=len(self._stack)
                 )
 
-    def clear(self) -> None:
+    def clear(self, call_on_close: bool = True) -> None:
         """Close all dialogs.
 
-        Calls on_close for each dialog in the stack.
+        Args:
+            call_on_close: If True, calls on_close for each dialog.
+                          If False, skips callbacks (used when dialog is being
+                          explicitly closed with a button action to avoid
+                          triggering cancel callbacks before confirm callbacks).
         """
-        for entry in self._stack:
-            if entry.on_close:
-                entry.on_close()
+        if call_on_close:
+            for entry in self._stack:
+                if entry.on_close:
+                    entry.on_close()
 
         self._stack = []
         self._size = "medium"

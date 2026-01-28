@@ -176,13 +176,13 @@ class DialogPrompt:
     def submit(self) -> None:
         """Submit the input and close dialog."""
         text = self.input_buffer.text
-        self.app.dialog.clear()
+        self.app.dialog.clear(call_on_close=False)
         if self.on_submit:
             self.on_submit(text)
 
     def cancel(self) -> None:
         """Cancel and close dialog."""
-        self.app.dialog.clear()
+        self.app.dialog.clear(call_on_close=False)
         if self.on_cancel:
             self.on_cancel()
 

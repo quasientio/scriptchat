@@ -1359,6 +1359,114 @@ class HeadlessConfirmDialogTests(unittest.TestCase):
                 # Dialog should be closed
                 self.assertFalse(harness.ui.dialog.is_visible)
 
+    def test_del_enter_on_cancel_button_cancels_deletion(self):
+        """Test that pressing Enter on Cancel button (default) cancels deletion."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            # Create a saved conversation
+            from scriptchat.core.conversations import save_conversation, Message
+
+            state.current_conversation.messages.append(
+                Message(role="user", content="test")
+            )
+            save_conversation(
+                state.conversations_root,
+                state.current_conversation,
+                save_name="test-convo",
+                system_prompt=None,
+            )
+            conversation_id = state.current_conversation.id
+
+            # Start a new conversation
+            from scriptchat.core.commands import create_new_conversation
+
+            state.current_conversation = create_new_conversation(state)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /del 0 to delete the saved conversation
+                harness.type_and_enter("/del 0")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Press Enter WITHOUT tabbing (Cancel button has focus by default)
+                harness.send_text("\r")
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be closed
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+                # Verify the deletion was CANCELLED, not confirmed
+                harness.assert_conversation_contains("Delete cancelled")
+                self.assertNotIn(
+                    "Conversation deleted:", harness.get_conversation_text()
+                )
+
+                # Verify the conversation still exists
+                from scriptchat.core.conversations import list_conversations
+
+                summaries = list_conversations(state.conversations_root)
+                self.assertEqual(len(summaries), 1)
+                self.assertEqual(summaries[0].dir_name, conversation_id)
+
+    def test_del_with_index_tab_to_delete_shows_correct_id(self):
+        """Test that /del <index> with Tab->Delete shows the correct conversation ID.
+
+        This is a regression test for a bug where tabbing to "Delete" and confirming
+        would show "Conversation deleted: None" because the on_close callback was
+        clearing state before the on_confirm callback ran.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_test_state(Path(tmpdir))
+
+            # Create a saved conversation
+            from scriptchat.core.conversations import save_conversation, Message
+
+            state.current_conversation.messages.append(
+                Message(role="user", content="test")
+            )
+            save_conversation(
+                state.conversations_root,
+                state.current_conversation,
+                save_name="test-convo",
+                system_prompt=None,
+            )
+            conversation_id = state.current_conversation.id
+
+            # Start a new conversation
+            from scriptchat.core.commands import create_new_conversation
+
+            state.current_conversation = create_new_conversation(state)
+
+            with UITestHarness(state) as harness:
+                harness.start_headless()
+
+                # Execute /del 0 to delete the saved conversation
+                harness.type_and_enter("/del 0")
+                harness.wait_for_idle(timeout=2)
+                self.assertTrue(harness.ui.dialog.is_visible)
+
+                # Tab to switch from Cancel to Delete button
+                harness.send_text("\t")
+                harness.wait_for_idle(timeout=1)
+
+                # Press Enter to confirm
+                harness.send_text("\r")
+                harness.wait_for_idle(timeout=2)
+
+                # Dialog should be closed
+                self.assertFalse(harness.ui.dialog.is_visible)
+
+                # Verify the deletion message shows the correct ID (not None)
+                harness.assert_conversation_contains("Conversation deleted:")
+                harness.assert_conversation_contains(conversation_id)
+                # Make sure it doesn't say "None"
+                self.assertNotIn(
+                    "Conversation deleted: None", harness.get_conversation_text()
+                )
+
 
 class HeadlessPromptDialogTests(unittest.TestCase):
     """Tests for prompt dialog functionality in headless mode."""

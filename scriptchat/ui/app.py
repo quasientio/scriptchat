@@ -728,7 +728,11 @@ class ScriptChatUI:
             if self._current_dialog_select:
                 if hasattr(self._current_dialog_select, "select_current"):
                     self._current_dialog_select.select_current()
+                elif hasattr(self._current_dialog_select, "activate"):
+                    # For confirmation dialogs, call activate() which respects active button
+                    self._current_dialog_select.activate()
                 elif hasattr(self._current_dialog_select, "confirm"):
+                    # Fallback for dialogs without activate()
                     self._current_dialog_select.confirm()
                 elif hasattr(self._current_dialog_select, "submit"):
                     self._current_dialog_select.submit()

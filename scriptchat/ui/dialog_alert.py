@@ -121,7 +121,7 @@ class DialogAlert:
 
     def confirm(self) -> None:
         """Close dialog and call confirm callback."""
-        self.app.dialog.clear()
+        self.app.dialog.clear(call_on_close=False)
         if self.on_confirm:
             self.on_confirm()
 

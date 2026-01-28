@@ -104,6 +104,12 @@ Types of changes:
   - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
 
 ### Fixed
+- **Confirmation dialog button navigation now works correctly**
+  - Fixed bug where pressing Enter on "Cancel" button (default focus) would delete the conversation instead of canceling
+  - Fixed bug where `/del <index>` followed by Tab to "Delete" and Enter would show "Conversation deleted: None"
+  - Enter key now respects which button is active (Cancel vs Delete/Confirm)
+  - Dialog close callbacks no longer trigger when explicitly confirming/canceling with buttons
+  - Affects all confirmation dialogs (delete, clear) - Tab to switch between buttons, Enter to activate
 - **UP/DOWN arrow keys now navigate history at multiline text boundaries**
   - When cursor is on first line, UP navigates to previous history entry
   - When cursor is on last line, DOWN navigates to next history entry or clears input

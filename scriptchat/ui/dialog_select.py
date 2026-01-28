@@ -555,12 +555,12 @@ class DialogSelect(Generic[T]):
                 )
 
             # Close dialog and call callback
-            self.app.dialog.clear()
+            self.app.dialog.clear(call_on_close=False)
             self.on_select(selected)
 
     def cancel(self) -> None:
         """Cancel selection and close dialog."""
-        self.app.dialog.clear()
+        self.app.dialog.clear(call_on_close=False)
         if self.on_cancel:
             self.on_cancel()
 

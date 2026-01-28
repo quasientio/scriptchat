@@ -172,7 +172,7 @@ class DialogConfirm:
 
     def activate(self) -> None:
         """Activate the currently focused button."""
-        self.app.dialog.clear()
+        self.app.dialog.clear(call_on_close=False)
         if self.active_button == "confirm":
             self.on_confirm()
         elif self.on_cancel:
@@ -180,12 +180,12 @@ class DialogConfirm:
 
     def confirm(self) -> None:
         """Directly confirm (yes action)."""
-        self.app.dialog.clear()
+        self.app.dialog.clear(call_on_close=False)
         self.on_confirm()
 
     def cancel(self) -> None:
         """Directly cancel (no action)."""
-        self.app.dialog.clear()
+        self.app.dialog.clear(call_on_close=False)
         if self.on_cancel:
             self.on_cancel()
 
