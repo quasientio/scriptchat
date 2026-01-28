@@ -17,6 +17,12 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Full JSONPath support for `/assert-json`** using the `jsonpath-ng` library
+  - Query mode: `/assert-json $[*]` returns all array elements
+  - Assertion mode: `/assert-json $[0].name="Alice"` validates specific values
+  - Supports standard JSONPath syntax: `$[*]`, `$.field`, `$[0]`, nested paths
+  - Works with arrays, nested objects, and all JSON data types
+  - New example script: `examples/json-assertions.sc`
 - **Search highlighting and keyboard navigation** for `/search` command results
   - Matched text is highlighted with yellow background for easy identification
   - Press `n` to jump to next search result, `N` (Shift+n) for previous

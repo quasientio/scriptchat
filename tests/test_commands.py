@@ -287,7 +287,7 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
             result = handle_command("/folder /nonexistent", state)
-            self.assertIn("not found", result.message)
+            self.assertIn("not found", result.message.lower())
 
     def test_folder_command_not_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -487,7 +487,7 @@ class CommandTests(unittest.TestCase):
             state.config.providers.append(other)
             # Trying to switch to just a provider name should fail
             result = set_model(state, "remote")
-            self.assertIn("not found", result.message)
+            self.assertIn("not found", result.message.lower())
             # Should stay on original provider/model
             self.assertEqual(state.current_conversation.provider_id, "ollama")
             self.assertEqual(state.current_conversation.model_name, "llama3")
@@ -688,7 +688,7 @@ class CommandTests(unittest.TestCase):
                     role="assistant", content='{"items": ["first", "second", "third"]}'
                 )
             )
-            result = handle_command('/assert-json $.items.1="second"', state)
+            result = handle_command('/assert-json $.items[1]="second"', state)
             self.assertTrue(result.assert_passed)
             self.assertIn("PASSED", result.message)
 
@@ -715,19 +715,21 @@ class CommandTests(unittest.TestCase):
             result = handle_command('/assert-json $.missing="value"', state)
             self.assertFalse(result.assert_passed)
             self.assertIn("FAILED", result.message)
-            self.assertIn("not found", result.message)
+            self.assertIn("no matches", result.message)
 
     def test_assert_json_invalid_jsonpath(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
 
-            # Test invalid JSONPath (missing $.)
+            # Test invalid JSONPath syntax (jsonpath-ng requires valid syntax)
             state.current_conversation.messages.append(
                 Message(role="assistant", content='{"status": "success"}')
             )
-            result = handle_command('/assert-json status="success"', state)
+            # Note: With jsonpath-ng, simple field names like "status" are valid
+            # paths. We test with truly invalid syntax instead.
+            result = handle_command('/assert-json $[[[invalid="test"', state)
             self.assertFalse(result.assert_passed)
-            self.assertIn("must start with '$.'", result.message)
+            self.assertIn("FAILED", result.message)
 
     def test_profile_command_outputs_snapshot(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2365,7 +2367,7 @@ class RoleCommandTests(unittest.TestCase):
             )
 
             result = handle_command("/role unknown", state)
-            self.assertIn("not found", result.message)
+            self.assertIn("not found", result.message.lower())
             self.assertIn("Available roles: dev", result.message)
 
     def test_role_command_truncates_long_preview(self):

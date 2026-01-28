@@ -336,6 +336,72 @@ class ExampleScriptTests(unittest.TestCase):
                     else:
                         os.environ[key] = value
 
+    def test_json_assertions_script(self):
+        """Test json-assertions.sc with mocked JSON responses."""
+        import json
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            # Mock responses that return JSON data for assertions
+            state.client = MockLLMClient(
+                {
+                    r".*single object.*status.*success.*": json.dumps(
+                        {"status": "success", "code": 200}
+                    ),
+                    r".*monthly sales.*Jan.*Feb.*Mar.*": json.dumps(
+                        [
+                            {
+                                "Month": "Jan",
+                                "Product_A": 120,
+                                "Product_B": 80,
+                                "Total": 200,
+                            },
+                            {
+                                "Month": "Feb",
+                                "Product_A": 135,
+                                "Product_B": 90,
+                                "Total": 225,
+                            },
+                            {
+                                "Month": "Mar",
+                                "Product_A": 150,
+                                "Product_B": 100,
+                                "Total": 250,
+                            },
+                        ]
+                    ),
+                    r".*user.*Alice.*profile.*age.*Boston.*": json.dumps(
+                        {
+                            "user": {
+                                "name": "Alice",
+                                "profile": {"age": 30, "city": "Boston"},
+                            }
+                        }
+                    ),
+                    r".*active.*count.*message.*value.*": json.dumps(
+                        {"active": True, "count": 42, "message": "test", "value": 3.14}
+                    ),
+                }
+            )
+
+            script_path = (
+                Path(__file__).parent.parent / "examples" / "json-assertions.sc"
+            )
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script_path), state)
+                output = buf.getvalue()
+
+            # All assertions should pass
+            self.assertEqual(exit_code, 0, f"Script failed with output:\n{output}")
+            self.assertNotIn("Assertion FAILED", output)
+
+            # Verify JSONPath operations worked
+            self.assertIn("valid JSON", output)
+            self.assertIn("matched", output)
+            self.assertIn("Assertion PASSED", output)
+
 
 if __name__ == "__main__":
     unittest.main()

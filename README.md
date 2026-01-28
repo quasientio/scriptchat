@@ -291,7 +291,11 @@ All commands start with `/`:
 
 **Testing & Debug**
 - `/assert <pattern>`, `/assert-not <pattern>` - Assert the last response contains (or doesn't contain) a text/regex pattern. Case-insensitive. Exits with error in batch mode if assertion fails.
-- `/assert-json [$.path="value"]` - Assert the last response is valid JSON. Optionally check a field value with JSONPath-like syntax (e.g., `$.status="success"`, `$.count=42`, `$.data.items.0="first"`).
+- `/assert-json [jsonpath[=value]]` - Assert the last response is valid JSON. Supports full JSONPath syntax via `jsonpath-ng`:
+  - No args: validate JSON syntax only
+  - Query mode: `/assert-json $[*]` returns matched values
+  - Assertion mode: `/assert-json $.status="success"` validates value equals expected
+  - Examples: `$[0]`, `$[*].name`, `$.user.profile.age=30`, `$.items[0]="first"`
 - `/echo <text>` - Print a message without sending to model
 - `/tail [-n NUM] [--idx N] [--archived] [--all|--system|--notes|--only ROLES] [--thinking] [--format FORMAT] [--numbers] [name]` - Display last N messages from a conversation after filtering by role. Default: last 10 user+assistant messages from current conversation. Note: `-n 5 --notes` shows the last 5 notes (not notes from the last 5 total messages). Specify conversation by save name (e.g., `my-chat`), `--idx` for index selection, or omit to use current. Use `--only` for specific roles (comma-separated), `--format json` for JSON output, `--numbers` to show message indices. Examples: `/tail`, `/tail -n 20`, `/tail my-chat --notes`, `/tail --idx 0 --format json`
 - `/cat [--idx N] [--archived] [--all|--system|--notes|--only ROLES] [--thinking] [--format FORMAT] [--numbers] [name]` - Display all messages from a conversation after filtering by role. Similar to `/tail` but shows all messages instead of limiting to last N. Default: all user+assistant messages from current conversation. Note: `--notes` shows all notes (filter first, then display all). Specify conversation by save name (e.g., `my-chat`), `--idx` for index selection, or omit to use current. Use `--only` for specific roles (comma-separated), `--format json` for JSON output, `--numbers` to show message indices. Examples: `/cat`, `/cat my-chat --notes`, `/cat --idx 0 --format json`
@@ -653,6 +657,10 @@ Generate a test response.
 /assert-json
 /assert-json $.status="success"
 /assert-json $.count=42
+
+# With arrays:
+/assert-json $[*]              # Query: show all array elements
+/assert-json $[0].name="Alice" # Assert: first item's name equals "Alice"
 ```
 
 ### Security Audit (batch)

@@ -365,12 +365,15 @@ COMMAND_REGISTRY = {
     },
     "assert-json": {
         "category": "Testing & Debug",
-        "usage": '/assert-json [$.path="value"]',
-        "description": "Assert last response is valid JSON. Optionally check a field value with JSONPath-like syntax.",
+        "usage": '/assert-json [JSONPath] or /assert-json [JSONPath="value"]',
+        "description": "Assert last response is valid JSON. Optionally query with JSONPath or assert a value. Without '=', returns matched values. With '=', asserts at least one match equals the value. Supports full JSONPath syntax: wildcards ($[*]), filters, slices, nested paths.",
         "examples": [
             "/assert-json",
+            "/assert-json $[*].Month",
+            "/assert-json $[0].Total",
             '/assert-json $.status="success"',
-            "/assert-json $.count=42",
+            "/assert-json $.items[*].price",
+            "/assert-json $[?(@.price > 100)]",
         ],
     },
     "echo": {
@@ -863,7 +866,8 @@ def assert_json_response(
 
     Args:
         convo: Conversation to check
-        jsonpath: Optional JSONPath-like query (e.g., '$.field="value"')
+        jsonpath: Optional JSONPath query with optional value assertion
+                 Examples: '$[*]', '$.items[0].name', '$.status="success"', '$[*].price'
 
     Returns:
         Tuple of (success, message)
@@ -888,70 +892,97 @@ def assert_json_response(
     if not jsonpath:
         return True, "Assertion PASSED: Last response is valid JSON."
 
-    # Parse JSONPath-like query (basic support for $.field="value" or $.field.nested="value")
-    # Format: $.path.to.field="expected_value" or $.path.to.field=123 or $.path.to.field=true
-    if not jsonpath.startswith("$."):
-        return (
-            False,
-            f"Assertion FAILED: JSONPath must start with '$.' (got: {jsonpath})",
-        )
+    # Check if this is a value assertion (contains '=') or just a query
+    if "=" in jsonpath:
+        # Split on first '=' to get path and expected value
+        path_str, value_str = jsonpath.split("=", 1)
+        path_str = path_str.strip()
+        value_str = value_str.strip()
 
-    if "=" not in jsonpath:
-        return (
-            False,
-            f"Assertion FAILED: JSONPath must include '=' for value comparison (got: {jsonpath})",
-        )
-
-    path_part, value_part = jsonpath[2:].split(
-        "=", 1
-    )  # Remove $. prefix and split on =
-    field_path = path_part.split(".")
-
-    # Parse expected value
-    expected_value = value_part.strip()
-    # Try to parse as JSON literal (handles strings with quotes, numbers, booleans, null)
-    try:
-        expected_value = json.loads(expected_value)
-    except json.JSONDecodeError:
-        # If it fails, treat as string (remove quotes if present)
-        if expected_value.startswith('"') and expected_value.endswith('"'):
-            expected_value = expected_value[1:-1]
-
-    # Navigate the JSON structure
-    current = parsed
-    try:
-        for field in field_path:
-            if isinstance(current, dict):
-                current = current[field]
-            elif isinstance(current, list):
-                # Support array indexing like $.items.0
-                try:
-                    idx = int(field)
-                    current = current[idx]
-                except (ValueError, IndexError) as e:
-                    return (
-                        False,
-                        f"Assertion FAILED: Invalid array access '{field}' in path. Error: {e}",
-                    )
+        # Parse expected value as JSON literal
+        try:
+            expected_value = json.loads(value_str)
+        except json.JSONDecodeError:
+            # If it fails, treat as string (remove quotes if present)
+            if value_str.startswith('"') and value_str.endswith('"'):
+                expected_value = value_str[1:-1]
             else:
-                return (
-                    False,
-                    f"Assertion FAILED: Cannot navigate '{field}' - current value is {type(current).__name__}",
-                )
-    except (KeyError, TypeError) as e:
+                expected_value = value_str
+    else:
+        # Just a query - we'll check if it finds matches
+        path_str = jsonpath.strip()
+        expected_value = None
+
+    # Use jsonpath-ng for proper JSONPath support
+    try:
+        from jsonpath_ng import parse as jsonpath_parse
+    except ImportError:
         return (
             False,
-            f"Assertion FAILED: Path '{path_part}' not found in JSON. Error: {e}",
+            "Assertion FAILED: jsonpath-ng library not installed. Run: pip install jsonpath-ng",
         )
 
-    # Compare values
-    if current == expected_value:
-        return True, f"Assertion PASSED: $.{path_part} = {json.dumps(expected_value)}"
-    else:
+    # Parse and execute the JSONPath query
+    try:
+        jsonpath_expr = jsonpath_parse(path_str)
+        matches = jsonpath_expr.find(parsed)
+    except Exception as e:
         return (
             False,
-            f"Assertion FAILED: $.{path_part} = {json.dumps(current)}, expected {json.dumps(expected_value)}",
+            f"Assertion FAILED: Invalid JSONPath expression '{path_str}'. Error: {e}",
         )
+
+    # If no matches found
+    if not matches:
+        return (
+            False,
+            f"Assertion FAILED: JSONPath '{path_str}' found no matches in the JSON response.",
+        )
+
+    # If this is just a query (no expected value), report the matches
+    if expected_value is None:
+        match_values = [match.value for match in matches]
+        if len(matches) == 1:
+            return (
+                True,
+                f"Assertion PASSED: JSONPath '{path_str}' matched: {json.dumps(match_values[0])}",
+            )
+        else:
+            return (
+                True,
+                f"Assertion PASSED: JSONPath '{path_str}' matched {len(matches)} items: {json.dumps(match_values)}",
+            )
+
+    # If this is a value assertion, check if any match equals the expected value
+    matching_values = []
+    for match in matches:
+        if match.value == expected_value:
+            matching_values.append(match.value)
+
+    if matching_values:
+        if len(matching_values) == 1:
+            return (
+                True,
+                f"Assertion PASSED: JSONPath '{path_str}' = {json.dumps(expected_value)}",
+            )
+        else:
+            return (
+                True,
+                f"Assertion PASSED: JSONPath '{path_str}' matched {len(matching_values)} items with value {json.dumps(expected_value)}",
+            )
+    else:
+        # None of the matches had the expected value
+        actual_values = [match.value for match in matches]
+        if len(actual_values) == 1:
+            return (
+                False,
+                f"Assertion FAILED: JSONPath '{path_str}' = {json.dumps(actual_values[0])} (expected {json.dumps(expected_value)})",
+            )
+        else:
+            return (
+                False,
+                f"Assertion FAILED: JSONPath '{path_str}' matched {len(actual_values)} items with values {json.dumps(actual_values)}, none equal to {json.dumps(expected_value)}",
+            )
 
 
 def search_conversation(

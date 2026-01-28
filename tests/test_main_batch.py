@@ -326,7 +326,7 @@ class MainBatchTests(unittest.TestCase):
 
             # Test array indexing
             script.write_text(
-                'test\n/assert-json $.items.0="first"\n/exit\n', encoding="utf-8"
+                'test\n/assert-json $.items[0]="first"\n/exit\n', encoding="utf-8"
             )
             state = make_state(root)
             state.client = JsonClient()
