@@ -2480,13 +2480,43 @@ class BookmarkCommandTests(unittest.TestCase):
                 self.assertIn("must contain only", result.message)
 
     def test_bookmark_requires_messages(self):
-        """Test that bookmark fails if conversation has no messages."""
+        """Test that bookmark fails if conversation has no bookmarkable messages."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
             state.current_conversation.messages = []
 
             result = handle_command("/bookmark test", state)
-            self.assertIn("No messages in conversation", result.message)
+            self.assertIn("No bookmarkable messages", result.message)
+
+    def test_bookmark_skips_transient_messages(self):
+        """Test that bookmark defaults to last persistent message, skipping status/echo."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="assistant", content="m1"),
+                Message(role="status", content="Some status"),
+                Message(role="echo", content="Some echo"),
+            ]
+
+            # Without explicit index, should bookmark message 1 (last persistent)
+            result = handle_command("/bookmark test", state)
+            self.assertIn("message #1", result.message)
+            self.assertEqual(state.current_conversation.bookmarks["test"], 1)
+
+    def test_bookmark_rejects_transient_index(self):
+        """Test that explicit index to transient message is rejected."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="status", content="Some status"),
+            ]
+
+            # Try to bookmark the status message explicitly
+            result = handle_command("/bookmark test 1", state)
+            self.assertIn("Cannot bookmark", result.message)
+            self.assertIn("status", result.message)
 
     def test_bookmark_overwrites_existing(self):
         """Test that setting a bookmark with existing name overwrites it."""
@@ -2505,6 +2535,105 @@ class BookmarkCommandTests(unittest.TestCase):
             result = handle_command("/bookmark test", state)
             self.assertIn("Bookmark 'test' set", result.message)
             self.assertEqual(state.current_conversation.bookmarks["test"], 2)
+
+    def test_bookmark_with_explicit_index(self):
+        """Test that /bookmark <name> <index> creates bookmark at specific index."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="assistant", content="m1"),
+                Message(role="user", content="m2"),
+                Message(role="assistant", content="m3"),
+                Message(role="user", content="m4"),
+            ]
+
+            # Bookmark at specific index
+            result = handle_command("/bookmark target 2", state)
+            self.assertIn("Bookmark 'target' set", result.message)
+            self.assertIn("message #2", result.message)
+            self.assertEqual(state.current_conversation.bookmarks["target"], 2)
+
+            # Bookmark at index 0
+            result = handle_command("/bookmark start 0", state)
+            self.assertEqual(state.current_conversation.bookmarks["start"], 0)
+
+    def test_bookmark_explicit_index_validates_range(self):
+        """Test that explicit index is validated against message count."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="user", content="m1"),
+            ]
+
+            # Index too high
+            result = handle_command("/bookmark test 10", state)
+            self.assertIn("out of range", result.message)
+            self.assertIn("0-1", result.message)
+
+            # Negative index
+            result = handle_command("/bookmark test -1", state)
+            self.assertIn("out of range", result.message)
+
+    def test_bookmark_del_removes_bookmark(self):
+        """Test that /bookmark del <name> removes a bookmark."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="assistant", content="m1"),
+            ]
+            state.current_conversation.bookmarks = {"target": 1, "other": 0}
+
+            result = handle_command("/bookmark del target", state)
+            self.assertIn("deleted", result.message)
+            self.assertNotIn("target", state.current_conversation.bookmarks)
+            self.assertIn("other", state.current_conversation.bookmarks)
+
+    def test_bookmark_del_nonexistent(self):
+        """Test that /bookmark del with unknown name shows error."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m0")]
+            state.current_conversation.bookmarks = {"existing": 0}
+
+            result = handle_command("/bookmark del nonexistent", state)
+            self.assertIn("not found", result.message)
+            self.assertIn("existing", result.message)
+
+    def test_bookmark_del_requires_name(self):
+        """Test that /bookmark del without name shows usage."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m0")]
+
+            result = handle_command("/bookmark del", state)
+            self.assertIn("Usage:", result.message)
+
+    def test_bookmark_list_subcommand(self):
+        """Test that /bookmark list explicitly lists bookmarks."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [Message(role="user", content="m0")]
+            state.current_conversation.bookmarks = {"intro": 0}
+
+            result = handle_command("/bookmark list", state)
+            self.assertIn("Bookmarks:", result.message)
+            self.assertIn("intro", result.message)
+
+    def test_bookmark_set_subcommand(self):
+        """Test that /bookmark set <name> works."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),
+                Message(role="assistant", content="m1"),
+            ]
+
+            result = handle_command("/bookmark set mymark", state)
+            self.assertIn("Bookmark 'mymark' set", result.message)
+            self.assertEqual(state.current_conversation.bookmarks["mymark"], 1)
 
     def test_goto_by_index(self):
         """Test /goto with numeric index delegates to UI handler."""
@@ -2597,6 +2726,87 @@ class BookmarkCommandTests(unittest.TestCase):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             self.assertIn("bookmarks", meta)
             self.assertEqual(meta["bookmarks"]["test"], 1)
+
+    def test_bookmark_indices_remapped_on_save(self):
+        """Test that bookmark indices are remapped when transient messages are removed on save."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            # Mix of persistent and transient messages
+            state.current_conversation.messages = [
+                Message(role="user", content="m0"),  # idx 0 -> saved idx 0
+                Message(role="status", content="status"),  # idx 1 -> not saved
+                Message(role="assistant", content="m2"),  # idx 2 -> saved idx 1
+                Message(role="echo", content="echo"),  # idx 3 -> not saved
+                Message(role="user", content="m4"),  # idx 4 -> saved idx 2
+            ]
+
+            # Set bookmarks at various indices
+            state.current_conversation.bookmarks = {
+                "at_user0": 0,  # should stay 0
+                "at_assistant": 2,  # should become 1
+                "at_user4": 4,  # should become 2
+            }
+
+            from scriptchat.core.conversations import save_conversation
+            import json
+
+            saved = save_conversation(
+                root, state.current_conversation, save_name="test", system_prompt=None
+            )
+
+            meta_path = root / saved.id / "meta.json"
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+
+            self.assertIn("bookmarks", meta)
+            self.assertEqual(meta["bookmarks"]["at_user0"], 0)
+            self.assertEqual(meta["bookmarks"]["at_assistant"], 1)
+            self.assertEqual(meta["bookmarks"]["at_user4"], 2)
+
+    def test_bookmark_indices_preserved_with_system_message(self):
+        """Test that system messages don't cause bookmark index shift.
+
+        Regression test: system messages are saved, so they should not affect
+        bookmark index remapping (only status/echo are transient).
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            # Simulate a real conversation with system prompt and status messages
+            state.current_conversation.messages = [
+                Message(
+                    role="system", content="You are helpful"
+                ),  # idx 0 -> saved idx 0
+                Message(role="user", content="hello"),  # idx 1 -> saved idx 1
+                Message(role="assistant", content="hi"),  # idx 2 -> saved idx 2
+                Message(role="user", content="bye"),  # idx 3 -> saved idx 3
+                Message(role="assistant", content="goodbye"),  # idx 4 -> saved idx 4
+                Message(role="status", content="Opened: test"),  # idx 5 -> not saved
+            ]
+
+            # Bookmark at the last assistant message (idx 4)
+            state.current_conversation.bookmarks = {"last": 4}
+
+            from scriptchat.core.conversations import save_conversation
+            import json
+
+            saved = save_conversation(
+                root,
+                state.current_conversation,
+                save_name="test",
+                system_prompt="You are helpful",
+            )
+
+            meta_path = root / saved.id / "meta.json"
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+
+            # Bookmark should still point to idx 4 (system is saved, only status removed)
+            self.assertIn("bookmarks", meta)
+            self.assertEqual(
+                meta["bookmarks"]["last"],
+                4,
+                "Bookmark should remain at index 4 because system message is saved",
+            )
 
 
 class TemplateCommandTests(unittest.TestCase):

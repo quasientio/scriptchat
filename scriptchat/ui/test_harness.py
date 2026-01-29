@@ -265,7 +265,9 @@ class UITestHarness:
         ui._markdown_to_ansi = lambda text: ScriptChatUI._markdown_to_ansi(  # type: ignore[method-assign]
             ui, text
         )
-        ui.update_conversation_display = lambda: self._component_update_display()  # type: ignore[method-assign,misc,assignment]
+        ui.update_conversation_display = (  # type: ignore[method-assign]
+            lambda keep_highlight=False: self._component_update_display(keep_highlight)
+        )
         ui.add_system_message = lambda text: self._component_add_system_message(  # type: ignore[method-assign]
             text
         )
@@ -273,12 +275,17 @@ class UITestHarness:
         self._headless = False
         return self
 
-    def _component_update_display(self):
+    def _component_update_display(self, keep_highlight: bool = False):
         """Update conversation display in component mode."""
         from prompt_toolkit.document import Document
 
-        text = self.ui._build_conversation_text()
         assert self.ui is not None
+
+        # Clear search highlight unless explicitly told to keep it
+        if not keep_highlight and hasattr(self.ui, "search_highlight"):
+            self.ui.search_highlight = None
+
+        text = self.ui._build_conversation_text()
         self.ui.conversation_buffer.reset(
             document=Document(text=text, cursor_position=len(text))
         )

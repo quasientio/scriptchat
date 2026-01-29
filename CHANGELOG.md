@@ -17,6 +17,18 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Bookmark subcommands** for managing conversation bookmarks
+  - `/bookmark` or `/bookmark list` - List all bookmarks
+  - `/bookmark set <name> [index]` - Create bookmark at last message or specific index
+  - `/bookmark del <name>` - Delete a bookmark
+  - Bookmarks skip transient messages (status, echo) when auto-selecting last message
+  - System prompt cannot be bookmarked (use user/assistant/note messages)
+
+### Fixed
+- **Bookmark indices preserved correctly after save/reload** - System messages are now correctly identified as persistent, preventing bookmark index shift when conversations are saved and reloaded
+- **`/goto` now positions cursor at bookmarked message** - Previously just focused the buffer without setting cursor position
+
+### Added
 - **Full JSONPath support for `/assert-json`** using the `jsonpath-ng` library
   - Query mode: `/assert-json $[*]` returns all array elements
   - Assertion mode: `/assert-json $[0].name="Alice"` validates specific values

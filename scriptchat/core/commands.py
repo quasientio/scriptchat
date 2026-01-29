@@ -303,9 +303,14 @@ COMMAND_REGISTRY = {
     },
     "bookmark": {
         "category": "Messaging",
-        "usage": "/bookmark [name]",
-        "description": "Create a named bookmark at the current message position. Without args, lists bookmarks.",
-        "examples": ["/bookmark intro", "/bookmark checkpoint-1", "/bookmark"],
+        "usage": "/bookmark [subcommand] [args]",
+        "description": "Manage bookmarks. Subcommands: list (default), set <name> [index], del <name>. Shorthand: /bookmark <name> [index] to set.",
+        "examples": [
+            "/bookmark",
+            "/bookmark intro",
+            "/bookmark set start 0",
+            "/bookmark del intro",
+        ],
     },
     "goto": {
         "category": "Messaging",
@@ -1560,17 +1565,25 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         return CommandResult(needs_ui_interaction=True, command_type="search")
 
     elif command == "bookmark":
-        # /bookmark [name] - add bookmark at current position
-        # /bookmark (no args) - list bookmarks
+        # /bookmark - list bookmarks
+        # /bookmark list - list bookmarks
+        # /bookmark set <name> [index] - set bookmark
+        # /bookmark <name> [index] - set bookmark (shorthand)
+        # /bookmark del <name> - delete bookmark
         import re
 
         arg = parts[1].strip() if len(parts) > 1 else ""
 
-        if not arg:
-            # List bookmarks
+        # Parse subcommand
+        bookmark_parts = arg.split(None, 1) if arg else []
+        subcommand = bookmark_parts[0].lower() if bookmark_parts else ""
+        subargs = bookmark_parts[1].strip() if len(bookmark_parts) > 1 else ""
+
+        # List bookmarks: /bookmark or /bookmark list
+        if not subcommand or subcommand == "list":
             if not state.current_conversation.bookmarks:
                 return CommandResult(
-                    message="No bookmarks set. Usage: /bookmark <name>"
+                    message="No bookmarks set. Usage: /bookmark <name> [index]"
                 )
             lines = ["Bookmarks:"]
             for name, idx in sorted(
@@ -1579,18 +1592,104 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 lines.append(f"  {name} -> message #{idx}")
             return CommandResult(message="\n".join(lines))
 
+        # Delete bookmark: /bookmark del <name>
+        if subcommand == "del":
+            if not subargs:
+                return CommandResult(message="Usage: /bookmark del <name>")
+            name = subargs.split()[0]
+            if name not in state.current_conversation.bookmarks:
+                available = (
+                    ", ".join(sorted(state.current_conversation.bookmarks.keys()))
+                    if state.current_conversation.bookmarks
+                    else "none"
+                )
+                return CommandResult(
+                    message=f"Bookmark '{name}' not found. Available: {available}"
+                )
+            del state.current_conversation.bookmarks[name]
+
+            # Auto-save if conversation has an ID
+            if state.current_conversation.id:
+                try:
+                    save_conversation(
+                        state.conversations_root,
+                        state.current_conversation,
+                        system_prompt=state.current_conversation.system_prompt,
+                    )
+                except Exception:
+                    pass
+
+            return CommandResult(message=f"Bookmark '{name}' deleted")
+
+        # Set bookmark: /bookmark set <name> [index] or /bookmark <name> [index]
+        if subcommand == "set":
+            # Explicit set subcommand
+            if not subargs:
+                return CommandResult(message="Usage: /bookmark set <name> [index]")
+            set_parts = subargs.split(None, 1)
+            name = set_parts[0]
+            second_part = set_parts[1].strip() if len(set_parts) > 1 else None
+        else:
+            # Shorthand: /bookmark <name> [index]
+            name = subcommand
+            second_part = subargs if subargs else None
+
+        # Check if second part is an integer (index) or not
+        explicit_index = None
+        if second_part is not None:
+            if re.match(r"^-?\d+$", second_part):
+                # Looks like an integer - treat as index
+                explicit_index = int(second_part)
+            else:
+                # Not an integer - treat entire arg as the name (will fail validation)
+                name = arg
+
         # Validate bookmark name (alphanumeric, underscore, dash)
-        if not re.match(r"^[a-zA-Z0-9_-]+$", arg):
+        if not re.match(r"^[a-zA-Z0-9_-]+$", name):
             return CommandResult(
                 message="Bookmark name must contain only letters, numbers, underscores, and dashes"
             )
 
-        # Set bookmark at last message index
-        current_index = len(state.current_conversation.messages) - 1
-        if current_index < 0:
-            return CommandResult(message="No messages in conversation to bookmark")
+        # Determine target index
+        # Transient roles (not saved): status, echo
+        # System prompt is saved but typically not bookmarked (it's configuration)
+        transient_roles = ("status", "echo")
+        non_bookmarkable_roles = ("system", "status", "echo")
 
-        state.current_conversation.bookmarks[arg] = current_index
+        if explicit_index is not None:
+            # Validate index range
+            if explicit_index < 0 or explicit_index >= len(
+                state.current_conversation.messages
+            ):
+                max_idx = len(state.current_conversation.messages) - 1
+                return CommandResult(
+                    message=f"Index {explicit_index} out of range (0-{max_idx})"
+                )
+            # Warn if bookmarking a non-bookmarkable message
+            msg_role = state.current_conversation.messages[explicit_index].role
+            if msg_role in transient_roles:
+                return CommandResult(
+                    message=f"Cannot bookmark {msg_role} messages (not saved)"
+                )
+            if msg_role == "system":
+                return CommandResult(
+                    message="Cannot bookmark system prompt (use user/assistant/note messages)"
+                )
+            target_index = explicit_index
+        else:
+            # Default to last bookmarkable message (skip system/status/echo)
+            target_index = -1
+            for i in range(len(state.current_conversation.messages) - 1, -1, -1):
+                if (
+                    state.current_conversation.messages[i].role
+                    not in non_bookmarkable_roles
+                ):
+                    target_index = i
+                    break
+            if target_index < 0:
+                return CommandResult(message="No bookmarkable messages in conversation")
+
+        state.current_conversation.bookmarks[name] = target_index
 
         # Auto-save if conversation has an ID
         if state.current_conversation.id:
@@ -1604,7 +1703,7 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 pass
 
         return CommandResult(
-            message=f"Bookmark '{arg}' set at message #{current_index}"
+            message=f"Bookmark '{name}' set at message #{target_index}"
         )
 
     elif command == "goto":

@@ -1622,8 +1622,111 @@ class CommandHandlers:
         self.app.update_conversation_display(keep_highlight=True)
         logger.debug(f"After update, search_highlight is: {self.app.search_highlight}")
 
-        # Early return if no pattern - just scroll to message without positioning
+        # If no pattern, calculate position of target message in buffer
         if not pattern:
+            buffer_text = self.app.conversation_buffer.text
+            import re
+
+            # Strip ANSI codes to work with plain text
+            ansi_escape = re.compile(r"\x1b\[[0-9;]*m")
+            plain_buffer = ansi_escape.sub("", buffer_text)
+
+            logger.debug(
+                f"Goto: msg_idx={msg_idx}, total_messages={len(messages)}, "
+                f"buffer_len={len(buffer_text)}, plain_len={len(plain_buffer)}"
+            )
+
+            # Find position by counting lines for messages before target
+            # Each message adds lines based on content + newlines within content
+            # Assistant messages with thinking add extra lines (<thinking>, content, </thinking>)
+            lines_before = 0
+            for idx in range(msg_idx):
+                msg = messages[idx]
+                content = msg.content or ""
+                msg_lines = 0
+
+                if msg.role == "assistant":
+                    thinking = getattr(msg, "thinking", None)
+                    if thinking:
+                        # <thinking> line
+                        msg_lines += 1
+                        # thinking content (may be multi-line)
+                        msg_lines += 1 + thinking.count("\n")
+                        # </thinking> line
+                        msg_lines += 1
+
+                # Main message line + any newlines in content
+                msg_lines += 1 + content.count("\n")
+                lines_before += msg_lines
+                logger.debug(
+                    f"Goto: msg[{idx}] role={msg.role}, newlines={content.count(chr(10))}, "
+                    f"msg_lines={msg_lines}, cumulative_lines={lines_before}"
+                )
+
+            logger.debug(
+                f"Goto: total lines_before target msg[{msg_idx}] = {lines_before}"
+            )
+
+            # Find the position by counting newlines
+            pos = 0
+            newline_count = 0
+            while pos < len(plain_buffer) and newline_count < lines_before:
+                if plain_buffer[pos] == "\n":
+                    newline_count += 1
+                pos += 1
+
+            logger.debug(
+                f"Goto: found pos={pos} after counting {newline_count} newlines"
+            )
+
+            # Map plain text position to buffer position (accounting for ANSI codes)
+            buffer_pos = 0
+            plain_pos = 0
+            i = 0
+
+            while i < len(buffer_text):
+                if plain_pos >= pos:
+                    buffer_pos = i
+                    break
+
+                # Skip ANSI escape sequences
+                if buffer_text[i : i + 2] == "\x1b[":
+                    end_pos = buffer_text.find("m", i)
+                    if end_pos != -1:
+                        i = end_pos + 1
+                        continue
+
+                # Regular character - advance both positions
+                plain_pos += 1
+                i += 1
+            else:
+                buffer_pos = len(buffer_text)
+
+            # Set cursor position
+            final_pos = min(buffer_pos, len(buffer_text))
+            self.app.conversation_buffer.cursor_position = final_pos
+
+            # Log what text is at the cursor position
+            text_at_cursor = plain_buffer[pos : pos + 40].replace("\n", "\\n")
+            logger.debug(
+                f"Goto: Set cursor to position {final_pos} for message #{msg_idx} "
+                f"(buffer_pos={buffer_pos}, plain_pos={plain_pos}, lines_before={lines_before})"
+            )
+            logger.debug(f"Goto: Text at cursor: '{text_at_cursor}'")
+            logger.debug(f"Goto: Target message role: {messages[msg_idx].role}")
+
+            # Verify we landed on the expected message type
+            target_role = messages[msg_idx].role
+            expected_prefix = f"[{target_role}]"
+            # Status messages display as [system]
+            if target_role == "status":
+                expected_prefix = "[system]"
+            if not text_at_cursor.startswith(expected_prefix):
+                logger.warning(
+                    f"Goto: Cursor may be misaligned! Expected '{expected_prefix}' "
+                    f"but found '{text_at_cursor[:15]}...'"
+                )
+
             self.app.app.layout.focus(self.app.conversation_buffer)
             self.app.app.invalidate()
             return

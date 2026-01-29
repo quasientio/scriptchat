@@ -660,7 +660,26 @@ def save_conversation(
     if convo.branched_at:
         meta["branched_at"] = convo.branched_at
     if convo.bookmarks:
-        meta["bookmarks"] = convo.bookmarks
+        # Recalculate bookmark indices to account for transient messages being removed
+        # Build mapping: old_index -> new_index (only for persistent messages)
+        # Note: "system" (system prompt) IS saved, only "status" and "echo" are transient
+        transient_roles = ("status", "echo")
+        old_to_new = {}
+        new_idx = 0
+        for old_idx, msg in enumerate(convo.messages):
+            if msg.role not in transient_roles:
+                old_to_new[old_idx] = new_idx
+                new_idx += 1
+
+        # Remap bookmark indices, dropping any that point to transient messages
+        remapped_bookmarks = {}
+        for name, old_idx in convo.bookmarks.items():
+            if old_idx in old_to_new:
+                remapped_bookmarks[name] = old_to_new[old_idx]
+            # else: bookmark pointed to a transient message, skip it
+
+        if remapped_bookmarks:
+            meta["bookmarks"] = remapped_bookmarks
     if convo.tool_definitions:
         meta["tool_definitions"] = convo.tool_definitions
 

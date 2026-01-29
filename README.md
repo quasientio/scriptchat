@@ -282,8 +282,11 @@ All commands start with `/`:
 - `/send <message>` - Queue a message (sends immediately if the model is idle)
 - `/history [n|all]` - Show recent user messages in current conversation (persists if saved/opened; default: last 10)
 - `/search <pattern>` - Search the current conversation for text/regex matches (including `<thinking>` blocks). Shows results in a selection menu with context snippets. Select a result to jump to it with highlighting. Use `n`/`N` to navigate between results.
-- `/bookmark [name]` - Create a named bookmark at the current message position. Without args, lists all bookmarks.
-- `/goto <name|index>` - Navigate to a bookmark by name or message by index. Examples: `/goto intro`, `/goto 15`
+- `/bookmark` - Manage conversation bookmarks:
+  - `/bookmark` or `/bookmark list` - List all bookmarks
+  - `/bookmark set <name> [index]` - Create bookmark at last message or specific index
+  - `/bookmark del <name>` - Delete a bookmark
+- `/goto <name|index>` - Navigate to a bookmark by name or message by index, positioning cursor at the message. Examples: `/goto intro`, `/goto 15`
 - `/note <text>` - Add a note to the conversation (saved and visible, but not sent to model)
 - `/summarize [n|range|all] [--strategy=short|detailed]` - Generate a summary of conversation messages. Use `n` for last N messages, `range` (e.g., `1-20`), `all` for entire conversation, or no args for all. Strategy: `short` (bullet points, default) or `detailed` (narrative). Examples: `/summarize`, `/summarize 20`, `/summarize 1-20 --strategy=detailed`
 - `/undo [n]` - Remove the last user/assistant exchange(s) from the conversation. Without n, it removes 1.
