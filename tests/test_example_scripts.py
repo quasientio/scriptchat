@@ -256,6 +256,34 @@ class ExampleScriptTests(unittest.TestCase):
             self.assertIn("Using project: IncludeDemo", output)
             self.assertIn("Assertion PASSED", output)
 
+    def test_template_demo_script(self):
+        """Test template-demo.sc - demonstrates /template commands."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            # Order matters: more specific patterns first
+            state.client = MockLLMClient(
+                {
+                    r".*calculate_discount.*": "The discount function should validate that pct is between 0-100.",
+                    r".*is_valid_email.*": "The email validation is too simplistic - should check for valid format.",
+                    r".*Review the following code.*": "I'll review this code.",
+                }
+            )
+
+            script_path = Path(__file__).parent.parent / "examples" / "template-demo.sc"
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script_path), state)
+                output = buf.getvalue()
+
+            # Should complete successfully
+            self.assertEqual(exit_code, 0, f"Script failed with output:\n{output}")
+            # Verify template operations
+            self.assertIn("Template Demo", output)
+            self.assertIn("saved", output.lower())
+            self.assertIn("code-review", output)
+            self.assertIn("removed", output.lower())
+
     def test_batch_testing_script(self):
         """Test batch-testing.sc with environment variables."""
         import os

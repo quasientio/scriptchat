@@ -22,6 +22,7 @@ These examples are designed to run non-interactively via `--run` or stdin.
 |------|-------------|--------------|
 | [quickstart.sc](quickstart.sc) | Simple test to verify ScriptChat is working | /model, /assert, /echo |
 | [include-demo/](include-demo/) | Modular scripts using /include for shared setup | /include, /set, /temp |
+| [template-demo.sc](template-demo.sc) | Reusable prompt templates | /template save, /template insert, /template list, /template rm |
 | [tool-calling.sc](tool-calling.sc) | Tool calling demonstration with weather and calculator tools | /tool, /system, /assert |
 | [ci-prompt-testing.sc](ci-prompt-testing.sc) | Automated prompt regression testing | /assert, /assert-not, /temp |
 | [batch-testing.sc](batch-testing.sc) | Parameterized testing with model comparison | ${VAR}, /model, /assert, /save |

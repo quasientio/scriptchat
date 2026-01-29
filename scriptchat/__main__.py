@@ -652,12 +652,15 @@ def handle_batch_command(
         result = handle_command(line, state)
         if result.file_content:
             # template insert - print message but don't send (insert is UI-only in batch mode)
+            output = f"{result.message or 'Template content:'}\n{result.file_content}"
+            state.last_command_output = output
             print(f"[{line_num}] {result.message or 'Template content:'}")
             print(f"{result.file_content}")
             return True, None, None
         else:
             # Other template subcommands (save, list, rm)
             if result.message:
+                state.last_command_output = result.message
                 print(f"[{line_num}] {result.message}")
             return True, None, None
 
