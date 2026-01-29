@@ -199,7 +199,7 @@ COMMAND_REGISTRY = {
     "role": {
         "category": "Model & Settings",
         "usage": "/role [name]",
-        "description": "Switch to a named role (predefined system prompt). Without args, shows available roles.",
+        "description": "Switch to a named role (predefined system prompt). Without args, shows interactive selection menu.",
         "examples": ["/role", "/role dev", "/role teacher"],
     },
     "preset": {
@@ -1753,47 +1753,16 @@ def handle_command(line: str, state: AppState) -> CommandResult:
     elif command == "role":
         # Switch to a named role (predefined system prompt)
         if len(parts) < 2 or not parts[1].strip():
-            # No args - show available roles
+            # No args - show selection menu if roles available
             if not state.config.roles:
                 return CommandResult(
                     message='No roles defined in config. Add roles in config.toml:\n[roles]\ndev = "You are an expert software engineer..."\nteacher = "You are a patient teacher..."'
                 )
-            lines = ["Available roles:"]
-            for name, prompt in sorted(state.config.roles.items()):
-                # Truncate long prompts for display
-                preview = prompt.strip().replace("\n", " ")
-                if len(preview) > 60:
-                    preview = preview[:57] + "..."
-                lines.append(f"  {name}: {preview}")
-            lines.append("\nUsage: /role <name>")
-            return CommandResult(message="\n".join(lines))
+            # Delegate to UI for selection menu
+            return CommandResult(needs_ui_interaction=True, command_type="role")
 
         role_name = parts[1].strip()
-        if role_name not in state.config.roles:
-            available = ", ".join(sorted(state.config.roles.keys()))
-            return CommandResult(
-                message=f"Role '{role_name}' not found. Available roles: {available}"
-            )
-
-        # Set the system prompt to the role's prompt
-        role_prompt = state.config.roles[role_name]
-        state.current_conversation.system_prompt = role_prompt
-
-        # Update the first system message if it exists, or add one
-        found_system = False
-        for msg in state.current_conversation.messages:
-            if msg.role == "system":
-                msg.content = role_prompt
-                found_system = True
-                break
-
-        if not found_system:
-            # Add system message at the beginning
-            state.current_conversation.messages.insert(
-                0, Message(role="system", content=role_prompt)
-            )
-
-        return CommandResult(message=f"Switched to role: {role_name}")
+        return apply_role(state, role_name)
 
     elif command == "preset":
         # Apply a preset configuration
@@ -3766,6 +3735,43 @@ def set_temperature(state: AppState, temperature: float) -> CommandResult:
     temperature = max(0.0, min(2.0, temperature))
     state.current_conversation.temperature = temperature
     return CommandResult(message=f"Temperature set to {temperature:.2f}")
+
+
+def apply_role(state: AppState, role_name: str) -> CommandResult:
+    """Apply a named role (predefined system prompt) to the conversation.
+
+    Args:
+        state: Application state
+        role_name: Name of the role to apply
+
+    Returns:
+        CommandResult with success/error message
+    """
+    if role_name not in state.config.roles:
+        available = ", ".join(sorted(state.config.roles.keys()))
+        return CommandResult(
+            message=f"Role '{role_name}' not found. Available roles: {available}"
+        )
+
+    # Set the system prompt to the role's prompt
+    role_prompt = state.config.roles[role_name]
+    state.current_conversation.system_prompt = role_prompt
+
+    # Update the first system message if it exists, or add one
+    found_system = False
+    for msg in state.current_conversation.messages:
+        if msg.role == "system":
+            msg.content = role_prompt
+            found_system = True
+            break
+
+    if not found_system:
+        # Add system message at the beginning
+        state.current_conversation.messages.insert(
+            0, Message(role="system", content=role_prompt)
+        )
+
+    return CommandResult(message=f"Switched to role: {role_name}")
 
 
 def set_reasoning_level(state: AppState, level: str) -> CommandResult:

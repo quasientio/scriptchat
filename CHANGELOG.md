@@ -23,6 +23,7 @@ Types of changes:
   - `/bookmark del <name>` - Delete a bookmark
   - Bookmarks skip transient messages (status, echo) when auto-selecting last message
   - System prompt cannot be bookmarked (use user/assistant/note messages)
+- **`/role` selection menu** - Without arguments, `/role` now shows an interactive selection dialog (like `/model` and `/reason`) instead of a text list
 
 ### Fixed
 - **Bookmark indices preserved correctly after save/reload** - System messages are now correctly identified as persistent, preventing bookmark index shift when conversations are saved and reloaded

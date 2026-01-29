@@ -2232,8 +2232,8 @@ class RoleCommandTests(unittest.TestCase):
             self.assertIn("No roles defined", result.message)
             self.assertIn("config.toml", result.message)
 
-    def test_role_command_list_roles(self):
-        """Without args, /role lists available roles."""
+    def test_role_command_shows_selection_menu(self):
+        """Without args, /role triggers UI selection menu when roles exist."""
         with tempfile.TemporaryDirectory() as tmpdir:
             roles = {
                 "dev": "You are an expert software engineer.",
@@ -2261,11 +2261,9 @@ class RoleCommandTests(unittest.TestCase):
             )
 
             result = handle_command("/role", state)
-            self.assertIn("Available roles:", result.message)
-            self.assertIn("dev:", result.message)
-            self.assertIn("teacher:", result.message)
-            self.assertIn("critic:", result.message)
-            self.assertIn("Usage: /role <name>", result.message)
+            # Should return needs_ui_interaction for selection menu
+            self.assertTrue(result.needs_ui_interaction)
+            self.assertEqual(result.command_type, "role")
 
     def test_role_command_switch_to_role(self):
         """Switching to a role updates the system prompt."""
@@ -2369,36 +2367,6 @@ class RoleCommandTests(unittest.TestCase):
             result = handle_command("/role unknown", state)
             self.assertIn("not found", result.message.lower())
             self.assertIn("Available roles: dev", result.message)
-
-    def test_role_command_truncates_long_preview(self):
-        """Long role prompts are truncated in the list view."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            long_prompt = "You are " + "a" * 100  # Very long prompt
-            roles = {"dev": long_prompt}
-            cfg = make_config(Path(tmpdir), roles=roles)
-            convo = Conversation(
-                id="test",
-                provider_id="ollama",
-                model_name="llama3",
-                temperature=0.7,
-                system_prompt="default",
-                messages=[],
-                tokens_in=0,
-                tokens_out=0,
-            )
-            state = AppState(
-                config=cfg,
-                current_conversation=convo,
-                client=None,
-                conversations_root=Path(tmpdir),
-                file_registry={},
-                folder_registry={},
-            )
-
-            result = handle_command("/role", state)
-            self.assertIn("...", result.message)  # Should be truncated
-            # Verify the truncated preview is not the full length
-            self.assertLess(len(result.message), len(long_prompt) + 50)
 
     def test_include_command_not_available_in_ui(self):
         """Test that /include command returns batch-mode-only message in UI."""

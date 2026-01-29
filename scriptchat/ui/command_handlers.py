@@ -173,6 +173,8 @@ class CommandHandlers:
                 pass
             elif result.command_type == "reason":
                 self.handle_reason(args)
+            elif result.command_type == "role":
+                self.handle_role(args)
             elif result.command_type == "log-level":
                 self.handle_log_level(args)
             elif result.command_type == "search":
@@ -745,6 +747,60 @@ class CommandHandlers:
         result = set_reasoning_level(self.app.state, option.value)
         if result.message:
             self.app.add_system_message(result.message)
+
+    def handle_role(self, args: str = ""):
+        """Handle /role command with selection dialog."""
+        from ..core.commands import apply_role
+
+        if args.strip():
+            # Direct argument provided - apply role
+            result = apply_role(self.app.state, args.strip())
+            if result.message:
+                self.app.add_system_message(result.message)
+            self.app.update_conversation_display()
+            return
+
+        # No args - show selection dialog
+        roles = self.app.state.config.roles
+        if not roles:
+            self.app.add_system_message(
+                'No roles defined. Add roles in config.toml:\n[roles]\ndev = "You are an expert..."'
+            )
+            return
+
+        # Build options
+        options: list[DialogSelectOption[str]] = []
+        for name, prompt in sorted(roles.items()):
+            # Truncate long prompts for description
+            preview = prompt.strip().replace("\n", " ")
+            if len(preview) > 50:
+                preview = preview[:47] + "..."
+            options.append(
+                DialogSelectOption(
+                    value=name,
+                    title=name,
+                    description=preview,
+                )
+            )
+
+        show_select_dialog(
+            app=self.app,
+            title="Select Role",
+            options=options,
+            on_select=self._on_role_selected,
+            on_cancel=lambda: self.app.add_system_message("Role selection cancelled"),
+            skip_filter=len(options) <= 10,
+            size="small" if len(options) <= 5 else "medium",
+        )
+
+    def _on_role_selected(self, option: DialogSelectOption[str]) -> None:
+        """Handle role selection from dialog."""
+        from ..core.commands import apply_role
+
+        result = apply_role(self.app.state, option.value)
+        if result.message:
+            self.app.add_system_message(result.message)
+        self.app.update_conversation_display()
 
     def handle_log_level(self, args: str = ""):
         """Handle /log-level command with selection dialog."""

@@ -252,7 +252,7 @@ All commands start with `/`:
 - `/timeout <seconds|0|off>` - Set the request timeout in seconds, or disable with `0` or `off`
 - `/stream [on|off]` - Toggle or set streaming of assistant responses
 - `/prompt [text|clear]` - Set or clear the system prompt for this conversation (prompts if omitted)
-- `/role [name]` - Switch to a named role (predefined system prompt). Without args, shows available roles.
+- `/role [name]` - Switch to a named role (predefined system prompt). Without args, shows interactive selection menu.
 - `/preset [name]` - Apply a preset configuration (model, reasoning, timeout, stream, log_level, vars). Without args, lists available presets.
 
 **Files**
