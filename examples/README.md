@@ -21,6 +21,7 @@ These examples are designed to run non-interactively via `--run` or stdin.
 | File | Description | Key Commands |
 |------|-------------|--------------|
 | [quickstart.sc](quickstart.sc) | Simple test to verify ScriptChat is working | /model, /assert, /echo |
+| [include-demo/](include-demo/) | Modular scripts using /include for shared setup | /include, /set, /temp |
 | [tool-calling.sc](tool-calling.sc) | Tool calling demonstration with weather and calculator tools | /tool, /system, /assert |
 | [ci-prompt-testing.sc](ci-prompt-testing.sc) | Automated prompt regression testing | /assert, /assert-not, /temp |
 | [batch-testing.sc](batch-testing.sc) | Parameterized testing with model comparison | ${VAR}, /model, /assert, /save |
@@ -121,6 +122,27 @@ examples/tools/
 
 - Used by `tool-calling.sc` to demonstrate tool calling functionality
 - Tool definitions use OpenAI-style JSON schema format
+
+## Modular Scripts with `/include`
+
+Use `/include` to create reusable script components. This is useful for:
+- Shared setup (model config, variables, roles)
+- Common test assertions
+- Reusable prompt libraries
+
+See the `include-demo/` directory for a complete example:
+
+```
+include-demo/
+├── setup.sc          # Shared setup: temperature, variables
+├── main.sc           # Main script that includes setup.sc
+└── test-strings.sc   # Another script reusing the same setup
+```
+
+Run with:
+```bash
+scriptchat --run examples/include-demo/main.sc
+```
 
 ## Tips
 

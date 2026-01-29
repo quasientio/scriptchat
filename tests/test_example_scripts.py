@@ -229,6 +229,33 @@ class ExampleScriptTests(unittest.TestCase):
             self.assertIn("ScriptChat is working!", output)
             self.assertIn("Assertion PASSED", output)
 
+    def test_include_demo_main_script(self):
+        """Test include-demo/main.sc - demonstrates /include for modular scripts."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            state.client = MockLLMClient(
+                {
+                    r".*7.*8.*|.*multiply.*": "56",
+                }
+            )
+
+            script_path = (
+                Path(__file__).parent.parent / "examples" / "include-demo" / "main.sc"
+            )
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script_path), state)
+                output = buf.getvalue()
+
+            # Should complete successfully
+            self.assertEqual(exit_code, 0, f"Script failed with output:\n{output}")
+            # Verify setup.sc was included and ran
+            self.assertIn("Setup complete: IncludeDemo v1.0", output)
+            # Verify variable from setup.sc is accessible
+            self.assertIn("Using project: IncludeDemo", output)
+            self.assertIn("Assertion PASSED", output)
+
     def test_batch_testing_script(self):
         """Test batch-testing.sc with environment variables."""
         import os
