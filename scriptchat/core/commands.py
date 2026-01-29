@@ -1512,7 +1512,21 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         if not summaries:
             return CommandResult(message=f"No {label} conversations found")
 
-        lines = format_conversation_list(summaries)
+        # Build index map for consistent indexes with /open --idx
+        # When filters are applied, show canonical indexes from the base list
+        index_map = None
+        has_extra_filters = any(
+            [tag_filter, model_filter, since, before, untagged_only]
+        )
+        if has_extra_filters:
+            # Get base list (same filter_mode, no other filters) for canonical indexes
+            base_summaries = list_conversations(
+                state.conversations_root,
+                filter=filter_mode,
+            )
+            index_map = {s.dir_name: i for i, s in enumerate(base_summaries)}
+
+        lines = format_conversation_list(summaries, index_map=index_map)
         return CommandResult(message="\n".join(lines))
 
     elif command == "archive":

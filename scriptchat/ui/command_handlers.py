@@ -1958,8 +1958,18 @@ class CommandHandlers:
         )
 
 
-def format_conversation_list(summaries: list[ConversationSummary]) -> list[str]:
-    """Format conversation summaries with tags and branch hierarchy."""
+def format_conversation_list(
+    summaries: list[ConversationSummary],
+    index_map: Optional[dict[str, int]] = None,
+) -> list[str]:
+    """Format conversation summaries with tags and branch hierarchy.
+
+    Args:
+        summaries: List of conversation summaries to display.
+        index_map: Optional mapping from dir_name to canonical index.
+                   If provided, displays canonical indexes (for filtered lists).
+                   If None, uses position in summaries list.
+    """
     lines = ["Saved conversations:"]
 
     # Build parent->children map and identify root conversations
@@ -1982,6 +1992,9 @@ def format_conversation_list(summaries: list[ConversationSummary]) -> list[str]:
         summary = summaries[idx]
         result = []
 
+        # Use canonical index if provided, otherwise use list position
+        display_idx = index_map[summary.dir_name] if index_map else idx
+
         tag_str = ""
         if getattr(summary, "tags", None):
             tag_str = " tags: " + ", ".join(f"{k}={v}" for k, v in summary.tags.items())
@@ -1994,7 +2007,7 @@ def format_conversation_list(summaries: list[ConversationSummary]) -> list[str]:
         if tag_str:
             meta_parts.append(tag_str.strip())
         meta_text = " - ".join(meta_parts)
-        result.append(f"{indent}[{idx}] {summary.display_name} ({meta_text})")
+        result.append(f"{indent}[{display_idx}] {summary.display_name} ({meta_text})")
 
         # Render children (branches) indented below
         if summary.dir_name in children_map:

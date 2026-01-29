@@ -32,6 +32,7 @@ Types of changes:
 - **Bookmark indices preserved correctly after save/reload** - System messages are now correctly identified as persistent, preventing bookmark index shift when conversations are saved and reloaded
 - **`/goto` now positions cursor at bookmarked message** - Previously just focused the buffer without setting cursor position
 - **`/assert-output` now works with `/template` commands** - Template operations (save, list, insert, rm) now capture output for assertion verification in batch mode
+- **`/open --idx` now works correctly with filtered `/chats` listings** - Filtered listings (e.g., `/chats --untagged`) now display canonical indexes that match the base list, so `/open --idx N` opens the expected conversation
 
 ### Added
 - **Full JSONPath support for `/assert-json`** using the `jsonpath-ng` library

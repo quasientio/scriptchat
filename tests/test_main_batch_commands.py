@@ -470,6 +470,73 @@ class MainBatchCommandChatsFiltering(unittest.TestCase):
         self.assertIn("untagged-chat", output)
         self.assertIn("another-untagged", output)
 
+    def test_chats_filtered_shows_canonical_indexes(self):
+        """Test /chats with filters shows canonical indexes for /open --idx."""
+        import re
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            root = Path(tmpdir)
+            state = make_state(root)
+
+            # Create 3 conversations: tagged, untagged, tagged
+            # The untagged one is at index 1 in the full list
+            convo0 = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "demo"},
+            )
+            save_conversation(root, convo0, "aaa-tagged")
+
+            convo1 = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={},
+            )
+            save_conversation(root, convo1, "bbb-untagged")
+
+            convo2 = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                messages=[Message(role="user", content="test")],
+                tags={"project": "other"},
+            )
+            save_conversation(root, convo2, "ccc-tagged")
+
+            # First get the unfiltered list to see base indexes
+            handle_batch_command("/chats", state, 1)
+            full_output = buf.getvalue()
+
+            # Extract indexes from unfiltered list
+            # Find which index bbb-untagged has
+            match = re.search(r"\[(\d+)\] bbb-untagged", full_output)
+            self.assertIsNotNone(match, f"bbb-untagged not found in: {full_output}")
+            canonical_idx = int(match.group(1))
+
+            # Now get filtered list
+            buf.truncate(0)
+            buf.seek(0)
+            handle_batch_command("/chats --untagged", state, 1)
+            filtered_output = buf.getvalue()
+
+        # The filtered list should show the same canonical index
+        # Not [0] (which would be the position in the filtered list)
+        self.assertIn(f"[{canonical_idx}] bbb-untagged", filtered_output)
+        # Should NOT contain the tagged conversations
+        self.assertNotIn("aaa-tagged", filtered_output)
+        self.assertNotIn("ccc-tagged", filtered_output)
+
     def test_chats_invalid_arguments(self):
         """Test /chats with invalid arguments."""
         with (
