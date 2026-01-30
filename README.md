@@ -304,7 +304,7 @@ All commands start with `/`:
 - `/cat [--idx N] [--archived] [--all|--system|--notes|--only ROLES] [--thinking] [--format FORMAT] [--numbers] [name]` - Display all messages from a conversation after filtering by role. Similar to `/tail` but shows all messages instead of limiting to last N. Default: all user+assistant messages from current conversation. Note: `--notes` shows all notes (filter first, then display all). Specify conversation by save name (e.g., `my-chat`), `--idx` for index selection, or omit to use current. Use `--only` for specific roles (comma-separated), `--format json` for JSON output, `--numbers` to show message indices. Examples: `/cat`, `/cat my-chat --notes`, `/cat --idx 0 --format json`
 - `/log-level <level>` - Adjust logging verbosity (debug/info/warn/error/critical)
 - `/profile [--full]` - Show current settings and registered files
-- `/tokens [--breakdown]` - Show token breakdown per message, per role, and estimate cost for cloud providers. Use `--breakdown` for detailed per-message analysis.
+- `/tokens [--breakdown]` - Show token usage and cost estimate for the conversation (user messages as input, assistant as output). Use `--breakdown` for per-message analysis.
 
 **Templates**
 - `/template save <name>` - Save the last user message as a reusable template
@@ -591,6 +591,8 @@ When registering files with `/file`, ScriptChat shows the token count and contex
 Registered @README.md (14234 chars, 3548 tokens / 2.7% ctx)
 ```
 
+Token counts are saved in conversation metadata, so `/tokens` shows accurate usage even when files are missing (e.g., old conversations opened on a different machine).
+
 Token counting accuracy varies by provider:
 
 | Model/Provider | Method | Accuracy |
@@ -606,6 +608,36 @@ Approximate counts are prefixed with `~`. For exact DeepSeek tokenization, insta
 ```bash
 pip install scriptchat[deepseek]   # or: pipx inject scriptchat transformers
 ```
+
+### Pricing and Context Limits
+
+ScriptChat includes built-in data for cloud LLM providers:
+
+- **Pricing** - Cost estimates via `/tokens` (input/output per 1M tokens)
+- **Context limits** - Maximum token windows shown in status bar percentage
+
+Supported providers:
+
+- **OpenAI** (GPT-4o, GPT-5, o1/o3/o4-mini, etc.)
+- **Anthropic** (Claude 3.x, Claude 4.x, Opus 4.5)
+- **DeepSeek** (deepseek-chat, deepseek-reasoner)
+- **Google Gemini** (Gemini 2.0/2.5/3.0 Flash and Pro)
+- **Mistral** (mistral-large, codestral, pixtral)
+- **xAI** (Grok 2-4)
+- **Cohere** (Command R/R+)
+- **Fireworks AI** (hosted models with Fireworks-specific pricing)
+
+**Updating the data:** Pricing and context limits change frequently. To fetch the latest from [LiteLLM's model database](https://github.com/BerriAI/litellm):
+
+```bash
+python scripts/update_model_defaults.py
+```
+
+This updates:
+- `scriptchat/core/pricing.py` - pricing data (400+ models)
+- `scriptchat/core/model_defaults.py` - context window limits (400+ models)
+
+**Note:** Fireworks AI pricing differs from direct provider pricing. For example, DeepSeek V3 costs $0.27/$1.10 per 1M tokens direct, but $0.90/$0.90 via Fireworks.
 
 ### Conversation Storage
 

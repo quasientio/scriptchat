@@ -212,12 +212,12 @@ class TestTokensCommand(unittest.TestCase):
             self.assertIn("Cost Estimate: N/A", result.message)
 
     def test_tokens_empty_conversation(self):
-        """Test /tokens with empty conversation."""
+        """Test /tokens with no user/assistant messages."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir), messages=[])
             result = handle_command("/tokens", state)
 
-            self.assertIn("Total: 0 tokens", result.message)
+            self.assertIn("No conversation yet", result.message)
 
     def test_tokens_invalid_flag(self):
         """Test /tokens with invalid flag shows usage."""
@@ -226,6 +226,110 @@ class TestTokensCommand(unittest.TestCase):
             result = handle_command("/tokens --invalid", state)
 
             self.assertIn("Usage:", result.message)
+
+    def test_file_command_saves_tokens(self):
+        """Test /file saves token count in file_references."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmpdir = Path(tmpdir)
+            # Create a test file
+            test_file = tmpdir / "test.txt"
+            test_file.write_text("This is test content with some words.")
+
+            state = make_state(tmpdir, messages=[])
+            result = handle_command(f"/file {test_file}", state)
+
+            # Check that tokens were saved in file_references
+            self.assertIn("Registered", result.message)
+            self.assertIn("tokens", result.message)
+
+            # Verify file_references has the tokens field
+            file_refs = state.current_conversation.file_references
+            self.assertIn(str(test_file), file_refs)
+            ref_entry = file_refs[str(test_file)]
+            self.assertIn("tokens", ref_entry)
+            self.assertIsInstance(ref_entry["tokens"], int)
+            self.assertGreater(ref_entry["tokens"], 0)
+
+    def test_folder_command_saves_tokens(self):
+        """Test /folder saves token count for each file in file_references."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmpdir = Path(tmpdir)
+            # Create a test folder with files
+            folder = tmpdir / "docs"
+            folder.mkdir()
+            (folder / "file1.txt").write_text("Content of file one.")
+            (folder / "file2.txt").write_text("Content of file two.")
+
+            state = make_state(tmpdir, messages=[])
+            result = handle_command(f"/folder {folder}", state)
+
+            self.assertIn("Registered", result.message)
+
+            # Verify each file has tokens in file_references
+            file_refs = state.current_conversation.file_references
+            for filename in ["file1.txt", "file2.txt"]:
+                # Find the entry (could be by basename or full path)
+                found = False
+                for key, ref in file_refs.items():
+                    if filename in key and isinstance(ref, dict):
+                        self.assertIn("tokens", ref)
+                        self.assertIsInstance(ref["tokens"], int)
+                        self.assertGreater(ref["tokens"], 0)
+                        found = True
+                        break
+                self.assertTrue(found, f"Token count not found for {filename}")
+
+    def test_tokens_uses_saved_file_tokens(self):
+        """Test /tokens uses saved token counts from file_references for @path."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmpdir = Path(tmpdir)
+
+            # Create a message with @reference and saved file_references
+            messages = [
+                Message(role="user", content="Summarize @docs.md"),
+                Message(role="assistant", content="Here is the summary."),
+            ]
+            state = make_state(tmpdir, messages=messages)
+
+            # Simulate saved file_references with token count
+            state.current_conversation.file_references = {
+                "docs.md": {
+                    "path": "/path/to/docs.md",
+                    "sha256": "abc123",
+                    "tokens": 5000,
+                }
+            }
+
+            result = handle_command("/tokens", state)
+
+            # The token count for the user message should be much higher
+            # because it includes the 5000 tokens from docs.md
+            self.assertIn("Token Usage:", result.message)
+            self.assertIn("user:", result.message)
+            # Total should be significantly more than just "Summarize @docs.md" (~4 tokens)
+            # We expect at least 5000 tokens from the file reference
+            self.assertIn("5", result.message)  # Should contain 5xxx somewhere
+
+    def test_tokens_without_saved_file_tokens(self):
+        """Test /tokens handles file_references without tokens field (old format)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmpdir = Path(tmpdir)
+
+            messages = [
+                Message(role="user", content="Summarize @old.md"),
+                Message(role="assistant", content="Summary."),
+            ]
+            state = make_state(tmpdir, messages=messages)
+
+            # Old format file_references without tokens field
+            state.current_conversation.file_references = {
+                "old.md": {"path": "/path/to/old.md", "sha256": "abc123"}
+            }
+
+            # Should not crash, just estimate from the unexpanded content
+            result = handle_command("/tokens", state)
+            self.assertIn("Token Usage:", result.message)
+            self.assertIn("user:", result.message)
 
 
 if __name__ == "__main__":

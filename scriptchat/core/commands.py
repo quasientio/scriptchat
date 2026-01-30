@@ -447,7 +447,7 @@ COMMAND_REGISTRY = {
     "tokens": {
         "category": "Testing & Debug",
         "usage": "/tokens [--breakdown]",
-        "description": "Show token breakdown per message, per role, and estimate cost for cloud providers. Use --breakdown for detailed per-message analysis.",
+        "description": "Show token usage and cost estimate for the current conversation. Counts user messages as input tokens and assistant messages as output tokens. Use --breakdown for per-message analysis.",
         "examples": ["/tokens", "/tokens --breakdown"],
     },
     # Scripting
@@ -2208,6 +2208,15 @@ def handle_command(line: str, state: AppState) -> CommandResult:
 
         content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
 
+        # Estimate tokens for the file (needed for both display and persistence)
+        from .tokenizer import estimate_tokens
+
+        token_count, token_method = estimate_tokens(
+            content,
+            provider_id=state.current_conversation.provider_id,
+            model_name=state.current_conversation.model_name,
+        )
+
         # Register by original path token
         state.file_registry[file_path] = {
             "content": content,
@@ -2223,13 +2232,17 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             }
             alt = f" and @{basename}"
 
-        # Persist references on the conversation for future loads (with hash)
+        # Persist references on the conversation for future loads (with hash and tokens)
         if (
             not hasattr(state.current_conversation, "file_references")
             or state.current_conversation.file_references is None
         ):
             state.current_conversation.file_references = {}
-        file_ref_entry = {"path": full_path_str, "sha256": content_hash}
+        file_ref_entry = {
+            "path": full_path_str,
+            "sha256": content_hash,
+            "tokens": token_count,
+        }
         state.current_conversation.file_references[file_path] = file_ref_entry
         # Update basename entry if it points to the same file, or create if not present
         existing_basename_ref = state.current_conversation.file_references.get(basename)
@@ -2258,16 +2271,9 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         except Exception:
             pass
 
-        # Estimate tokens for the file
-        from .tokenizer import estimate_tokens
+        # Show ~ prefix for estimates and approximations
         from .model_defaults import get_default_context_limit
 
-        token_count, token_method = estimate_tokens(
-            content,
-            provider_id=state.current_conversation.provider_id,
-            model_name=state.current_conversation.model_name,
-        )
-        # Show ~ prefix for estimates and approximations
         is_approximate = token_method == "estimate" or token_method.endswith("~")
         token_prefix = "~" if is_approximate else ""
 
@@ -2400,6 +2406,15 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 # Compute hash for the file content
                 content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
 
+                # Estimate tokens for the file
+                from .tokenizer import estimate_tokens
+
+                token_count, _ = estimate_tokens(
+                    content,
+                    provider_id=state.current_conversation.provider_id,
+                    model_name=state.current_conversation.model_name,
+                )
+
                 # Register by full path
                 state.file_registry[str(fp)] = {
                     "content": content,
@@ -2413,13 +2428,17 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                         "full_path": full_path_str,
                     }
 
-                # Persist references on the conversation
+                # Persist references on the conversation (with tokens)
                 if (
                     not hasattr(state.current_conversation, "file_references")
                     or state.current_conversation.file_references is None
                 ):
                     state.current_conversation.file_references = {}
-                file_ref_entry = {"path": full_path_str, "sha256": content_hash}
+                file_ref_entry = {
+                    "path": full_path_str,
+                    "sha256": content_hash,
+                    "tokens": token_count,
+                }
                 state.current_conversation.file_references[str(fp)] = file_ref_entry
                 if basename not in state.current_conversation.file_references:
                     state.current_conversation.file_references[basename] = (
@@ -3481,13 +3500,19 @@ SUMMARY:"""
 
         convo = state.current_conversation
 
-        # Count tokens per message and per role
+        # Only count user and assistant messages (not system, note, echo, status)
+        # These are the actual conversation exchanges that cost money
         role_tokens = {}  # role -> (input_tokens, output_tokens)
         message_tokens = []  # List of (role, input_tokens, output_tokens) per message
 
+        # Pattern to match @{path} or @path file references
+        import re
+
+        file_ref_pattern = re.compile(r"@(?:\{([^}]+)\}|([a-zA-Z0-9_./-]+))")
+
         for msg in convo.messages:
-            if msg.role in ("echo", "status"):
-                continue  # Skip display-only messages
+            if msg.role not in ("user", "assistant"):
+                continue  # Only count actual conversation messages
 
             # Estimate tokens for this message
             content_tokens, _ = estimate_tokens(
@@ -3495,6 +3520,19 @@ SUMMARY:"""
                 provider_id=convo.provider_id,
                 model_name=convo.model_name,
             )
+
+            # For user messages, add tokens from @file references
+            # The stored message has @path but actual API call had expanded content
+            if msg.role == "user" and convo.file_references:
+                for match in file_ref_pattern.finditer(msg.content or ""):
+                    ref_key = match.group(1) or match.group(2)
+                    ref_entry = convo.file_references.get(ref_key)
+                    if ref_entry and isinstance(ref_entry, dict):
+                        file_tokens = ref_entry.get("tokens", 0)
+                        if file_tokens:
+                            # Add file tokens, subtract the @path placeholder tokens
+                            # (the placeholder itself is ~1-3 tokens)
+                            content_tokens += file_tokens
 
             # Also count thinking tokens if present
             thinking_tokens = 0
@@ -3505,17 +3543,13 @@ SUMMARY:"""
                     model_name=convo.model_name,
                 )
 
-            # Track by role
-            # For token accounting: user messages count as input, assistant as output
-            if msg.role in ("user", "system", "note"):
+            # Track by role: user = input, assistant = output
+            if msg.role == "user":
                 input_tok = content_tokens
                 output_tok = 0
-            elif msg.role == "assistant":
+            else:  # assistant
                 input_tok = 0
                 output_tok = content_tokens + thinking_tokens
-            else:
-                input_tok = content_tokens
-                output_tok = 0
 
             message_tokens.append((msg.role, input_tok, output_tok))
 
@@ -3524,6 +3558,12 @@ SUMMARY:"""
                 role_tokens[msg.role] = (0, 0)
             prev_in, prev_out = role_tokens[msg.role]
             role_tokens[msg.role] = (prev_in + input_tok, prev_out + output_tok)
+
+        # Check if there's an actual conversation
+        if not message_tokens:
+            return CommandResult(
+                message="No conversation yet. Send a message first to see token usage."
+            )
 
         # Calculate totals
         total_input = sum(in_tok for in_tok, _ in role_tokens.values())

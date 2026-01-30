@@ -16,6 +16,20 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+- **Unified model data updates** - `scripts/update_model_defaults.py` now uses [LiteLLM's pricing data](https://github.com/BerriAI/litellm) as the single source for both context limits and pricing. Run `python scripts/update_model_defaults.py` to refresh both `model_defaults.py` and `pricing.py`.
+- **Expanded pricing coverage** - Added pricing for 400+ models including:
+  - Latest OpenAI models (GPT-5, GPT-4.1, o3/o4-mini)
+  - All Claude 4 variants (Opus 4.5, Sonnet 4, Haiku 4.5)
+  - Mistral models (mistral-large, codestral, pixtral)
+  - xAI Grok models (grok-2, grok-3, grok-4)
+  - Cohere Command models
+  - Google Gemini 2.0/2.5/3.0 models
+  - **Fireworks AI** models (deepseek-v3, kimi-k2, gpt-oss, qwen, llama, etc.)
+- **Updated context limits** from LiteLLM's comprehensive model database
+- **`/tokens` now counts only user/assistant messages** - System prompts and notes are excluded from token counts since they don't represent actual conversation exchanges. Shows a helpful message if no conversation has started yet.
+- **`/file` and `/folder` now save token counts** - Token estimates are persisted in conversation metadata, so `/tokens` shows accurate counts even when referenced files are missing (e.g., old conversations opened on a different machine).
+
 ### Added
 - **Bookmark subcommands** for managing conversation bookmarks
   - `/bookmark` or `/bookmark list` - List all bookmarks
