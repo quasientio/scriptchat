@@ -288,7 +288,7 @@ All commands start with `/`:
   - `/bookmark del <name>` - Delete a bookmark
 - `/goto <name|index>` - Navigate to a bookmark by name or message by index, positioning cursor at the message. Examples: `/goto intro`, `/goto 15`
 - `/note <text>` - Add a note to the conversation (saved and visible, but not sent to model)
-- `/summarize [n|range|all] [--strategy=short|detailed]` - Generate a summary of conversation messages. Use `n` for last N messages, `range` (e.g., `1-20`), `all` for entire conversation, or no args for all. Strategy: `short` (bullet points, default) or `detailed` (narrative). Examples: `/summarize`, `/summarize 20`, `/summarize 1-20 --strategy=detailed`
+- `/summarize [n|range|all] [--strategy=short|detailed] [--save]` - Generate a summary of conversation messages. Use `n` for last N messages, `range` (e.g., `1-20`), `all` for entire conversation, or no args for all. Strategy: `short` (bullet points, default) or `detailed` (narrative). Use `--save` to save the summary as a note. Examples: `/summarize`, `/summarize 20`, `/summarize --save`, `/summarize 1-20 --strategy=detailed`
 - `/undo [n]` - Remove the last user/assistant exchange(s) from the conversation. Without n, it removes 1.
 - `/retry` - Drop the last assistant message and resend the previous user message
 

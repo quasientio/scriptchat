@@ -153,6 +153,167 @@ def parse_script_lines(lines: list[str]) -> list[str]:
     return parsed
 
 
+def run_summarize_batch(state: AppState, args: str, line_num: int) -> str | None:
+    """Run /summarize command synchronously in batch mode.
+
+    Returns the summary message or error message.
+    """
+    import re as regex_module
+    from scriptchat.core.conversations import Conversation
+
+    args_str = args.strip()
+    strategy = "short"
+    range_spec = "all"
+    save_as_note = False
+
+    # Parse --save flag
+    if "--save" in args_str:
+        save_as_note = True
+        args_str = args_str.replace("--save", "").strip()
+
+    # Parse --strategy flag
+    if "--strategy=" in args_str:
+        match = regex_module.search(r"--strategy=(short|detailed)", args_str)
+        if match:
+            strategy = match.group(1)
+            args_str = regex_module.sub(
+                r"\s*--strategy=(short|detailed)\s*", " ", args_str
+            ).strip()
+
+    # Parse range specification
+    if args_str:
+        args_str = args_str.strip()
+        if args_str == "all":
+            range_spec = "all"
+        elif "-" in args_str and args_str[0].isdigit():
+            range_spec = args_str
+        elif args_str.isdigit():
+            range_spec = args_str
+        else:
+            return (
+                "Usage: /summarize [n|range|all] [--strategy=short|detailed] [--save]"
+            )
+
+    # Get messages to summarize
+    messages_to_summarize = [
+        msg
+        for msg in state.current_conversation.messages
+        if msg.role in ("user", "assistant")
+    ]
+
+    if not messages_to_summarize:
+        return "No messages to summarize."
+
+    # Apply range filtering
+    if range_spec == "all":
+        selected_messages = messages_to_summarize
+    elif "-" in range_spec:
+        try:
+            start_str, end_str = range_spec.split("-", 1)
+            start_idx = int(start_str) - 1
+            end_idx = int(end_str)
+            if (
+                start_idx < 0
+                or end_idx <= start_idx
+                or end_idx > len(messages_to_summarize)
+            ):
+                return f"Invalid range. Valid: 1-{len(messages_to_summarize)}"
+            selected_messages = messages_to_summarize[start_idx:end_idx]
+        except (ValueError, IndexError):
+            return "Invalid range format. Use: N-M (e.g., 1-20)"
+    else:
+        try:
+            n = int(range_spec)
+            if n <= 0:
+                return "Number must be positive"
+            selected_messages = messages_to_summarize[-n:]
+        except ValueError:
+            return "Invalid number"
+
+    if not selected_messages:
+        return "No messages in specified range."
+
+    # Check we have a client
+    if not state.client:
+        return "No client available for summary generation."
+
+    # Build summary prompt
+    max_tokens = (
+        state.config.summarize_max_tokens_short
+        if strategy == "short"
+        else state.config.summarize_max_tokens_detailed
+    )
+
+    strategy_instructions = {
+        "short": "Provide an extremely concise summary with bullet points. Focus only on key facts, decisions, and action items. Maximum brevity.",
+        "detailed": "Provide a comprehensive narrative summary that preserves technical details, reasoning, and important context. Include specific examples and quotes where relevant.",
+    }
+
+    # Format messages for summarization
+    history_lines = []
+    for msg in selected_messages:
+        role_label = "User" if msg.role == "user" else "Assistant"
+        content = msg.content
+        if len(content) > 2000:
+            content = content[:2000] + "... [truncated]"
+        history_lines.append(f"{role_label}: {content}")
+
+    history_text = "\n\n".join(history_lines)
+    summary_prompt = f"""{strategy_instructions[strategy]}
+
+CONVERSATION TO SUMMARIZE:
+{history_text}
+
+SUMMARY:"""
+
+    try:
+        # Create temporary conversation for summary request
+        summary_convo = Conversation(
+            id=None,
+            provider_id=state.current_conversation.provider_id,
+            model_name=state.current_conversation.model_name,
+            temperature=0.3,
+            messages=[],
+            system_prompt="You are a helpful assistant that generates concise, accurate summaries.",
+        )
+
+        client = state.client
+
+        # Set custom max_tokens
+        original_max_tokens = None
+        if hasattr(client, "max_tokens"):
+            original_max_tokens = client.max_tokens
+            client.max_tokens = max_tokens
+
+        summary_text = client.chat(summary_convo, summary_prompt, streaming=False)  # type: ignore[attr-defined]
+
+        # Restore original max_tokens
+        if original_max_tokens is not None:
+            client.max_tokens = original_max_tokens  # type: ignore[attr-defined]
+
+        # Save as note if requested
+        if save_as_note:
+            from scriptchat.core.conversations import Message
+
+            note_content = f"[Summary - {strategy}]\n{summary_text}"
+            state.current_conversation.messages.append(
+                Message(role="note", content=note_content)
+            )
+
+        # Return the summary
+        msg_count = len(selected_messages)
+        result_msg = (
+            f"[SUMMARY - {strategy} strategy, {msg_count} messages]\n\n{summary_text}"
+        )
+        if save_as_note:
+            result_msg += "\n\nSummary saved as note."
+        return result_msg
+
+    except Exception as e:
+        logger.error(f"Error generating summary: {e}")
+        return f"Error generating summary: {e}"
+
+
 def handle_batch_command(
     line: str, state: AppState, line_num: int, continue_on_error: bool = False
 ) -> tuple[bool, str | None, int | None]:
@@ -671,6 +832,14 @@ def handle_batch_command(
             print(f"[{line_num}] {result.message}")
         return True, None, None
 
+    if command == "summarize":
+        # Run summarize synchronously in batch mode
+        summary_result = run_summarize_batch(state, args, line_num)
+        if summary_result:
+            state.last_command_output = summary_result
+            print(f"[{line_num}] {summary_result}")
+        return True, None, None
+
     if command in (
         "retry",
         "tag",
@@ -686,7 +855,6 @@ def handle_batch_command(
         "bookmark",
         "goto",
         "append",
-        "summarize",
         "tokens",
         "usage",
         "help",

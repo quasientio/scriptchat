@@ -29,6 +29,7 @@ Types of changes:
 - **Updated context limits** from LiteLLM's comprehensive model database
 - **`/tokens` now counts only user/assistant messages** - System prompts and notes are excluded from token counts since they don't represent actual conversation exchanges. Shows a helpful message if no conversation has started yet.
 - **`/file` and `/folder` now save token counts** - Token estimates are persisted in conversation metadata, so `/tokens` shows accurate counts even when referenced files are missing (e.g., old conversations opened on a different machine).
+- **`/summarize` no longer blocks the UI** - In TUI mode, the command now runs asynchronously with a thinking animation, keeping the interface responsive during summary generation.
 
 ### Added
 - **Bookmark subcommands** for managing conversation bookmarks
@@ -38,6 +39,7 @@ Types of changes:
   - Bookmarks skip transient messages (status, echo) when auto-selecting last message
   - System prompt cannot be bookmarked (use user/assistant/note messages)
 - **`/role` selection menu** - Without arguments, `/role` now shows an interactive selection dialog (like `/model` and `/reason`) instead of a text list
+- **`/summarize --save` flag** - Optionally save the generated summary as a note in the conversation for future reference
 - **New example scripts**:
   - `examples/template-demo.sc` - Demonstrates `/template` commands for saving and reusing prompt patterns
   - `examples/include-demo/` - Shows modular script organization with `/include` for shared setup

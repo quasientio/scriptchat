@@ -16,6 +16,7 @@
 
 import logging
 import re
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
@@ -181,6 +182,8 @@ class CommandHandlers:
                 self.handle_search(args)
             elif result.command_type == "goto":
                 self.handle_goto(args)
+            elif result.command_type == "summarize":
+                self.handle_summarize(args)
 
     def handle_model(self, args: str = ""):
         # If name provided directly, apply it (for scripting)
@@ -1956,6 +1959,197 @@ class CommandHandlers:
         logger.debug(
             f"Focused conversation buffer, cursor should be visible at position {final_pos}"
         )
+
+    def handle_summarize(self, args: str):
+        """Handle /summarize command with async processing."""
+        from ..core.conversations import Conversation, Message
+
+        args_str = args.strip()
+        strategy = "short"  # default
+        range_spec = "all"  # default
+        save_as_note = False
+
+        # Parse --save flag
+        if "--save" in args_str:
+            save_as_note = True
+            args_str = args_str.replace("--save", "").strip()
+
+        # Parse --strategy flag
+        if "--strategy=" in args_str:
+            match = re.search(r"--strategy=(short|detailed)", args_str)
+            if match:
+                strategy = match.group(1)
+                args_str = re.sub(
+                    r"\s*--strategy=(short|detailed)\s*", " ", args_str
+                ).strip()
+
+        # Parse range specification
+        if args_str:
+            args_str = args_str.strip()
+            if args_str == "all":
+                range_spec = "all"
+            elif "-" in args_str and args_str[0].isdigit():
+                range_spec = args_str
+            elif args_str.isdigit():
+                range_spec = args_str
+            else:
+                self.app.add_system_message(
+                    "Usage: /summarize [n|range|all] [--strategy=short|detailed] [--save]"
+                )
+                return
+
+        # Get messages to summarize
+        messages_to_summarize = [
+            msg
+            for msg in self.app.state.current_conversation.messages
+            if msg.role in ("user", "assistant")
+        ]
+
+        if not messages_to_summarize:
+            self.app.add_system_message("No messages to summarize.")
+            return
+
+        # Apply range filtering
+        if range_spec == "all":
+            selected_messages = messages_to_summarize
+        elif "-" in range_spec:
+            try:
+                start_str, end_str = range_spec.split("-", 1)
+                start_idx = int(start_str) - 1
+                end_idx = int(end_str)
+                if (
+                    start_idx < 0
+                    or end_idx <= start_idx
+                    or end_idx > len(messages_to_summarize)
+                ):
+                    self.app.add_system_message(
+                        f"Invalid range. Valid: 1-{len(messages_to_summarize)}"
+                    )
+                    return
+                selected_messages = messages_to_summarize[start_idx:end_idx]
+            except (ValueError, IndexError):
+                self.app.add_system_message(
+                    "Invalid range format. Use: N-M (e.g., 1-20)"
+                )
+                return
+        else:
+            try:
+                n = int(range_spec)
+                if n <= 0:
+                    self.app.add_system_message("Number must be positive")
+                    return
+                selected_messages = messages_to_summarize[-n:]
+            except ValueError:
+                self.app.add_system_message("Invalid number")
+                return
+
+        if not selected_messages:
+            self.app.add_system_message("No messages in specified range.")
+            return
+
+        # Check we have a client
+        if not self.app.state.client:
+            self.app.add_system_message("No client available for summary generation.")
+            return
+
+        # Build summary prompt
+        max_tokens = (
+            self.app.state.config.summarize_max_tokens_short
+            if strategy == "short"
+            else self.app.state.config.summarize_max_tokens_detailed
+        )
+
+        strategy_instructions = {
+            "short": "Provide an extremely concise summary with bullet points. Focus only on key facts, decisions, and action items. Maximum brevity.",
+            "detailed": "Provide a comprehensive narrative summary that preserves technical details, reasoning, and important context. Include specific examples and quotes where relevant.",
+        }
+
+        # Format messages for summarization
+        history_lines = []
+        for msg in selected_messages:
+            role_label = "User" if msg.role == "user" else "Assistant"
+            content = msg.content
+            if len(content) > 2000:
+                content = content[:2000] + "... [truncated]"
+            history_lines.append(f"{role_label}: {content}")
+
+        history_text = "\n\n".join(history_lines)
+        summary_prompt = f"""{strategy_instructions[strategy]}
+
+CONVERSATION TO SUMMARIZE:
+{history_text}
+
+SUMMARY:"""
+
+        msg_count = len(selected_messages)
+
+        # Start thinking animation
+        self.app.thinking = True
+        self.app.thinking_dots = 0
+
+        def animate_thinking():
+            import time
+
+            while self.app.thinking:
+                self.app.thinking_dots += 1
+                self.app.app.invalidate()
+                time.sleep(0.5)
+
+        threading.Thread(target=animate_thinking, daemon=True).start()
+
+        def generate_summary():
+            try:
+                # Create temporary conversation for summary request
+                summary_convo = Conversation(
+                    id=None,
+                    provider_id=self.app.state.current_conversation.provider_id,
+                    model_name=self.app.state.current_conversation.model_name,
+                    temperature=0.3,
+                    messages=[],
+                    system_prompt="You are a helpful assistant that generates concise, accurate summaries.",
+                )
+
+                client = self.app.state.client
+
+                # Set custom max_tokens
+                original_max_tokens = None
+                if hasattr(client, "max_tokens"):
+                    original_max_tokens = client.max_tokens
+                    client.max_tokens = max_tokens
+
+                summary_text = client.chat(
+                    summary_convo, summary_prompt, streaming=False
+                )
+
+                # Restore original max_tokens
+                if original_max_tokens is not None:
+                    client.max_tokens = original_max_tokens  # type: ignore[attr-defined]
+
+                # Stop thinking animation
+                self.app.thinking = False
+
+                # Display the summary
+                result_msg = f"[SUMMARY - {strategy} strategy, {msg_count} messages]\n\n{summary_text}"
+                self.app.add_system_message(result_msg)
+
+                # Save as note if requested
+                if save_as_note:
+                    note_content = f"[Summary - {strategy}]\n{summary_text}"
+                    self.app.state.current_conversation.messages.append(
+                        Message(role="note", content=note_content)
+                    )
+                    self.app.add_system_message("Summary saved as note.")
+                    self.app.update_conversation_display()
+
+                self.app.app.invalidate()
+
+            except Exception as e:
+                self.app.thinking = False
+                logger.error(f"Error generating summary: {e}")
+                self.app.add_system_message(f"Error generating summary: {e}")
+                self.app.app.invalidate()
+
+        threading.Thread(target=generate_summary, daemon=True).start()
 
 
 def format_conversation_list(

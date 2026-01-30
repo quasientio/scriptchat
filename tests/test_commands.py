@@ -1322,176 +1322,21 @@ class CommandTests(unittest.TestCase):
             result = handle_command("/summarize", state)
             self.assertIn("No messages to summarize", result.message)
 
-    def test_summarize_command_all_default(self):
-        """Test /summarize with default parameters (all messages, short strategy)."""
+    def test_summarize_command_returns_ui_interaction(self):
+        """Test /summarize returns needs_ui_interaction when messages exist."""
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_state(Path(tmpdir))
 
             # Add some messages
             state.current_conversation.messages = [
-                Message(role="system", content="You are helpful"),
                 Message(role="user", content="What is Python?"),
                 Message(role="assistant", content="Python is a programming language."),
-                Message(role="user", content="What about JavaScript?"),
-                Message(
-                    role="assistant",
-                    content="JavaScript is also a programming language.",
-                ),
             ]
-
-            # Mock client that returns a summary
-            class MockClient:
-                def chat(self, convo, message, streaming=False):
-                    return "Summary: Discussion about Python and JavaScript"
-
-            state.client = MockClient()
 
             result = handle_command("/summarize", state)
-            self.assertIn("SUMMARY", result.message)
-            self.assertIn("short strategy", result.message)
-            self.assertIn("4 messages", result.message)
-            self.assertIn("Discussion about Python and JavaScript", result.message)
-
-    def test_summarize_command_with_strategy(self):
-        """Test /summarize with strategy parameter."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_state(Path(tmpdir))
-
-            state.current_conversation.messages = [
-                Message(role="user", content="Hello"),
-                Message(role="assistant", content="Hi there!"),
-            ]
-
-            class MockClient:
-                def chat(self, convo, message, streaming=False):
-                    return "Detailed summary of the greeting exchange"
-
-            state.client = MockClient()
-
-            result = handle_command("/summarize --strategy=detailed", state)
-            self.assertIn("detailed strategy", result.message)
-            self.assertIn("Detailed summary", result.message)
-
-    def test_summarize_command_last_n(self):
-        """Test /summarize with last N messages."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_state(Path(tmpdir))
-
-            state.current_conversation.messages = [
-                Message(role="user", content="Message 1"),
-                Message(role="assistant", content="Response 1"),
-                Message(role="user", content="Message 2"),
-                Message(role="assistant", content="Response 2"),
-                Message(role="user", content="Message 3"),
-                Message(role="assistant", content="Response 3"),
-            ]
-
-            class MockClient:
-                def chat(self, convo, message, streaming=False):
-                    # Verify that only last 2 messages are in the prompt
-                    if "Message 3" in message and "Response 3" in message:
-                        if "Message 1" not in message:
-                            return "Summary of last exchange"
-                    return "Wrong messages"
-
-            state.client = MockClient()
-
-            result = handle_command("/summarize 2", state)
-            self.assertIn("2 messages", result.message)
-            self.assertIn("Summary of last exchange", result.message)
-
-    def test_summarize_command_range(self):
-        """Test /summarize with message range."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_state(Path(tmpdir))
-
-            state.current_conversation.messages = [
-                Message(role="user", content="Message 1"),
-                Message(role="assistant", content="Response 1"),
-                Message(role="user", content="Message 2"),
-                Message(role="assistant", content="Response 2"),
-                Message(role="user", content="Message 3"),
-                Message(role="assistant", content="Response 3"),
-            ]
-
-            class MockClient:
-                def chat(self, convo, message, streaming=False):
-                    # Should get messages 1-2 (first 4 messages: 2 user + 2 assistant)
-                    if "Message 1" in message and "Message 2" in message:
-                        if "Message 3" not in message:
-                            return "Summary of first two exchanges"
-                    return "Wrong range"
-
-            state.client = MockClient()
-
-            # Range 1-4 means first 4 messages (2 exchanges)
-            result = handle_command("/summarize 1-4", state)
-            self.assertIn("4 messages", result.message)
-            self.assertIn("Summary of first two exchanges", result.message)
-
-    def test_summarize_command_invalid_range(self):
-        """Test /summarize with invalid range."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_state(Path(tmpdir))
-
-            state.current_conversation.messages = [
-                Message(role="user", content="Message 1"),
-                Message(role="assistant", content="Response 1"),
-            ]
-
-            # Invalid range: out of bounds
-            result = handle_command("/summarize 1-100", state)
-            self.assertIn("Invalid range", result.message)
-
-            # Invalid range: start > end
-            result2 = handle_command("/summarize 5-2", state)
-            self.assertIn("Invalid range", result2.message)
-
-    def test_summarize_command_excludes_system_messages(self):
-        """Test that /summarize excludes system, note, and status messages."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_state(Path(tmpdir))
-
-            state.current_conversation.messages = [
-                Message(role="system", content="System prompt"),
-                Message(role="user", content="User message"),
-                Message(role="assistant", content="Assistant response"),
-                Message(role="note", content="User note"),
-                Message(role="status", content="Status message"),
-            ]
-
-            class MockClient:
-                def chat(self, convo, message, streaming=False):
-                    # Should only see user and assistant messages
-                    if (
-                        "System prompt" in message
-                        or "User note" in message
-                        or "Status message" in message
-                    ):
-                        return "ERROR: Included non-conversation messages"
-                    return "Summary of conversation only"
-
-            state.client = MockClient()
-
-            result = handle_command("/summarize", state)
-            # Should only count user and assistant messages (2 messages)
-            self.assertIn("2 messages", result.message)
-            self.assertIn("Summary of conversation only", result.message)
-
-    def test_summarize_command_no_client(self):
-        """Test /summarize when no client is available."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            state = make_state(Path(tmpdir))
-
-            state.current_conversation.messages = [
-                Message(role="user", content="Hello"),
-                Message(role="assistant", content="Hi"),
-            ]
-
-            state.client = None
-
-            result = handle_command("/summarize", state)
-            self.assertIn("No client available", result.message)
+            # Should delegate to UI handler for async processing
+            self.assertTrue(result.needs_ui_interaction)
+            self.assertEqual(result.command_type, "summarize")
 
 
 class HelpCommandTests(unittest.TestCase):

@@ -805,5 +805,171 @@ class NewlyAddedBatchCommands(unittest.TestCase):
             self.assertTrue(len(output) > 0)
 
 
+class SummarizeBatchTests(unittest.TestCase):
+    """Tests for /summarize command in batch mode."""
+
+    def test_summarize_batch_no_messages(self):
+        """Test /summarize in batch mode with no messages."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+            handle_batch_command("/summarize", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("No messages to summarize", output)
+
+    def test_summarize_batch_all_default(self):
+        """Test /summarize in batch mode with default parameters."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+
+            state.current_conversation.messages = [
+                Message(role="system", content="You are helpful"),
+                Message(role="user", content="What is Python?"),
+                Message(role="assistant", content="Python is a programming language."),
+            ]
+
+            class MockClient:
+                def chat(self, convo, message, streaming=False):
+                    return "Summary of Python discussion"
+
+            state.client = MockClient()
+            handle_batch_command("/summarize", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("SUMMARY", output)
+        self.assertIn("short strategy", output)
+        self.assertIn("2 messages", output)
+        self.assertIn("Summary of Python discussion", output)
+
+    def test_summarize_batch_with_strategy(self):
+        """Test /summarize in batch mode with strategy parameter."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+
+            state.current_conversation.messages = [
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi there!"),
+            ]
+
+            class MockClient:
+                def chat(self, convo, message, streaming=False):
+                    return "Detailed summary"
+
+            state.client = MockClient()
+            handle_batch_command("/summarize --strategy=detailed", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("detailed strategy", output)
+
+    def test_summarize_batch_last_n(self):
+        """Test /summarize in batch mode with last N messages."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+
+            state.current_conversation.messages = [
+                Message(role="user", content="Message 1"),
+                Message(role="assistant", content="Response 1"),
+                Message(role="user", content="Message 2"),
+                Message(role="assistant", content="Response 2"),
+            ]
+
+            class MockClient:
+                def chat(self, convo, message, streaming=False):
+                    if "Message 2" in message and "Message 1" not in message:
+                        return "Last message summary"
+                    return "Wrong"
+
+            state.client = MockClient()
+            handle_batch_command("/summarize 2", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("2 messages", output)
+        self.assertIn("Last message summary", output)
+
+    def test_summarize_batch_invalid_range(self):
+        """Test /summarize in batch mode with invalid range."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+
+            state.current_conversation.messages = [
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi"),
+            ]
+
+            handle_batch_command("/summarize 1-100", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("Invalid range", output)
+
+    def test_summarize_batch_no_client(self):
+        """Test /summarize in batch mode with no client."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+            state.client = None
+
+            state.current_conversation.messages = [
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi"),
+            ]
+
+            handle_batch_command("/summarize", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("No client available", output)
+
+    def test_summarize_batch_save_flag(self):
+        """Test /summarize --save in batch mode saves as note."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+
+            state.current_conversation.messages = [
+                Message(role="user", content="Hello"),
+                Message(role="assistant", content="Hi there!"),
+            ]
+
+            class MockClient:
+                def chat(self, convo, message, streaming=False):
+                    return "Summary text"
+
+            state.client = MockClient()
+            handle_batch_command("/summarize --save", state, 1)
+            output = buf.getvalue()
+
+        self.assertIn("saved as note", output)
+
+        # Check note was added
+        notes = [m for m in state.current_conversation.messages if m.role == "note"]
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Summary text", notes[0].content)
+
+
 if __name__ == "__main__":
     unittest.main()
