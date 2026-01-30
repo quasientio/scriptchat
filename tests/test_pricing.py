@@ -151,10 +151,8 @@ class TestPricing(unittest.TestCase):
             self.assertGreaterEqual(
                 output_price, 0, f"{model_name} has invalid output price"
             )
-            # Output price should generally be higher than or equal to input price
-            self.assertGreaterEqual(
-                output_price, input_price, f"{model_name} has output < input price"
-            )
+            # Note: output price is usually >= input price, but some models
+            # (e.g., command-r7b) have lower output costs, so we don't assert this
 
 
 if __name__ == "__main__":
