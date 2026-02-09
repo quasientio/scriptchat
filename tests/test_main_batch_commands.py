@@ -219,6 +219,38 @@ class MainBatchCommandBranches(unittest.TestCase):
             self.assertTrue(cont)
             self.assertEqual(msg, "hi again")
 
+    def test_retry_unanswered_user_message(self):
+        """Test /retry when last message is a user message (e.g., after timeout)."""
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            io.StringIO() as buf,
+            redirect_stdout(buf),
+        ):
+            state = make_state(Path(tmpdir))
+            # Simulate: user sent message, got response, sent another, but it timed out
+            state.current_conversation.messages.append(
+                type("M", (), {"role": "user", "content": "first question"})()
+            )
+            state.current_conversation.messages.append(
+                type("M", (), {"role": "assistant", "content": "first answer"})()
+            )
+            state.current_conversation.messages.append(
+                type("M", (), {"role": "user", "content": "unanswered question"})()
+            )
+            # Retry should resend the unanswered message, not the first one
+            cont, msg, _ = handle_batch_command("/retry", state, 1)
+            self.assertTrue(cont)
+            self.assertEqual(msg, "unanswered question")
+            # The unanswered message should be removed
+            self.assertEqual(len(state.current_conversation.messages), 2)
+            # First exchange should still be there
+            self.assertEqual(
+                state.current_conversation.messages[0].content, "first question"
+            )
+            self.assertEqual(
+                state.current_conversation.messages[1].content, "first answer"
+            )
+
     def test_tag_command_batch(self):
         with (
             tempfile.TemporaryDirectory() as tmpdir,

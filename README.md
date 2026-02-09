@@ -1,7 +1,7 @@
 # ScriptChat
 
 A terminal-based, scriptable chat client for interacting with local LLMs (via Ollama)
-and remote LLMs via OpenAI-compatible providers (OpenAI, DeepSeek...) and Anthropic Claude.
+and remote LLMs via OpenAI-compatible providers (OpenAI, DeepSeek...), Anthropic Claude, and Google Gemini.
 
 ## Why ScriptChat?
 
@@ -9,7 +9,7 @@ ScriptChat fills the gap between writing code against LLM APIs and using GUI cha
 
 - **Scriptable**: Write `.sc` scripts with variables and assertions. Pipe into shell workflows. Run prompt regression tests in CI.
 - **Branchable**: Save a conversation, branch it, try different approaches, compare results.
-- **Multi-provider**: Same workflow across Ollama, OpenAI, Anthropic. Switch models mid-conversation.
+- **Multi-provider**: Same workflow across Ollama, OpenAI, Anthropic, Gemini. Switch models mid-conversation.
 - **File-based**: Conversations are directories of text files. Inspect, edit, or version control them.
 
 For developers and power users who want their LLM interactions to be reproducible, scriptable, and under their control.
@@ -156,7 +156,7 @@ models = [
 ]
 ```
 
-**API Keys:** Set `api_key` in config or use environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, etc.).
+**API Keys:** Set `api_key` in config or use environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, etc.).
 
 Minimal example:
 ```toml
@@ -246,7 +246,7 @@ All commands start with `/`:
 - `/model [provider/name|alias]` - Switch model. Without args, shows interactive selection menu. With args, switches directly (e.g., `/model ollama/llama3` or `/model dsv3` if alias configured).
 - `/models` - List all configured models by provider (shows aliases, context, reasoning levels)
 - `/temp` - Change the temperature setting
-- `/reason [level]` - Set reasoning level (`low`, `medium`, `high`, `max`). Without args, shows interactive selection menu. For Anthropic Claude, these map to thinking budgets (4K, 16K, 32K, 55K tokens).
+- `/reason [level]` - Set reasoning level (`low`, `medium`, `high`, `max`). Without args, shows interactive selection menu. For Anthropic Claude, these map to thinking budgets (4K, 16K, 32K, 55K tokens). For Gemini 2.5 models, these map to thinking budgets (4K, 16K, 32K, 64K tokens).
 - `/thinking [tokens]` - Set exact thinking budget in tokens for Anthropic Claude (1024-128000). Use `/thinking off` to disable. Overrides `/reason` presets.
 - `/think-history [on|off]` - Toggle whether thinking content is included in conversation history sent to API. Without args, shows current status. Default is `off` (thinking displayed but not sent back).
 - `/timeout <seconds|0|off>` - Set the request timeout in seconds, or disable with `0` or `off`
@@ -290,7 +290,7 @@ All commands start with `/`:
 - `/note <text>` - Add a note to the conversation (saved and visible, but not sent to model)
 - `/summarize [n|range|all] [--strategy=short|detailed] [--save]` - Generate a summary of conversation messages. Use `n` for last N messages, `range` (e.g., `1-20`), `all` for entire conversation, or no args for all. Strategy: `short` (bullet points, default) or `detailed` (narrative). Use `--save` to save the summary as a note. Examples: `/summarize`, `/summarize 20`, `/summarize --save`, `/summarize 1-20 --strategy=detailed`
 - `/undo [n]` - Remove the last user/assistant exchange(s) from the conversation. Without n, it removes 1.
-- `/retry` - Drop the last assistant message and resend the previous user message
+- `/retry` - Resend the last user message. If unanswered (e.g., after timeout), resends it directly. Otherwise removes the last response and retries.
 
 **Testing & Debug**
 - `/assert <pattern>`, `/assert-not <pattern>` - Assert the last response contains (or doesn't contain) a text/regex pattern. Case-insensitive. Exits with error in batch mode if assertion fails.
@@ -426,7 +426,7 @@ Runtime aliases are not persisted and only exist for the current session. They t
 
 ### Thinking/Reasoning Models
 
-ScriptChat supports thinking/reasoning models like Kimi, DeepSeek R1, and Claude with extended thinking. The thinking content is:
+ScriptChat supports thinking/reasoning models like Kimi, DeepSeek R1, Claude with extended thinking, and Gemini 2.5 with thinking. The thinking content is:
 
 - **Displayed** in the UI with `<thinking>` tags (in gray)
 - **Saved** to conversation files (`NNNN_llm_thinking.txt`)
@@ -492,7 +492,7 @@ Examples:
 
 ### Tool Calling
 
-ScriptChat supports tool calling across all supported providers (Anthropic, OpenAI, Ollama, DeepSeek, etc.). Tools are defined per conversation and automatically included in API requests when enabled.
+ScriptChat supports tool calling across all supported providers (Anthropic, OpenAI, Gemini, Ollama, DeepSeek, etc.). Tools are defined per conversation and automatically included in API requests when enabled.
 
 **Note:** The model will request tool calls in its response, but ScriptChat does not automatically execute them or send results back.
 
@@ -581,6 +581,7 @@ ScriptChat automatically converts your tool definitions to each provider's forma
 
 - **Anthropic**: `parameters` → `input_schema`
 - **OpenAI/DeepSeek/Kimi**: Wrapped in `{"type": "function", "function": {...}}`
+- **Gemini**: `parameters` wrapped in `functionDeclarations`
 - **Ollama**: Same as OpenAI format
 
 ### Token Estimation

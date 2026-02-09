@@ -327,7 +327,7 @@ COMMAND_REGISTRY = {
     "retry": {
         "category": "Messaging",
         "usage": "/retry",
-        "description": "Remove last response and re-send the user message.",
+        "description": "Re-send the last user message. If unanswered (e.g., after timeout), resends it. Otherwise removes the last response and retries.",
         "examples": ["/retry"],
     },
     "summarize": {
@@ -4019,7 +4019,22 @@ def undo_last_exchanges(convo: Conversation, count: int) -> int:
 
 
 def retry_last_user_message(convo: Conversation) -> tuple[Optional[str], str]:
-    """Drop the last assistant message and preceding user message, return user content to resend."""
+    """Drop the last assistant message and preceding user message, return user content to resend.
+
+    If the last message is a user message (unanswered, e.g., after a timeout),
+    just resend that message without looking for an assistant response.
+    """
+    if not convo.messages:
+        return None, "No messages to retry."
+
+    # Check if the last message is an unanswered user message
+    last_msg = convo.messages[-1]
+    if last_msg.role == "user":
+        # Unanswered user message - just resend it
+        content = last_msg.content
+        convo.messages.pop()
+        return content, "Resending unanswered message."
+
     # Find last assistant index
     last_assistant = None
     for i in range(len(convo.messages) - 1, -1, -1):

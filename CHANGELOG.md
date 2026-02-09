@@ -18,6 +18,7 @@ Types of changes:
 
 ### Changed
 - **`--continue-on-error` now covers chat errors** - In batch mode, timeouts and other chat errors no longer stop the script immediately. With `--continue-on-error`, the script continues to the next line, allowing `/save` or `/export` to run and preserve the conversation. Exit code is still 1 if any errors occurred.
+- **`/retry` handles unanswered messages** - When the last message is a user message with no response (e.g., after a timeout), `/retry` now resends that message instead of looking for a previous assistant response to regenerate.
 - **Unified model data updates** - `scripts/update_model_defaults.py` now uses [LiteLLM's pricing data](https://github.com/BerriAI/litellm) as the single source for both context limits and pricing. Run `python scripts/update_model_defaults.py` to refresh both `model_defaults.py` and `pricing.py`.
 - **Expanded pricing coverage** - Added pricing for 400+ models including:
   - Latest OpenAI models (GPT-5, GPT-4.1, o3/o4-mini)
