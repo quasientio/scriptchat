@@ -457,6 +457,91 @@ class ExampleScriptTests(unittest.TestCase):
             self.assertIn("matched", output)
             self.assertIn("Assertion PASSED", output)
 
+    def test_continue_on_error_script(self):
+        """Test continue-on-error.sc - demonstrates error recovery."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            state = make_state(root)
+            state.client = MockLLMClient()
+
+            script_path = (
+                Path(__file__).parent.parent / "examples" / "continue-on-error.sc"
+            )
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script_path), state)
+                output = buf.getvalue()
+
+            # Should complete successfully with mock client
+            self.assertEqual(exit_code, 0, f"Script failed with output:\n{output}")
+            self.assertIn("Continue on Error Demo", output)
+            self.assertIn("Response received and verified", output)
+            self.assertIn("Script completed successfully", output)
+
+    def test_continue_on_error_with_failing_client(self):
+        """Test that --continue-on-error allows script to continue after chat errors."""
+
+        class FailingThenSucceedingClient:
+            """Client that fails on first call, succeeds on second."""
+
+            def __init__(self):
+                self.call_count = 0
+
+            def chat(
+                self,
+                convo,
+                new_user_message: str,
+                streaming: bool = False,
+                on_chunk=None,
+                expanded_history=None,
+            ):
+                self.call_count += 1
+                if self.call_count == 1:
+                    raise TimeoutError("Request timed out after 30 seconds")
+                convo.messages.append(Message(role="assistant", content="4"))
+                return "4"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+
+            # Create a simple test script
+            script = root / "error_recovery.sc"
+            script.write_text(
+                "/echo Starting test\n"
+                "First message\n"
+                "Second message\n"
+                "/assert 4\n"
+                "/echo Test complete\n",
+                encoding="utf-8",
+            )
+
+            # Test WITHOUT continue_on_error - should fail immediately
+            state = make_state(root)
+            client = FailingThenSucceedingClient()
+            state.client = client
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script), state, continue_on_error=False)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 1)
+            self.assertEqual(client.call_count, 1)  # Only first call made
+            self.assertNotIn("Test complete", output)  # Never reached
+
+            # Test WITH continue_on_error - should continue after failure
+            state = make_state(root)
+            client = FailingThenSucceedingClient()
+            state.client = client
+
+            with io.StringIO() as buf, redirect_stdout(buf):
+                exit_code = run_batch(str(script), state, continue_on_error=True)
+                output = buf.getvalue()
+
+            self.assertEqual(exit_code, 1)  # Still fails overall
+            self.assertEqual(client.call_count, 2)  # Both messages attempted
+            self.assertIn("Test complete", output)  # Echo ran after error
+            self.assertIn("Assertion PASSED", output)  # Second message worked
+
 
 if __name__ == "__main__":
     unittest.main()

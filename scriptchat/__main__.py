@@ -988,9 +988,12 @@ def run_batch_lines(
                 print(f"[Assistant]: {response}\n")
 
             except Exception as e:
-                print(f"Error getting response: {e}", file=sys.stderr)
+                print(f"[{i}] Error getting response: {e}", file=sys.stderr)
                 logger.exception(f"Error during chat: {e}")
-                return 1
+                if not continue_on_error:
+                    return 1
+                pass_failures += 1
+                continue
 
         if exit_code:
             # Assert failed but continue_on_error allowed
@@ -1219,7 +1222,7 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
     parser.add_argument(
         "--continue-on-error",
         action="store_true",
-        help="In batch mode, continue running after assertion failures (exit code 1 if any fail)",
+        help="In batch mode, continue running after failures (assertions, timeouts, errors). Exit code 1 if any fail.",
     )
     parser.add_argument(
         "--init",

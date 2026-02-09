@@ -266,6 +266,57 @@ class MainBatchTests(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("FAILED", out)
 
+    def test_run_batch_continue_on_chat_error(self):
+        """Test that --continue-on-error allows script to continue after chat errors."""
+
+        class FailingClient:
+            def __init__(self):
+                self.call_count = 0
+
+            def chat(
+                self,
+                convo,
+                new_user_message: str,
+                streaming: bool = False,
+                on_chunk=None,
+                expanded_history=None,
+            ):
+                self.call_count += 1
+                if self.call_count == 1:
+                    raise TimeoutError("Request timed out")
+                convo.messages.append(Message(role="assistant", content="OK"))
+                return "OK"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            script = root / "timeout_test.txt"
+            # First message times out, second succeeds, then echo runs
+            script.write_text(
+                "first message\nsecond message\n/echo done\n", encoding="utf-8"
+            )
+            state = make_state(root)
+            client = FailingClient()
+            state.client = client
+
+            # Without continue_on_error, should fail immediately
+            with io.StringIO() as buf, redirect_stdout(buf):
+                code = run_batch(str(script), state, continue_on_error=False)
+            self.assertEqual(code, 1)
+            self.assertEqual(client.call_count, 1)  # Only first call made
+
+            # Reset for next test
+            client.call_count = 0
+            state = make_state(root)
+            state.client = client
+
+            # With continue_on_error, should continue and run all lines
+            with io.StringIO() as buf, redirect_stdout(buf):
+                code = run_batch(str(script), state, continue_on_error=True)
+                out = buf.getvalue()
+            self.assertEqual(code, 1)  # Still fails overall
+            self.assertEqual(client.call_count, 2)  # Both messages attempted
+            self.assertIn("done", out)  # Echo command ran after error
+
     def test_run_batch_assert_json(self):
         """Test /assert-json command in batch mode."""
 

@@ -180,7 +180,7 @@ Run a script file:
 scriptchat --run script.sc
 ```
 
-Use `--continue-on-error` to run all assertions even if some fail (exit code is still 1 if any fail):
+Use `--continue-on-error` to keep running after failures (assertions, timeouts, chat errors). Exit code is still 1 if any fail:
 
 ```bash
 scriptchat --run tests/prompt-tests.sc --continue-on-error
@@ -208,7 +208,7 @@ What is the capital of France?
 |------|-------------|
 | `--init` | Interactive configuration setup |
 | `--run FILE` | Run a script file in batch mode |
-| `--continue-on-error` | Don't stop on assertion failures |
+| `--continue-on-error` | Don't stop on failures (assertions, timeouts, errors) |
 | `--config PATH` | Use config file at PATH instead of `~/.scriptchat/config.toml` |
 | `--chats PATH` | Override conversations directory |
 | `--version` | Show version |
