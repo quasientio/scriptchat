@@ -283,7 +283,7 @@ class GeminiChatClient:
         )
         if context_length:
             convo.context_length_configured = context_length
-            convo.context_length_used = convo.tokens_in
+            convo.context_length_used = usage.get("promptTokenCount", 0)
 
         return content
 
@@ -405,7 +405,7 @@ class GeminiChatClient:
         )
         if context_length:
             convo.context_length_configured = context_length
-            convo.context_length_used = convo.tokens_in
+            convo.context_length_used = total_prompt_tokens
 
         # Log response metadata from streaming
         final_usage = {

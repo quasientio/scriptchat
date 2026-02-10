@@ -537,7 +537,9 @@ class OpenAIChatClient:
         )
         if context_length:
             convo.context_length_configured = context_length
-            convo.context_length_used = convo.tokens_in
+            convo.context_length_used = usage.get("prompt_tokens", 0) or usage.get(
+                "input_tokens", 0
+            )
 
         return content
 
@@ -717,7 +719,7 @@ class OpenAIChatClient:
         )
         if context_length:
             convo.context_length_configured = context_length
-            convo.context_length_used = convo.tokens_in
+            convo.context_length_used = total_prompt
 
         # Log response metadata from streaming (use last_data for model/id info)
         final_usage = {

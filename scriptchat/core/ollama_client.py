@@ -217,7 +217,7 @@ class OllamaChatClient:
 
         # Update context length tracking
         convo.context_length_configured = context_length
-        convo.context_length_used = convo.tokens_in
+        convo.context_length_used = tokens_in
 
         logger.debug(
             f"Conversation totals: tokens_in={convo.tokens_in}, "
@@ -287,7 +287,7 @@ class OllamaChatClient:
         convo.tokens_in += total_tokens_in
         convo.tokens_out += total_tokens_out
         convo.context_length_configured = context_length
-        convo.context_length_used = convo.tokens_in
+        convo.context_length_used = total_tokens_in
 
         logger.info(
             f"Streaming response complete: tokens_in={total_tokens_in}, tokens_out={total_tokens_out}, "

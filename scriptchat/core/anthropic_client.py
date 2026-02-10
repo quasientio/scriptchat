@@ -303,7 +303,7 @@ class AnthropicChatClient:
         )
         if context_length:
             convo.context_length_configured = context_length
-            convo.context_length_used = convo.tokens_in
+            convo.context_length_used = usage.get("input_tokens", 0)
 
         return content
 
@@ -481,7 +481,7 @@ class AnthropicChatClient:
         )
         if context_length:
             convo.context_length_configured = context_length
-            convo.context_length_used = convo.tokens_in
+            convo.context_length_used = total_input_tokens
 
         # Log response metadata from streaming
         final_usage = {
