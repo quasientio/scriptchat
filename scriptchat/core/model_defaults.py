@@ -83,6 +83,7 @@ MODEL_CONTEXT_LIMITS: dict[str, int] = {
     "claude-opus-4": 200000,
     "claude-opus-4-1": 200000,
     "claude-opus-4-5": 200000,
+    "claude-opus-4-6": 1000000,
     "claude-sonnet-4": 1000000,
     "claude-sonnet-4-5": 200000,
     # DeepSeek models
