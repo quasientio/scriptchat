@@ -15,9 +15,8 @@
 import json
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
-
-import pytest
 
 from scriptchat.core.conversations import Conversation, Message, load_conversation
 from scriptchat.core.exports import (
@@ -606,29 +605,26 @@ class ExportHtmlBehaviorTests(unittest.TestCase):
             self.assertTrue(export_path.exists())
 
 
-@pytest.mark.browser
 class BrowserOpenTests(unittest.TestCase):
-    def test_open_html_in_browser_with_valid_file(self):
+    @unittest.mock.patch("scriptchat.core.exports.webbrowser.open")
+    def test_open_html_in_browser_with_valid_file(self, mock_open):
         """Test that open_html_in_browser handles valid HTML files without errors."""
         with tempfile.TemporaryDirectory() as tmpdir:
             html_file = Path(tmpdir) / "test.html"
             html_file.write_text("<html><body>Test</body></html>", encoding="utf-8")
 
-            # Should return True (opened successfully or attempted to open)
-            # We can't verify if browser actually opened in CI, but we can verify no exceptions
             result = open_html_in_browser(html_file)
-            self.assertIsInstance(result, bool)
-            # Function should handle the call without raising exceptions
-            self.assertTrue(True)
+            self.assertTrue(result)
+            mock_open.assert_called_once()
 
     def test_open_html_in_browser_with_nonexistent_file(self):
         """Test that open_html_in_browser handles nonexistent files gracefully."""
         nonexistent = Path("/mock/nonexistent_file_12345.html")
-        # Should handle gracefully and return False
         result = open_html_in_browser(nonexistent)
         self.assertIsInstance(result, bool)
 
-    def test_open_html_in_browser_returns_bool(self):
+    @unittest.mock.patch("scriptchat.core.exports.webbrowser.open")
+    def test_open_html_in_browser_returns_bool(self, mock_open):
         """Test that open_html_in_browser always returns a boolean."""
         with tempfile.TemporaryDirectory() as tmpdir:
             html_file = Path(tmpdir) / "test.html"

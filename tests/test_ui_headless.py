@@ -136,15 +136,13 @@ class HeadlessModeTests(unittest.TestCase):
 
                 harness.assert_conversation_contains("test message")
 
-    @unittest.skip(
-        "Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing"
-    )
+    @pytest.mark.flaky(reruns=2)
     def test_escape_clears_input(self):
         """Test that Escape clears input.
 
         Note: Escape handling is tricky in headless mode because prompt_toolkit
         waits to see if ESC is a prefix for another escape sequence (like arrow
-        keys). This test is skipped but the functionality works in real terminal.
+        keys). Uses retries since timing-dependent.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
@@ -153,11 +151,11 @@ class HeadlessModeTests(unittest.TestCase):
                 harness.start_headless()
 
                 harness.send_text("some text")
-                time.sleep(0.1)  # Wait for text to be processed
+                time.sleep(0.2)  # Wait for text to be processed
                 self.assertIn("some text", harness.get_input_text())
 
-                harness.send_key("escape", flush_delay=0.15)
-                time.sleep(0.1)  # Wait for escape to be processed
+                harness.send_key("escape", flush_delay=0.5)
+                time.sleep(0.5)  # Wait for escape sequence timeout
 
                 self.assertEqual("", harness.get_input_text())
 
@@ -931,14 +929,13 @@ class HeadlessDialogTests(unittest.TestCase):
                 # Dialog should be visible
                 self.assertTrue(harness.ui.dialog.is_visible)
 
-    @unittest.skip(
-        "Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing"
-    )
+    @pytest.mark.flaky(reruns=2)
     def test_dialog_escape_closes(self):
         """Test that Escape closes the dialog.
 
         Note: Escape handling is tricky in headless mode because prompt_toolkit
-        waits to see if ESC is a prefix for another escape sequence.
+        waits to see if ESC is a prefix for another escape sequence. Uses retries
+        since timing-dependent.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
@@ -951,9 +948,9 @@ class HeadlessDialogTests(unittest.TestCase):
                 harness.wait_for_idle(timeout=2)
                 self.assertTrue(harness.ui.dialog.is_visible)
 
-                # Press Escape to close - need a small delay for escape sequence processing
-                harness.send_key("escape", flush_delay=0.15)
-                time.sleep(0.2)
+                # Press Escape to close - need delay for escape sequence processing
+                harness.send_key("escape", flush_delay=0.5)
+                time.sleep(0.5)
 
                 # Dialog should be closed
                 self.assertFalse(harness.ui.dialog.is_visible)
@@ -1332,14 +1329,13 @@ class HeadlessConfirmDialogTests(unittest.TestCase):
                 # Dialog should be closed
                 self.assertFalse(harness.ui.dialog.is_visible)
 
-    @unittest.skip(
-        "Escape key handling is unreliable in headless mode due to prompt_toolkit's escape sequence processing"
-    )
+    @pytest.mark.flaky(reruns=2)
     def test_confirm_dialog_escape_cancels(self):
         """Test that Escape cancels confirmation dialog.
 
         Note: Escape handling is tricky in headless mode because prompt_toolkit
-        waits to see if ESC is a prefix for another escape sequence.
+        waits to see if ESC is a prefix for another escape sequence. Uses retries
+        since timing-dependent.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             state = make_test_state(Path(tmpdir))
@@ -1353,8 +1349,8 @@ class HeadlessConfirmDialogTests(unittest.TestCase):
                 self.assertTrue(harness.ui.dialog.is_visible)
 
                 # Press Escape to cancel
-                harness.send_key("escape", flush_delay=0.15)
-                time.sleep(0.2)
+                harness.send_key("escape", flush_delay=0.5)
+                time.sleep(0.5)
 
                 # Dialog should be closed
                 self.assertFalse(harness.ui.dialog.is_visible)
