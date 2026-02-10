@@ -3257,14 +3257,16 @@ def handle_command(line: str, state: AppState) -> CommandResult:
         else:
             reasoning_display = "(unavailable)"
 
-        # Get context length from model config or defaults
+        # Get context length and max_tokens from model config or defaults
         from .model_defaults import get_default_context_limit
 
+        max_tokens_value = None
         try:
             model_cfg = cfg.get_model(convo.provider_id, convo.model_name)
             context_length = model_cfg.context or get_default_context_limit(
                 convo.model_name
             )
+            max_tokens_value = model_cfg.max_tokens
             if context_length:
                 context_display = str(context_length)
             else:
@@ -3280,6 +3282,10 @@ def handle_command(line: str, state: AppState) -> CommandResult:
             f"Provider: {convo.provider_id}",
             f"Model: {convo.model_name}",
             f"Context: {context_display}",
+        ]
+        if max_tokens_value is not None:
+            lines.append(f"Max tokens: {max_tokens_value}")
+        lines += [
             f"Reasoning: {reasoning_display}",
             f"Temperature: {convo.temperature:.2f}",
             f"Tokens: {convo.tokens_in} in / {convo.tokens_out} out",

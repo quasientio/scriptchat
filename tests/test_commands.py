@@ -795,6 +795,22 @@ class CommandTests(unittest.TestCase):
             msg = result.message or ""
             self.assertIn("Reasoning: high (32000 tokens)", msg)
 
+    def test_profile_shows_max_tokens_when_configured(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            state.config.providers[0].models[0].max_tokens = 16384
+            result = handle_command("/profile", state)
+            msg = result.message or ""
+            self.assertIn("Max tokens: 16384", msg)
+
+    def test_profile_hides_max_tokens_when_not_configured(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = make_state(Path(tmpdir))
+            # Default model has no max_tokens set
+            result = handle_command("/profile", state)
+            msg = result.message or ""
+            self.assertNotIn("Max tokens", msg)
+
     def test_profile_system_prompt_trimmed_and_none(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             long_prompt = "p" * 150
