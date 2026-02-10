@@ -204,3 +204,16 @@ models = [
   { name = "claude-3-5-sonnet-20241022" },
   { name = "claude-3-5-haiku-20241022" }
 ]
+
+# Google Gemini provider
+[[providers]]
+id = "gemini"
+type = "gemini"
+api_url = "https://generativelanguage.googleapis.com"
+# api_key = "..."  # Or set GEMINI_API_KEY env var
+models = [
+  { name = "gemini-2.5-flash", reasoning_levels = ["low", "medium", "high"] },
+  { name = "gemini-2.5-pro", reasoning_levels = ["low", "medium", "high"] },
+  { name = "gemini-3-flash-preview" },
+  { name = "gemini-3-pro-preview" },
+]

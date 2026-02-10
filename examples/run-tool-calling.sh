@@ -19,6 +19,7 @@ MODELS=(
     "openai/gpt-5-mini"
     "deepseek/deepseek-chat"
     "anthropic/claude-haiku-4-5"
+    "gemini/gemini-2.5-flash"
     "fireworks/accounts/fireworks/models/kimi-k2-thinking"
 )
 

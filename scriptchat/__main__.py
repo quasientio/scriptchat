@@ -1290,6 +1290,13 @@ def main():  # pragma: no cover - interactive entrypoint not exercised in unit t
                 provider_clients[p.id] = AnthropicChatClient(
                     config, p, timeout=config.timeout
                 )
+            elif p.type == "gemini":
+                logger.debug("Initializing Gemini provider '%s'", p.id)
+                from .core.gemini_client import GeminiChatClient
+
+                provider_clients[p.id] = GeminiChatClient(
+                    config, p, timeout=config.timeout
+                )
             else:
                 logger.warning(
                     "Provider type '%s' not supported yet (id=%s)", p.type, p.id

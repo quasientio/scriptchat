@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+- **Google Gemini provider** - Native support for Gemini API via new `gemini` provider type
+  - Uses Gemini REST API directly (no additional dependencies)
+  - Supports Gemini 2.5 (`gemini-2.5-flash`, `gemini-2.5-pro`) and Gemini 3 (`gemini-3-flash-preview`, `gemini-3-pro-preview`) models
+  - Thinking/reasoning support via `thinkingConfig` for Gemini 2.5 models
+  - Tool calling via `functionDeclarations` format
+  - Streaming and non-streaming modes
+  - Configure with `type = "gemini"` in `[[providers]]` section
+
 ### Changed
 - **`--continue-on-error` now covers chat errors** - In batch mode, timeouts and other chat errors no longer stop the script immediately. With `--continue-on-error`, the script continues to the next line, allowing `/save` or `/export` to run and preserve the conversation. Exit code is still 1 if any errors occurred.
 - **`/retry` handles unanswered messages** - When the last message is a user message with no response (e.g., after a timeout), `/retry` now resends that message instead of looking for a previous assistant response to regenerate.
