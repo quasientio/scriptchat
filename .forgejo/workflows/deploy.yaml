@@ -1,0 +1,13 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Pull and install
+        run: sudo -u libre /home/libre/projects/scriptchat/scripts/deploy.sh
