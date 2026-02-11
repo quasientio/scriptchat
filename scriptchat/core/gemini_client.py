@@ -270,11 +270,24 @@ class GeminiChatClient:
         self._log_response_metadata(resp, data, usage)
 
         # Update conversation
+        input_tokens = usage.get("promptTokenCount", 0)
+        output_tokens = usage.get("candidatesTokenCount", 0)
+        msg_meta = {
+            "output_tokens": output_tokens,
+            "input_tokens": input_tokens,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
         convo.messages.append(
-            Message(role="assistant", content=content, thinking=thinking_content)
+            Message(
+                role="assistant",
+                content=content,
+                thinking=thinking_content,
+                meta=msg_meta,
+            )
         )
-        convo.tokens_in += usage.get("promptTokenCount", 0)
-        convo.tokens_out += usage.get("candidatesTokenCount", 0)
+        convo.tokens_in += input_tokens
+        convo.tokens_out += output_tokens
 
         # Update context tracking
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
@@ -397,6 +410,14 @@ class GeminiChatClient:
         if thinking_content:
             assistant_msg.thinking = thinking_content
             logger.debug("Captured %d chars of thinking content", len(thinking_content))
+
+        # Set per-message metadata
+        assistant_msg.meta = {
+            "output_tokens": total_candidates_tokens,
+            "input_tokens": total_prompt_tokens,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
 
         # Update context tracking
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)

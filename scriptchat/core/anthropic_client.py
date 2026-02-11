@@ -290,11 +290,24 @@ class AnthropicChatClient:
         self._log_response_metadata(resp, data, usage)
 
         # Update conversation
+        output_tokens = usage.get("output_tokens", 0)
+        input_tokens = usage.get("input_tokens", 0)
+        msg_meta = {
+            "output_tokens": output_tokens,
+            "input_tokens": input_tokens,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
         convo.messages.append(
-            Message(role="assistant", content=content, thinking=thinking_content)
+            Message(
+                role="assistant",
+                content=content,
+                thinking=thinking_content,
+                meta=msg_meta,
+            )
         )
-        convo.tokens_in += usage.get("input_tokens", 0)
-        convo.tokens_out += usage.get("output_tokens", 0)
+        convo.tokens_in += input_tokens
+        convo.tokens_out += output_tokens
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
@@ -473,6 +486,14 @@ class AnthropicChatClient:
         if thinking_content:
             assistant_msg.thinking = thinking_content
             logger.debug("Captured %d chars of thinking content", len(thinking_content))
+
+        # Set per-message metadata
+        assistant_msg.meta = {
+            "output_tokens": total_output_tokens,
+            "input_tokens": total_input_tokens,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)

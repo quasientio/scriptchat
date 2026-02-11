@@ -451,6 +451,12 @@ COMMAND_REGISTRY = {
         "description": "Show token usage and cost estimate for the current conversation. Counts user messages as input tokens and assistant messages as output tokens. Use --breakdown for per-message analysis.",
         "examples": ["/tokens", "/tokens --breakdown"],
     },
+    "cost": {
+        "category": "Testing & Debug",
+        "usage": "/cost [--breakdown]",
+        "description": "Show conversation cost using actual API-reported output tokens (saved per message). Falls back to estimated tokens when actuals are unavailable. Use --breakdown for per-message cost analysis.",
+        "examples": ["/cost", "/cost --breakdown"],
+    },
     # Scripting
     "run": {
         "category": "Scripting",
@@ -3490,6 +3496,178 @@ def handle_command(line: str, state: AppState) -> CommandResult:
                 total_msg = in_tok + out_tok
                 lines.append(
                     f"  [{idx}] {role}: {total_msg:,} tokens ({in_tok:,} in / {out_tok:,} out)"
+                )
+
+        return CommandResult(message="\n".join(lines))
+
+    elif command == "cost":
+        import re  # noqa: F811 - needed due to local imports in sibling branches
+
+        from .tokenizer import estimate_tokens
+        from .pricing import estimate_cost, format_cost, get_pricing
+
+        # Parse arguments
+        show_breakdown = False
+        if len(parts) > 1:
+            args = parts[1].strip()
+            if args in ("--breakdown", "-b"):
+                show_breakdown = True
+            elif args:
+                return CommandResult(message="Usage: /cost [--breakdown]")
+
+        convo = state.current_conversation
+
+        # Check pricing availability first
+        pricing = get_pricing(convo.model_name, convo.provider_id)
+
+        # Collect per-message token data
+        # For each assistant message, prefer actual (API-reported) output_tokens from meta
+        # For user messages, estimate input tokens (same as /tokens)
+        file_ref_pattern = re.compile(r"@(?:\{([^}]+)\}|([a-zA-Z0-9_./-]+))")
+
+        message_costs = (
+            []
+        )  # List of (role, input_tokens, output_tokens, source, cost)
+        total_input = 0
+        total_output = 0
+        has_actual_tokens = False
+
+        for msg in convo.messages:
+            if msg.role not in ("user", "assistant"):
+                continue
+
+            if msg.role == "user":
+                # Estimate input tokens
+                content_tokens, _ = estimate_tokens(
+                    msg.content or "",
+                    provider_id=convo.provider_id,
+                    model_name=convo.model_name,
+                )
+                # Add file reference tokens
+                if convo.file_references:
+                    for match in file_ref_pattern.finditer(msg.content or ""):
+                        ref_key = match.group(1) or match.group(2)
+                        ref_entry = convo.file_references.get(ref_key)
+                        if ref_entry and isinstance(ref_entry, dict):
+                            file_tokens = ref_entry.get("tokens", 0)
+                            if file_tokens:
+                                content_tokens += file_tokens
+
+                input_tok = content_tokens
+                output_tok = 0
+                source = "estimated"
+                total_input += input_tok
+
+            else:  # assistant
+                input_tok = 0
+                # Prefer actual tokens from message meta
+                if msg.meta and msg.meta.get("output_tokens"):
+                    output_tok = msg.meta["output_tokens"]
+                    source = "actual"
+                    has_actual_tokens = True
+                    # Also use actual input_tokens if available
+                    if msg.meta.get("input_tokens"):
+                        input_tok = msg.meta["input_tokens"]
+                else:
+                    # Fall back to estimation
+                    content_tokens, _ = estimate_tokens(
+                        msg.content or "",
+                        provider_id=convo.provider_id,
+                        model_name=convo.model_name,
+                    )
+                    thinking_tokens = 0
+                    if msg.thinking:
+                        thinking_tokens, _ = estimate_tokens(
+                            msg.thinking,
+                            provider_id=convo.provider_id,
+                            model_name=convo.model_name,
+                        )
+                    output_tok = content_tokens + thinking_tokens
+                    source = "estimated"
+                total_output += output_tok
+
+            # Calculate per-message cost
+            msg_cost = None
+            if pricing:
+                # For user messages, cost is input; for assistant, cost is output
+                if msg.role == "user":
+                    msg_cost = estimate_cost(
+                        input_tok, 0, convo.model_name, convo.provider_id
+                    )
+                else:
+                    # Use the meta's model/provider if available (handles model switches)
+                    meta_model = (
+                        msg.meta.get("model", convo.model_name) if msg.meta else convo.model_name
+                    )
+                    meta_provider = (
+                        msg.meta.get("provider_id", convo.provider_id)
+                        if msg.meta
+                        else convo.provider_id
+                    )
+                    msg_cost = estimate_cost(
+                        0, output_tok, meta_model, meta_provider
+                    )
+
+            message_costs.append(
+                (msg.role, input_tok, output_tok, source, msg_cost)
+            )
+
+        if not message_costs:
+            return CommandResult(
+                message="No conversation yet. Send a message first to see costs."
+            )
+
+        # Build output
+        lines = ["", "Conversation Cost:"]
+
+        # Total cost
+        total_cost = estimate_cost(
+            total_input, total_output, convo.model_name, convo.provider_id
+        )
+        cost_str = format_cost(total_cost)
+        lines.append(f"  Total: {cost_str}")
+
+        # Token summary
+        lines.append(
+            f"  Tokens: {total_input + total_output:,} ({total_input:,} in / {total_output:,} out)"
+        )
+
+        # Source info
+        actual_count = sum(1 for _, _, _, s, _ in message_costs if s == "actual")
+        estimated_count = sum(
+            1 for _, _, _, s, _ in message_costs if s == "estimated"
+        )
+        if has_actual_tokens:
+            lines.append(
+                f"  Source: {actual_count} messages with actual tokens, "
+                f"{estimated_count} estimated"
+            )
+        else:
+            lines.append("  Source: all tokens estimated (no API-reported data)")
+
+        # Show pricing info
+        if pricing:
+            input_price, output_price = pricing
+            lines.append(
+                f"  Pricing: ${input_price:.2f}/1M input, ${output_price:.2f}/1M output"
+            )
+        else:
+            lines.append("  Pricing: N/A (not available for this model)")
+
+        # Per-message breakdown
+        if show_breakdown:
+            lines.append("")
+            lines.append("Per-Message Breakdown:")
+            for idx, (role, in_tok, out_tok, source, msg_cost) in enumerate(
+                message_costs
+            ):
+                total_msg = in_tok + out_tok
+                cost_part = format_cost(msg_cost) if msg_cost is not None else "N/A"
+                source_tag = f" [{source}]" if role == "assistant" else ""
+                lines.append(
+                    f"  [{idx}] {role}: {total_msg:,} tokens "
+                    f"({in_tok:,} in / {out_tok:,} out) "
+                    f"= {cost_part}{source_tag}"
                 )
 
         return CommandResult(message="\n".join(lines))

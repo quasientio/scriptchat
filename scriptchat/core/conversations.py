@@ -89,6 +89,7 @@ class Message:
     thinking: Optional[str] = (
         None  # Reasoning/thinking content (not sent to API by default)
     )
+    meta: Optional[dict] = None  # Per-message metadata (output_tokens, model, etc.)
 
 
 @dataclass
@@ -513,14 +514,25 @@ def load_conversation(
 
         # Check for corresponding thinking file (assistant messages only)
         thinking = None
+        msg_meta = None
         if role == "assistant":
             msg_num = filename.split("_")[0]
             thinking_path = conv_dir / f"{msg_num}_llm_thinking.txt"
             if thinking_path.exists():
                 with open(thinking_path, "r") as f:
                     thinking = f.read()
+            # Check for corresponding meta file
+            meta_file_path = conv_dir / f"{msg_num}_llm_meta.json"
+            if meta_file_path.exists():
+                try:
+                    with open(meta_file_path, "r") as f:
+                        msg_meta = json.load(f)
+                except (json.JSONDecodeError, IOError):
+                    msg_meta = None
 
-        messages.append(Message(role=role, content=content, thinking=thinking))
+        messages.append(
+            Message(role=role, content=content, thinking=thinking, meta=msg_meta)
+        )
 
     # Prepend system prompt if present in metadata
     if system_prompt:
@@ -689,8 +701,11 @@ def save_conversation(
 
     # Remove existing message files before writing (handles undo/retry scenarios)
     msg_pattern = re.compile(r"^\d{4}_(user|llm|llm_thinking|note)\.txt$")
+    meta_pattern = re.compile(r"^\d{4}_llm_meta\.json$")
     for existing_file in conv_dir.iterdir():
-        if msg_pattern.match(existing_file.name):
+        if msg_pattern.match(existing_file.name) or meta_pattern.match(
+            existing_file.name
+        ):
             existing_file.unlink()
 
     # Write message files
@@ -724,6 +739,13 @@ def save_conversation(
             thinking_path = conv_dir / thinking_filename
             with open(thinking_path, "w") as f:
                 f.write(message.thinking)
+
+        # Save per-message metadata if present (assistant messages only)
+        if message.role == "assistant" and message.meta:
+            meta_filename = f"{msg_num:04d}_llm_meta.json"
+            meta_filepath = conv_dir / meta_filename
+            with open(meta_filepath, "w") as f:
+                json.dump(message.meta, f, indent=2)
 
         msg_num += 1
 
@@ -916,14 +938,25 @@ def _load_conversation_from_zip(root: Path, dir_name: str) -> Conversation:
 
             # Check for corresponding thinking file
             thinking = None
+            msg_meta = None
             if role == "assistant":
                 msg_num = basename.split("_")[0]
                 thinking_name = f"{dir_name}/{msg_num}_llm_thinking.txt"
                 if thinking_name in zf.namelist():
                     with zf.open(thinking_name) as f:
                         thinking = f.read().decode("utf-8")
+                # Check for corresponding meta file
+                meta_name = f"{dir_name}/{msg_num}_llm_meta.json"
+                if meta_name in zf.namelist():
+                    try:
+                        with zf.open(meta_name) as f:
+                            msg_meta = json.load(f)
+                    except (json.JSONDecodeError, IOError):
+                        msg_meta = None
 
-            messages.append(Message(role=role, content=content, thinking=thinking))
+            messages.append(
+                Message(role=role, content=content, thinking=thinking, meta=msg_meta)
+            )
 
     # Prepend system prompt if present
     if system_prompt:

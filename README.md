@@ -305,6 +305,7 @@ All commands start with `/`:
 - `/log-level <level>` - Adjust logging verbosity (debug/info/warn/error/critical)
 - `/profile [--full]` - Show current settings and registered files
 - `/tokens [--breakdown]` - Show token usage and cost estimate for the conversation (user messages as input, assistant as output). Use `--breakdown` for per-message analysis.
+- `/cost [--breakdown]` - Show conversation cost using actual API-reported output tokens (saved per message). Falls back to estimated tokens when actuals are unavailable. Use `--breakdown` for per-message cost analysis.
 
 **Templates**
 - `/template save <name>` - Save the last user message as a reusable template

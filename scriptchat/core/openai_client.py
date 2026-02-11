@@ -520,15 +520,26 @@ class OpenAIChatClient:
                 )
 
         # Update conversation
-        convo.messages.append(
-            Message(role="assistant", content=content, thinking=thinking_content)
-        )
-        # Chat Completions API uses prompt_tokens/completion_tokens
-        # Responses API uses input_tokens/output_tokens
-        convo.tokens_in += usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0)
-        convo.tokens_out += usage.get("completion_tokens", 0) or usage.get(
+        input_tokens = usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0)
+        output_tokens = usage.get("completion_tokens", 0) or usage.get(
             "output_tokens", 0
         )
+        msg_meta = {
+            "output_tokens": output_tokens,
+            "input_tokens": input_tokens,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
+        convo.messages.append(
+            Message(
+                role="assistant",
+                content=content,
+                thinking=thinking_content,
+                meta=msg_meta,
+            )
+        )
+        convo.tokens_in += input_tokens
+        convo.tokens_out += output_tokens
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
@@ -711,6 +722,14 @@ class OpenAIChatClient:
 
         convo.tokens_in += total_prompt
         convo.tokens_out += total_completion
+
+        # Set per-message metadata
+        assistant_msg.meta = {
+            "output_tokens": total_completion,
+            "input_tokens": total_prompt,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
 
         # Update context tracking (config override > built-in defaults)
         model_cfg = self.config.get_model(convo.provider_id, convo.model_name)

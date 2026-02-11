@@ -17,6 +17,12 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **`/cost` command** - Show conversation cost using actual API-reported output tokens
+  - Uses per-message metadata (`nnnn_llm_meta.json`) to persist actual output token counts from LLM responses
+  - Falls back to estimated tokens for older conversations without metadata
+  - Supports `--breakdown` flag for per-message cost analysis showing actual vs estimated sources
+  - Works with all providers (Anthropic, OpenAI, Gemini, Ollama)
+- **Per-message metadata files** - LLM responses now save token usage metadata alongside message files (`nnnn_llm_meta.json`), enabling accurate cost tracking across sessions without modifying the plaintext message format
 - **Google Gemini provider** - Native support for Gemini API via new `gemini` provider type
   - Uses Gemini REST API directly (no additional dependencies)
   - Supports Gemini 2.5 (`gemini-2.5-flash`, `gemini-2.5-pro`) and Gemini 3 (`gemini-3-flash-preview`, `gemini-3-pro-preview`) models

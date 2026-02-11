@@ -225,7 +225,15 @@ class OllamaChatClient:
         )
 
         # Append only assistant message (user message should already be in conversation)
-        convo.messages.append(Message(role="assistant", content=assistant_content))
+        msg_meta = {
+            "output_tokens": tokens_out,
+            "input_tokens": tokens_in,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
+        convo.messages.append(
+            Message(role="assistant", content=assistant_content, meta=msg_meta)
+        )
 
         return assistant_content
 
@@ -288,6 +296,14 @@ class OllamaChatClient:
         convo.tokens_out += total_tokens_out
         convo.context_length_configured = context_length
         convo.context_length_used = total_tokens_in
+
+        # Set per-message metadata
+        assistant_msg.meta = {
+            "output_tokens": total_tokens_out,
+            "input_tokens": total_tokens_in,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
 
         logger.info(
             f"Streaming response complete: tokens_in={total_tokens_in}, tokens_out={total_tokens_out}, "

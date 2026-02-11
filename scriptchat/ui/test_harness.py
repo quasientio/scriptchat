@@ -128,12 +128,20 @@ class MockLLMClient:
             thinking = self.thinking_responses[matched_pattern]
 
         # Add to conversation
-        msg = Message(role="assistant", content=response)
+        input_tokens = len(new_user_message.split()) * 2  # Rough estimate
+        output_tokens = len(response.split()) * 2
+        msg_meta = {
+            "output_tokens": output_tokens,
+            "input_tokens": input_tokens,
+            "model": convo.model_name,
+            "provider_id": convo.provider_id,
+        }
+        msg = Message(role="assistant", content=response, meta=msg_meta)
         if thinking:
             msg.thinking = thinking
         convo.messages.append(msg)
-        convo.tokens_in += len(new_user_message.split()) * 2  # Rough estimate
-        convo.tokens_out += len(response.split()) * 2
+        convo.tokens_in += input_tokens
+        convo.tokens_out += output_tokens
 
         # Handle streaming
         if streaming and on_chunk is not None:
