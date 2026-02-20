@@ -628,9 +628,8 @@ class OpenAIChatClient:
                             ]
 
                         # Accumulate arguments
-                        if (
-                            "function" in tc_delta
-                            and "arguments" in tc_delta["function"]
+                        if "function" in tc_delta and tc_delta["function"].get(
+                            "arguments"
                         ):
                             tool_calls_buffer[idx]["arguments"] += tc_delta["function"][
                                 "arguments"
