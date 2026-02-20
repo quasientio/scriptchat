@@ -617,7 +617,8 @@ class BrowserOpenTests(unittest.TestCase):
             self.assertTrue(result)
             mock_open.assert_called_once()
 
-    def test_open_html_in_browser_with_nonexistent_file(self):
+    @unittest.mock.patch("scriptchat.core.exports.webbrowser.open")
+    def test_open_html_in_browser_with_nonexistent_file(self, mock_open):
         """Test that open_html_in_browser handles nonexistent files gracefully."""
         nonexistent = Path("/mock/nonexistent_file_12345.html")
         result = open_html_in_browser(nonexistent)
