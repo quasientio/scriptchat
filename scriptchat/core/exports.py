@@ -90,8 +90,13 @@ def export_conversation_md(
         f"- Model: {convo.model_name}",
         f"- Temperature: {convo.temperature:.2f}",
         f"- Exported: {datetime.now().isoformat()}",
-        "",
     ]
+
+    if convo.tags:
+        tag_str = ", ".join(f"{k}={v}" for k, v in convo.tags.items())
+        lines.append(f"- Tags: {tag_str}")
+
+    lines.append("")
 
     for msg in convo.messages:
         # Skip system messages (status prompts, system prompt snapshots, etc.)
@@ -134,6 +139,7 @@ def export_conversation_json(
         "tokens_out": convo.tokens_out,
         "context_length_configured": convo.context_length_configured,
         "context_length_used": convo.context_length_used,
+        "tags": convo.tags or {},
         "file_references": getattr(convo, "file_references", None) or {},
         "tool_definitions": getattr(convo, "tool_definitions", None) or {},
         "exported_at": datetime.now().isoformat(),

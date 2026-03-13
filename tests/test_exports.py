@@ -60,6 +60,28 @@ class ExportImportTests(unittest.TestCase):
             self.assertNotIn("keep it short", text)  # system prompt omitted
             self.assertIn("pong", text)
 
+    def test_export_conversation_md_includes_tags(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            convo = Conversation(
+                id=None,
+                provider_id="ollama",
+                model_name="llama3",
+                temperature=0.7,
+                system_prompt="",
+                messages=[
+                    Message(role="user", content="ping"),
+                    Message(role="assistant", content="pong"),
+                ],
+                tokens_in=0,
+                tokens_out=0,
+                tags={"topic": "testing", "priority": "high"},
+            )
+
+            export_path = export_conversation_md(convo, Path(tmpdir))
+            text = export_path.read_text(encoding="utf-8")
+
+            self.assertIn("- Tags: topic=testing, priority=high", text)
+
     def test_export_conversation_json_includes_metadata(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             convo = Conversation(
@@ -75,6 +97,7 @@ class ExportImportTests(unittest.TestCase):
                 ],
                 tokens_in=12,
                 tokens_out=34,
+                tags={"topic": "testing", "priority": "high"},
             )
 
             export_path = export_conversation_json(convo, Path(tmpdir))
@@ -88,6 +111,7 @@ class ExportImportTests(unittest.TestCase):
             self.assertEqual(data["system_prompt"], "keep it short")
             self.assertEqual(data["tokens_in"], 12)
             self.assertEqual(data["tokens_out"], 34)
+            self.assertEqual(data["tags"], {"topic": "testing", "priority": "high"})
             self.assertEqual(
                 [m["role"] for m in data["messages"]], ["system", "user", "assistant"]
             )
