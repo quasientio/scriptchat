@@ -123,6 +123,10 @@ class Config:
     templates_dir: Optional[Path] = None  # Directory for storing prompt templates
     summarize_max_tokens_short: int = 100  # Max tokens for short summary strategy
     summarize_max_tokens_detailed: int = 300  # Max tokens for detailed summary strategy
+    retry_max_attempts: int = 8  # Max retries for transient API errors (429/503/529)
+    retry_base_delay: float = (
+        4.0  # Base delay in seconds for retry backoff (doubles each attempt)
+    )
     presets: list[PresetConfig] = field(
         default_factory=list
     )  # Presets (collections of settings)
@@ -489,6 +493,10 @@ def load_config(config_path: Path | str | None = None) -> Config:
     else:
         env_var_blocklist = []
 
+    # Retry settings for transient API errors
+    retry_max_attempts = int(general_section.get("retry_max_attempts", 8))
+    retry_base_delay = float(general_section.get("retry_base_delay", 4.0))
+
     # Thinking content settings
     include_thinking_in_history = bool(
         general_section.get("include_thinking_in_history", False)
@@ -839,6 +847,8 @@ def load_config(config_path: Path | str | None = None) -> Config:
         templates_dir=templates_dir,
         summarize_max_tokens_short=summarize_max_tokens_short,
         summarize_max_tokens_detailed=summarize_max_tokens_detailed,
+        retry_max_attempts=retry_max_attempts,
+        retry_base_delay=retry_base_delay,
         presets=presets,
     )
 

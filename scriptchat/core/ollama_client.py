@@ -21,6 +21,7 @@ import requests  # type: ignore[import-untyped]
 
 from .config import Config
 from .conversations import Conversation, Message
+from .http_retry import post_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -180,25 +181,16 @@ class OllamaChatClient:
 
     def _chat_single(self, url, payload, convo, context_length):
         """Handle non-streaming chat."""
-        try:
-            response = self.session.post(url, json=payload, timeout=self.config.timeout)
-            response.raise_for_status()
-            logger.debug("Received successful response from Ollama API")
-        except requests.exceptions.ConnectionError as e:
-            logger.error(f"Connection error to Ollama API at {url}: {e}")
-            raise ConnectionError(
-                f"Failed to connect to Ollama API at {url}. "
-                "Please check that Ollama is running (ollama serve)."
-            )
-        except requests.exceptions.Timeout as e:
-            logger.error(f"Timeout error after {self.config.timeout} seconds: {e}")
-            raise TimeoutError(
-                f"Request to Ollama API timed out after {self.config.timeout} seconds. "
-                "The model may be taking too long to respond. "
-                "You can increase the timeout in your config.toml file or via /timeout."
-            )
-        except requests.exceptions.HTTPError as e:
-            self._raise_http_error(e, response, url, payload)
+        response = post_with_retry(
+            self.session,
+            url,
+            payload,
+            timeout=self.config.timeout,
+            max_retries=getattr(self.config, "retry_max_attempts", 8),
+            base_delay=getattr(self.config, "retry_base_delay", 4.0),
+            provider_name=f"Ollama API at {url}",
+        )
+        logger.debug("Received successful response from Ollama API")
 
         data = response.json()
 
@@ -239,27 +231,17 @@ class OllamaChatClient:
 
     def _chat_stream(self, url, payload, convo, context_length, on_chunk):
         """Handle streaming chat responses."""
-        try:
-            response = self.session.post(
-                url, json=payload, timeout=self.config.timeout, stream=True
-            )
-            response.raise_for_status()
-            logger.debug("Streaming response initiated from Ollama API")
-        except requests.exceptions.ConnectionError as e:
-            logger.error(f"Connection error to Ollama API at {url}: {e}")
-            raise ConnectionError(
-                f"Failed to connect to Ollama API at {url}. "
-                "Please check that Ollama is running (ollama serve)."
-            )
-        except requests.exceptions.Timeout as e:
-            logger.error(f"Timeout error after {self.config.timeout} seconds: {e}")
-            raise TimeoutError(
-                f"Request to Ollama API timed out after {self.config.timeout} seconds. "
-                "The model may be taking too long to respond. "
-                "You can increase the timeout in your config.toml file or via /timeout."
-            )
-        except requests.exceptions.HTTPError as e:
-            self._raise_http_error(e, response, url, payload)
+        response = post_with_retry(
+            self.session,
+            url,
+            payload,
+            timeout=self.config.timeout,
+            max_retries=getattr(self.config, "retry_max_attempts", 8),
+            base_delay=getattr(self.config, "retry_base_delay", 4.0),
+            provider_name=f"Ollama API at {url}",
+            stream=True,
+        )
+        logger.debug("Streaming response initiated from Ollama API")
 
         assistant_msg = Message(role="assistant", content="")
         convo.messages.append(assistant_msg)
@@ -311,34 +293,6 @@ class OllamaChatClient:
         )
 
         return assistant_msg.content
-
-    def _raise_http_error(self, exc, response, url, payload):
-        """Raise enriched HTTP error for Ollama responses."""
-        error_details = {
-            "status_code": response.status_code,
-            "reason": response.reason,
-            "url": url,
-            "request_payload": payload,
-        }
-        try:
-            error_details["response_body"] = response.text
-            response_json = response.json()
-            error_details["response_json"] = response_json
-        except Exception:
-            error_details["response_body"] = (
-                response.text
-                if hasattr(response, "text")
-                else "Unable to read response"
-            )
-
-        logger.error(f"HTTP error from Ollama API: {exc}")
-        logger.error(f"Error details: {error_details}")
-
-        error_msg = f"Ollama API returned an error: {exc}"
-        if "response_body" in error_details and error_details["response_body"]:
-            error_msg += f"\nResponse: {error_details['response_body']}"
-
-        raise RuntimeError(error_msg)
 
     def unload_model(self) -> None:
         """Unload the current model from Ollama to free memory."""

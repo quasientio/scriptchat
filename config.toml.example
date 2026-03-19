@@ -36,6 +36,11 @@ default_temperature = 0.7
 # Increase this if you get timeout errors with large models or long conversations
 timeout = 1200
 
+# Retry settings for transient API errors (429 rate limit, 503 service unavailable, 529 overloaded)
+# retry_max_attempts = 8       # Max number of retries (default: 8)
+# retry_base_delay = 4.0       # Base delay in seconds, doubles each attempt (default: 4.0)
+#                               # Delays: 4s, 8s, 16s, 32s, 64s, 128s, 256s, 512s
+
 # File registration confirmation threshold in bytes. Above this size, use /file --force.
 file_confirm_threshold_bytes = 40000
 

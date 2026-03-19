@@ -23,6 +23,7 @@ import requests  # type: ignore[import-untyped]
 
 from .config import Config, ProviderConfig
 from .conversations import Conversation, Message
+from .http_retry import post_with_retry
 from .model_defaults import get_default_context_limit
 
 logger = logging.getLogger(__name__)
@@ -186,37 +187,6 @@ class GeminiChatClient:
 
         return None
 
-    def _http_error_with_body(
-        self, resp: requests.Response, exc: requests.HTTPError
-    ) -> RuntimeError:
-        """Build informative error from HTTP response."""
-        body = ""
-        error_msg = None
-        error_status = None
-        try:
-            body = resp.text
-            data = resp.json()
-            err = data.get("error", {})
-            error_msg = err.get("message")
-            error_status = err.get("status")
-        except Exception:
-            pass
-
-        msg_parts = [f"HTTP error {resp.status_code}: {resp.reason}"]
-        if error_msg:
-            msg_parts.append(f"Message: {error_msg}")
-        if error_status:
-            msg_parts.append(f"Status: {error_status}")
-        if body and not error_msg:
-            msg_parts.append(f"Body: {body[:500]}")
-
-        err = RuntimeError("; ".join(msg_parts))
-        try:
-            err.__cause__ = exc
-        except Exception:
-            pass
-        return err
-
     def _log_response_metadata(self, resp, data: dict, usage: dict) -> None:
         """Log response metadata without message content."""
         metadata = {
@@ -230,32 +200,24 @@ class GeminiChatClient:
     def _chat_single(self, url: str, payload: dict, convo: Conversation) -> str:
         """Non-streaming chat request."""
         timeout = getattr(self.config, "timeout", None) or self.timeout
-        resp = None
 
-        try:
-            logger.debug(
-                "POST %s model=%s contents=%d thinking=%s temp=%s",
-                url,
-                convo.model_name,
-                len(payload.get("contents", [])),
-                payload.get("generationConfig", {}).get("thinkingConfig"),
-                payload.get("generationConfig", {}).get("temperature"),
-            )
-            resp = self.session.post(url, json=payload, timeout=timeout)
-            resp.raise_for_status()
-        except requests.Timeout as e:
-            raise TimeoutError(
-                f"Request timed out after {timeout} seconds. "
-                "Increase the timeout in config.toml or with /timeout."
-            ) from e
-        except requests.ConnectionError as e:
-            raise ConnectionError(
-                f"Failed to connect to Gemini API at {self.provider.api_url}. "
-                "Check your network or API URL."
-            ) from e
-        except requests.HTTPError as e:
-            assert resp is not None
-            raise self._http_error_with_body(resp, e)
+        logger.debug(
+            "POST %s model=%s contents=%d thinking=%s temp=%s",
+            url,
+            convo.model_name,
+            len(payload.get("contents", [])),
+            payload.get("generationConfig", {}).get("thinkingConfig"),
+            payload.get("generationConfig", {}).get("temperature"),
+        )
+        resp = post_with_retry(
+            self.session,
+            url,
+            payload,
+            timeout=timeout,
+            max_retries=getattr(self.config, "retry_max_attempts", 8),
+            base_delay=getattr(self.config, "retry_base_delay", 4.0),
+            provider_name=f"Gemini API at {self.provider.api_url}",
+        )
 
         data = resp.json()
 
@@ -305,32 +267,25 @@ class GeminiChatClient:
     ) -> str:
         """Streaming chat request with SSE parsing."""
         timeout = getattr(self.config, "timeout", None) or self.timeout
-        resp = None
 
-        try:
-            logger.debug(
-                "POST %s model=%s contents=%d thinking=%s temp=%s stream=True",
-                url,
-                convo.model_name,
-                len(payload.get("contents", [])),
-                payload.get("generationConfig", {}).get("thinkingConfig"),
-                payload.get("generationConfig", {}).get("temperature"),
-            )
-            resp = self.session.post(url, json=payload, timeout=timeout, stream=True)
-            resp.raise_for_status()
-        except requests.Timeout as e:
-            raise TimeoutError(
-                f"Request timed out after {timeout} seconds. "
-                "Increase the timeout in config.toml or with /timeout."
-            ) from e
-        except requests.ConnectionError as e:
-            raise ConnectionError(
-                f"Failed to connect to Gemini API at {self.provider.api_url}. "
-                "Check your network or API URL."
-            ) from e
-        except requests.HTTPError as e:
-            assert resp is not None
-            raise self._http_error_with_body(resp, e)
+        logger.debug(
+            "POST %s model=%s contents=%d thinking=%s temp=%s stream=True",
+            url,
+            convo.model_name,
+            len(payload.get("contents", [])),
+            payload.get("generationConfig", {}).get("thinkingConfig"),
+            payload.get("generationConfig", {}).get("temperature"),
+        )
+        resp = post_with_retry(
+            self.session,
+            url,
+            payload,
+            timeout=timeout,
+            max_retries=getattr(self.config, "retry_max_attempts", 8),
+            base_delay=getattr(self.config, "retry_base_delay", 4.0),
+            provider_name=f"Gemini API at {self.provider.api_url}",
+            stream=True,
+        )
 
         assistant_msg = Message(role="assistant", content="")
         convo.messages.append(assistant_msg)

@@ -23,6 +23,7 @@ import requests  # type: ignore[import-untyped]
 
 from .config import Config, ProviderConfig
 from .conversations import Conversation, Message
+from .http_retry import post_with_retry
 from .model_defaults import get_default_context_limit
 
 logger = logging.getLogger(__name__)
@@ -376,38 +377,6 @@ class OpenAIChatClient:
             text_parts.append(delta)
 
         return "".join(text_parts), reasoning
-
-    def _http_error_with_body(self, resp, exc: requests.HTTPError) -> RuntimeError:
-        body = ""
-        code = None
-        param = None
-        detail_msg = None
-        try:
-            body = resp.text
-            data = resp.json()
-            err = data.get("error", {})
-            detail_msg = err.get("message")
-            code = err.get("code")
-            param = err.get("param")
-        except Exception:
-            pass
-
-        msg_parts = [f"HTTP error {resp.status_code}: {resp.reason}"]
-        if detail_msg:
-            msg_parts.append(f"Message: {detail_msg}")
-        if code:
-            msg_parts.append(f"Code: {code}")
-        if param:
-            msg_parts.append(f"Param: {param}")
-        if body:
-            msg_parts.append(f"Body: {body}")
-
-        err = RuntimeError("; ".join(msg_parts))
-        try:
-            err.__cause__ = exc
-        except Exception:
-            pass
-        return err
 
     def _log_response_metadata(
         self, resp: requests.Response, data: dict, usage: dict
@@ -806,62 +775,51 @@ class OpenAIChatClient:
     def _post_with_temperature_retry(
         self, url: str, payload: dict, stream: bool, convo: Conversation | None
     ) -> requests.Response:
-        """Post chat payload; retry once without temperature if model rejects it."""
+        """Post chat payload with retry for transient errors and temperature rejection."""
         timeout = getattr(self.config, "timeout", None) or self.timeout
-        resp = None
-        try:
-            logger.debug(
-                "POST %s model=%s stream=%s messages=%s reasoning=%s reasoning_effort=%s temp=%s max_tokens=%s",
-                url,
-                payload.get("model"),
-                payload.get("stream"),
-                len(payload.get("messages", []) or payload.get("input", [])),
-                payload.get("reasoning"),
-                payload.get("reasoning_effort"),
-                payload.get("temperature"),
-                payload.get("max_tokens"),
-            )
-            send_payload = dict(payload)
-            send_payload.pop("_convo_ref", None)
-            resp = self.session.post(
-                url, json=send_payload, timeout=timeout, stream=stream
-            )
-            resp.raise_for_status()
-            return resp
-        except requests.Timeout as e:
-            raise TimeoutError(
-                f"Request timed out after {timeout} seconds. "
-                "Increase the timeout in config.toml or with /timeout."
-            ) from e
-        except requests.ConnectionError as e:
-            raise ConnectionError(
-                f"Failed to connect to provider at {self.provider.api_url}. "
-                "Check your network or provider URL, or increase the timeout with /timeout."
-            ) from e
-        except requests.HTTPError as e:
-            # Check for temperature error, retry without temperature
-            if resp is not None and self._is_temperature_error(resp):
-                payload_no_temp = dict(payload)
+
+        send_payload = dict(payload)
+        send_payload.pop("_convo_ref", None)
+
+        logger.debug(
+            "POST %s model=%s stream=%s messages=%s reasoning=%s reasoning_effort=%s temp=%s max_tokens=%s",
+            url,
+            send_payload.get("model"),
+            send_payload.get("stream"),
+            len(send_payload.get("messages", []) or send_payload.get("input", [])),
+            send_payload.get("reasoning"),
+            send_payload.get("reasoning_effort"),
+            send_payload.get("temperature"),
+            send_payload.get("max_tokens"),
+        )
+
+        def _handle_temperature_error(resp, exc):
+            """Retry once without temperature if model rejects it."""
+            if self._is_temperature_error(resp):
+                payload_no_temp = dict(send_payload)
                 payload_no_temp.pop("temperature", None)
                 logger.info(
                     "Retrying without temperature for model %s due to temperature error",
-                    payload.get("model"),
+                    send_payload.get("model"),
                 )
-                logger.debug(
-                    "POST %s model=%s stream=%s messages=%s reasoning=%s temp=%s (retry sans temp)",
-                    url,
-                    payload_no_temp.get("model"),
-                    payload_no_temp.get("stream"),
-                    len(payload_no_temp.get("messages", [])),
-                    payload_no_temp.get("reasoning"),
-                    payload_no_temp.get("temperature"),
-                )
-                resp = self.session.post(
+                retry_resp = self.session.post(
                     url, json=payload_no_temp, timeout=timeout, stream=stream
                 )
-                resp.raise_for_status()
-                return resp
-            raise self._http_error_with_body(resp, e)
+                retry_resp.raise_for_status()
+                return retry_resp
+            return None
+
+        return post_with_retry(
+            self.session,
+            url,
+            send_payload,
+            timeout=timeout,
+            max_retries=getattr(self.config, "retry_max_attempts", 8),
+            base_delay=getattr(self.config, "retry_base_delay", 4.0),
+            provider_name=f"provider at {self.provider.api_url}",
+            on_http_error=_handle_temperature_error,
+            stream=stream,
+        )
 
     def _is_temperature_error(self, resp: requests.Response) -> bool:
         try:
