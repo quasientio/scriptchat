@@ -68,6 +68,7 @@ Types of changes:
   - `examples/include-demo/` - Shows modular script organization with `/include` for shared setup
 
 ### Fixed
+- **Anthropic `max_tokens`** - Model entry `max_tokens` is now honored (previously always 8192); defaults to 8192 when unset. Streaming is forced above 16000
 - **Bookmark indices preserved correctly after save/reload** - System messages are now correctly identified as persistent, preventing bookmark index shift when conversations are saved and reloaded
 - **`/goto` now positions cursor at bookmarked message** - Previously just focused the buffer without setting cursor position
 - **`/assert-output` now works with `/template` commands** - Template operations (save, list, insert, rm) now capture output for assertion verification in batch mode

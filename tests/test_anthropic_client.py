@@ -216,6 +216,76 @@ class AnthropicClientTests(unittest.TestCase):
             self.assertEqual(convo.tokens_in, 10)
             self.assertEqual(convo.tokens_out, 5)
 
+    def _post_payload(self, config, mock_session_class, model_max_tokens, **convo_kw):
+        provider = config.providers[0]
+        provider.models[0].max_tokens = model_max_tokens
+        mock_session = MagicMock()
+        mock_session_class.return_value = mock_session
+        mock_response = MagicMock()
+        mock_response.json.return_value = {
+            "content": [{"type": "text", "text": "ok"}],
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        }
+        mock_response.raise_for_status = MagicMock()
+        mock_session.post.return_value = mock_response
+        client = AnthropicChatClient(config, provider, timeout=30)
+        convo = Conversation(
+            id=None,
+            provider_id="anthropic",
+            model_name="claude-3-5-sonnet",
+            temperature=0.5,
+            **convo_kw,
+        )
+        client.chat(convo, "hi", streaming=False)
+        call_args = mock_session.post.call_args
+        return call_args.kwargs.get("json") or call_args[1].get("json")
+
+    @patch("scriptchat.core.anthropic_client.requests.Session")
+    def test_max_tokens_defaults_to_8192(self, mock_session_class):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = make_config(Path(tmpdir))
+            payload = self._post_payload(config, mock_session_class, None)
+            self.assertEqual(payload["max_tokens"], 8192)
+            self.assertNotIn("stream", payload)
+
+    @patch("scriptchat.core.anthropic_client.requests.Session")
+    def test_max_tokens_from_model_config(self, mock_session_class):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = make_config(Path(tmpdir))
+            payload = self._post_payload(config, mock_session_class, 12000)
+            self.assertEqual(payload["max_tokens"], 12000)
+            self.assertNotIn("stream", payload)
+
+    @patch("scriptchat.core.anthropic_client.requests.Session")
+    def test_high_max_tokens_forces_streaming(self, mock_session_class):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = make_config(Path(tmpdir))
+            provider = config.providers[0]
+            provider.models[0].max_tokens = 64000
+            mock_session = MagicMock()
+            mock_session_class.return_value = mock_session
+            client = AnthropicChatClient(config, provider, timeout=30)
+            convo = Conversation(
+                id=None,
+                provider_id="anthropic",
+                model_name="claude-3-5-sonnet",
+                temperature=0.5,
+            )
+            with patch.object(client, "_chat_stream", return_value="ok") as stream:
+                client.chat(convo, "hi", streaming=False)
+            payload = stream.call_args[0][1]
+            self.assertEqual(payload["max_tokens"], 64000)
+            self.assertTrue(payload["stream"])
+
+    @patch("scriptchat.core.anthropic_client.requests.Session")
+    def test_thinking_raises_max_tokens_above_budget(self, mock_session_class):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = make_config(Path(tmpdir))
+            payload = self._post_payload(
+                config, mock_session_class, 8000, thinking_budget=16000
+            )
+            self.assertEqual(payload["max_tokens"], 16000 + 4096)
+
     @patch("scriptchat.core.anthropic_client.requests.Session")
     def test_chat_with_thinking_includes_thinking_param(self, mock_session_class):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -58,6 +58,12 @@ THINKING_BUDGET_PRESETS = {
     "max": 55000,
 }
 
+# Default max output tokens when the model entry doesn't set max_tokens
+DEFAULT_MAX_TOKENS = 8192
+
+# Above this, Anthropic recommends streaming to avoid long-request timeouts
+STREAMING_MAX_TOKENS_THRESHOLD = 16000
+
 # Models that require adaptive thinking + output_config.effort and reject
 # `thinking.type=enabled`, `budget_tokens`, and sampling params (temperature/top_p/top_k).
 ADAPTIVE_THINKING_MODELS = ("claude-opus-4-7",)
@@ -124,7 +130,9 @@ class AnthropicChatClient:
             system_text = convo.system_prompt
 
         # Build payload
-        max_tokens = 8192  # Default max output tokens
+        # Max output tokens: model config if set, otherwise default
+        model_cfg = self.config.get_model(convo.provider_id, convo.model_name)
+        max_tokens = model_cfg.max_tokens or DEFAULT_MAX_TOKENS
         payload: dict = {
             "model": convo.model_name,
             "max_tokens": max_tokens,
@@ -194,6 +202,14 @@ class AnthropicChatClient:
                 payload["temperature"] = min(1.0, convo.temperature)
 
         url = f"{self.provider.api_url.rstrip('/')}/v1/messages"
+
+        if (
+            not streaming
+            and self.provider.streaming
+            and payload["max_tokens"] > STREAMING_MAX_TOKENS_THRESHOLD
+        ):
+            streaming = True
+            logger.debug("Forcing streaming due to max_tokens > 16000")
 
         if streaming and self.provider.streaming:
             payload["stream"] = True

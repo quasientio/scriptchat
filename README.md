@@ -115,7 +115,7 @@ models = [
   { name = "accounts/fireworks/models/kimi-k2-thinking", alias = "kimi", max_tokens = 16384, reasoning_levels = ["low", "medium", "high"] }
 ]
 ```
-Streaming is auto-enabled when `max_tokens > 4096` (required by some providers).
+Streaming is auto-enabled when `max_tokens > 4096` (required by some providers); for Anthropic models, when `max_tokens > 16000`. For Anthropic models, `max_tokens` defaults to 8192 when unset.
 
 **Roles:** Define named system prompts in `config.toml` for quick switching via `/role`:
 ```toml
