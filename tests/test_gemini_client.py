@@ -14,6 +14,7 @@
 
 """Tests for Gemini client."""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -70,7 +71,11 @@ class GeminiClientTests(unittest.TestCase):
             self.assertEqual(client.session.headers["x-goog-api-key"], "test-key")
 
     def test_client_initialization_without_api_key(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.dict(os.environ, {}, clear=False),
+        ):
+            os.environ.pop("GEMINI_API_KEY", None)
             config = make_config(Path(tmpdir))
             provider = config.providers[0]
             provider.api_key = ""

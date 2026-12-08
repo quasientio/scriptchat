@@ -29,10 +29,10 @@ def make_config(tmp_path: Path):
         type="anthropic",
         api_url="https://api.anthropic.com",
         api_key="test-key",
-        models=[ModelConfig(name="claude-3-5-sonnet-20241022", context=200000)],
+        models=[ModelConfig(name="claude-sonnet-4-5-20250929", context=200000)],
         streaming=True,
         headers={},
-        default_model="claude-3-5-sonnet-20241022",
+        default_model="claude-sonnet-4-5-20250929",
     )
     return Config(
         api_url="https://api.anthropic.com",
@@ -42,7 +42,7 @@ def make_config(tmp_path: Path):
         enable_streaming=False,
         system_prompt=None,
         default_provider="anthropic",
-        default_model="claude-3-5-sonnet-20241022",
+        default_model="claude-sonnet-4-5-20250929",
         default_temperature=0.7,
         timeout=30,
         file_confirm_threshold_bytes=40_000,
@@ -59,7 +59,7 @@ def make_state(tmpdir: Path, messages=None, tokens_in=0, tokens_out=0):
     convo = Conversation(
         id="test",
         provider_id="anthropic",
-        model_name="claude-3-5-sonnet-20241022",
+        model_name="claude-sonnet-4-5-20250929",
         temperature=0.7,
         system_prompt=None,
         messages=messages or [],

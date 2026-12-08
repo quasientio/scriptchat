@@ -35,10 +35,10 @@ def make_config(tmp_path: Path):
         type="anthropic",
         api_url="https://api.anthropic.com",
         api_key="test-key",
-        models=[ModelConfig(name="claude-3-5-sonnet-20241022", context=200000)],
+        models=[ModelConfig(name="claude-sonnet-4-5-20250929", context=200000)],
         streaming=True,
         headers={},
-        default_model="claude-3-5-sonnet-20241022",
+        default_model="claude-sonnet-4-5-20250929",
     )
     return Config(
         api_url="https://api.anthropic.com",
@@ -48,7 +48,7 @@ def make_config(tmp_path: Path):
         enable_streaming=False,
         system_prompt=None,
         default_provider="anthropic",
-        default_model="claude-3-5-sonnet-20241022",
+        default_model="claude-sonnet-4-5-20250929",
         default_temperature=0.7,
         timeout=30,
         file_confirm_threshold_bytes=40_000,
@@ -65,7 +65,7 @@ def make_state(tmpdir: Path, messages=None, tokens_in=0, tokens_out=0):
     convo = Conversation(
         id="test",
         provider_id="anthropic",
-        model_name="claude-3-5-sonnet-20241022",
+        model_name="claude-sonnet-4-5-20250929",
         temperature=0.7,
         system_prompt=None,
         messages=messages or [],
@@ -97,7 +97,7 @@ class TestCostCommand(unittest.TestCase):
                     meta={
                         "output_tokens": 50,
                         "input_tokens": 100,
-                        "model": "claude-3-5-sonnet-20241022",
+                        "model": "claude-sonnet-4-5-20250929",
                         "provider_id": "anthropic",
                     },
                 ),
@@ -123,7 +123,7 @@ class TestCostCommand(unittest.TestCase):
                     meta={
                         "output_tokens": 500,
                         "input_tokens": 200,
-                        "model": "claude-3-5-sonnet-20241022",
+                        "model": "claude-sonnet-4-5-20250929",
                         "provider_id": "anthropic",
                     },
                 ),
@@ -157,7 +157,7 @@ class TestCostCommand(unittest.TestCase):
                     meta={
                         "output_tokens": 100,
                         "input_tokens": 50,
-                        "model": "claude-3-5-sonnet-20241022",
+                        "model": "claude-sonnet-4-5-20250929",
                         "provider_id": "anthropic",
                     },
                 ),
@@ -168,7 +168,7 @@ class TestCostCommand(unittest.TestCase):
                     meta={
                         "output_tokens": 200,
                         "input_tokens": 80,
-                        "model": "claude-3-5-sonnet-20241022",
+                        "model": "claude-sonnet-4-5-20250929",
                         "provider_id": "anthropic",
                     },
                 ),
@@ -244,7 +244,7 @@ class TestCostCommand(unittest.TestCase):
                     meta={
                         "output_tokens": 100,
                         "input_tokens": 50,
-                        "model": "claude-3-5-sonnet-20241022",
+                        "model": "claude-sonnet-4-5-20250929",
                         "provider_id": "anthropic",
                     },
                 ),
@@ -328,13 +328,13 @@ class TestMessageMetaPersistence(unittest.TestCase):
             meta_data = {
                 "output_tokens": 150,
                 "input_tokens": 80,
-                "model": "claude-3-5-sonnet-20241022",
+                "model": "claude-sonnet-4-5-20250929",
                 "provider_id": "anthropic",
             }
             convo = Conversation(
                 id=None,
                 provider_id="anthropic",
-                model_name="claude-3-5-sonnet-20241022",
+                model_name="claude-sonnet-4-5-20250929",
                 temperature=0.7,
                 messages=[
                     Message(role="user", content="Hello"),
@@ -362,9 +362,7 @@ class TestMessageMetaPersistence(unittest.TestCase):
             loaded = load_conversation(root, saved.id)
 
             # Find the assistant message (skip system if present)
-            assistant_msgs = [
-                m for m in loaded.messages if m.role == "assistant"
-            ]
+            assistant_msgs = [m for m in loaded.messages if m.role == "assistant"]
             self.assertEqual(len(assistant_msgs), 1)
             self.assertIsNotNone(assistant_msgs[0].meta)
             self.assertEqual(assistant_msgs[0].meta["output_tokens"], 150)
@@ -378,7 +376,7 @@ class TestMessageMetaPersistence(unittest.TestCase):
             convo = Conversation(
                 id=None,
                 provider_id="anthropic",
-                model_name="claude-3-5-sonnet-20241022",
+                model_name="claude-sonnet-4-5-20250929",
                 temperature=0.7,
                 messages=[
                     Message(role="user", content="Hello"),
@@ -402,7 +400,7 @@ class TestMessageMetaPersistence(unittest.TestCase):
             convo = Conversation(
                 id=None,
                 provider_id="anthropic",
-                model_name="claude-3-5-sonnet-20241022",
+                model_name="claude-sonnet-4-5-20250929",
                 temperature=0.7,
                 messages=[
                     Message(role="user", content="Hello"),
@@ -414,9 +412,7 @@ class TestMessageMetaPersistence(unittest.TestCase):
 
             # Load and check meta is None
             loaded = load_conversation(root, saved.id)
-            assistant_msgs = [
-                m for m in loaded.messages if m.role == "assistant"
-            ]
+            assistant_msgs = [m for m in loaded.messages if m.role == "assistant"]
             self.assertEqual(len(assistant_msgs), 1)
             self.assertIsNone(assistant_msgs[0].meta)
 
@@ -428,7 +424,7 @@ class TestMessageMetaPersistence(unittest.TestCase):
             convo = Conversation(
                 id=None,
                 provider_id="anthropic",
-                model_name="claude-3-5-sonnet-20241022",
+                model_name="claude-sonnet-4-5-20250929",
                 temperature=0.7,
                 messages=[
                     Message(role="user", content="Hello"),
@@ -469,7 +465,7 @@ class TestMessageMetaPersistence(unittest.TestCase):
             convo = Conversation(
                 id=None,
                 provider_id="anthropic",
-                model_name="claude-3-5-sonnet-20241022",
+                model_name="claude-sonnet-4-5-20250929",
                 temperature=0.7,
                 messages=[
                     Message(role="user", content="Q1"),
@@ -490,9 +486,7 @@ class TestMessageMetaPersistence(unittest.TestCase):
             saved = save_conversation(root, convo, save_name="multi-meta")
             loaded = load_conversation(root, saved.id)
 
-            assistant_msgs = [
-                m for m in loaded.messages if m.role == "assistant"
-            ]
+            assistant_msgs = [m for m in loaded.messages if m.role == "assistant"]
             self.assertEqual(len(assistant_msgs), 2)
             self.assertEqual(assistant_msgs[0].meta["output_tokens"], 100)
             self.assertEqual(assistant_msgs[1].meta["output_tokens"], 200)

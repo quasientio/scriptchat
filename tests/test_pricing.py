@@ -39,7 +39,7 @@ class TestPricing(unittest.TestCase):
 
     def test_get_pricing_anthropic_models(self):
         """Test get_pricing for Anthropic Claude models."""
-        pricing = get_pricing("claude-3-5-sonnet-20241022")
+        pricing = get_pricing("claude-sonnet-4-5-20250929")
         self.assertIsNotNone(pricing)
         input_price, output_price = pricing
         self.assertGreater(input_price, 0)

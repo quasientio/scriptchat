@@ -17,6 +17,10 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Refreshed model defaults and pricing** from LiteLLM (re-run of `scripts/update_model_defaults.py`)
+  - New Anthropic models: Claude Fable 5/5.1/5.2, Mythos 5/5.1/5.2, Opus 4.7/4.8/5/5.5, Sonnet 4.6/5/5.5, Haiku 5.5
+  - New OpenAI (GPT-5.x/6.x), Gemini 3.x, Grok 4.x, DeepSeek V4, Mistral and Fireworks models
+  - Models retired upstream (e.g. Claude 3.x, Gemini 1.5, GPT-4 32k) are no longer listed
 - **Adaptive thinking for Claude Opus 4.7+** - Uses `thinking.type=adaptive` with `output_config.effort` and omits sampling params
 - **`/cost` command** - Show conversation cost using actual API-reported output tokens
   - Uses per-message metadata (`nnnn_llm_meta.json`) to persist actual output token counts from LLM responses
