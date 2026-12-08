@@ -17,6 +17,7 @@ Types of changes:
 ## [Unreleased]
 
 ### Added
+- **Adaptive thinking for Claude Opus 4.7+** - Uses `thinking.type=adaptive` with `output_config.effort` and omits sampling params
 - **`/cost` command** - Show conversation cost using actual API-reported output tokens
   - Uses per-message metadata (`nnnn_llm_meta.json`) to persist actual output token counts from LLM responses
   - Falls back to estimated tokens for older conversations without metadata

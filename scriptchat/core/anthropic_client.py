@@ -48,7 +48,7 @@ def _resolve_api_key(provider: ProviderConfig) -> Optional[str]:
     return None
 
 
-# Mapping from reasoning levels to thinking budget tokens
+# Mapping from reasoning levels to thinking budget tokens (legacy thinking API)
 # Values chosen to fit within Claude Sonnet 4.5's 64000 max_tokens limit
 # (thinking budget + output tokens must not exceed model's max_tokens)
 THINKING_BUDGET_PRESETS = {
@@ -57,6 +57,14 @@ THINKING_BUDGET_PRESETS = {
     "high": 32000,
     "max": 55000,
 }
+
+# Models that require adaptive thinking + output_config.effort and reject
+# `thinking.type=enabled`, `budget_tokens`, and sampling params (temperature/top_p/top_k).
+ADAPTIVE_THINKING_MODELS = ("claude-opus-4-7",)
+
+
+def _uses_adaptive_thinking(model_name: str) -> bool:
+    return any(model_name.startswith(prefix) for prefix in ADAPTIVE_THINKING_MODELS)
 
 
 class AnthropicChatClient:
@@ -162,17 +170,28 @@ class AnthropicChatClient:
         if enabled_tools:
             payload["tools"] = enabled_tools
 
-        # Handle extended thinking
-        thinking_budget = self._get_thinking_budget(convo)
-        if thinking_budget:
-            payload["thinking"] = {"type": "enabled", "budget_tokens": thinking_budget}
-            # When thinking is enabled, max_tokens must be > budget_tokens
-            payload["max_tokens"] = max(max_tokens, thinking_budget + 4096)
-            # Anthropic requires temperature=1 when thinking is enabled
-            payload["temperature"] = 1.0
+        # Handle extended thinking. Opus 4.7+ uses adaptive thinking with
+        # output_config.effort and rejects budget_tokens / temperature / top_p / top_k.
+        if _uses_adaptive_thinking(convo.model_name):
+            reasoning_level = getattr(convo, "reasoning_level", None)
+            if reasoning_level:
+                payload["thinking"] = {"type": "adaptive"}
+                if reasoning_level in ("low", "medium", "high", "max"):
+                    payload["output_config"] = {"effort": reasoning_level}
         else:
-            # Add temperature (Anthropic supports 0.0-1.0, we clamp if needed)
-            payload["temperature"] = min(1.0, convo.temperature)
+            thinking_budget = self._get_thinking_budget(convo)
+            if thinking_budget:
+                payload["thinking"] = {
+                    "type": "enabled",
+                    "budget_tokens": thinking_budget,
+                }
+                # When thinking is enabled, max_tokens must be > budget_tokens
+                payload["max_tokens"] = max(max_tokens, thinking_budget + 4096)
+                # Anthropic requires temperature=1 when thinking is enabled
+                payload["temperature"] = 1.0
+            else:
+                # Add temperature (Anthropic supports 0.0-1.0, we clamp if needed)
+                payload["temperature"] = min(1.0, convo.temperature)
 
         url = f"{self.provider.api_url.rstrip('/')}/v1/messages"
 
