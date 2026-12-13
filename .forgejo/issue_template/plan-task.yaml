@@ -35,6 +35,12 @@ body:
       required: true
 
   - type: textarea
+    id: critic_notes
+    attributes:
+      label: Critic Notes
+      description: Non-blocking plan critic warnings about this task
+
+  - type: textarea
     id: context
     attributes:
       label: Context
