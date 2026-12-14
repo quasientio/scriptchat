@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
 ### Added
 - **Refreshed model defaults and pricing** from LiteLLM (re-run of `scripts/update_model_defaults.py`)
   - New Anthropic models: Claude Fable 5/5.1/5.2, Mythos 5/5.1/5.2, Opus 4.7/4.8/5/5.5, Sonnet 4.6/5/5.5, Haiku 5.5
