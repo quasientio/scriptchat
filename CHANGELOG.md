@@ -38,26 +38,6 @@ Types of changes:
   - Tool calling via `functionDeclarations` format
   - Streaming and non-streaming modes
   - Configure with `type = "gemini"` in `[[providers]]` section
-
-### Changed
-- **`/profile` now shows `max_tokens`** when configured on the current model, making it easier to verify output token limits for thinking models.
-- **`--continue-on-error` now covers chat errors** - In batch mode, timeouts and other chat errors no longer stop the script immediately. With `--continue-on-error`, the script continues to the next line, allowing `/save` or `/export` to run and preserve the conversation. Exit code is still 1 if any errors occurred.
-- **`/retry` handles unanswered messages** - When the last message is a user message with no response (e.g., after a timeout), `/retry` now resends that message instead of looking for a previous assistant response to regenerate.
-- **Unified model data updates** - `scripts/update_model_defaults.py` now uses [LiteLLM's pricing data](https://github.com/BerriAI/litellm) as the single source for both context limits and pricing. Run `python scripts/update_model_defaults.py` to refresh both `model_defaults.py` and `pricing.py`.
-- **Expanded pricing coverage** - Added pricing for 400+ models including:
-  - Latest OpenAI models (GPT-5, GPT-4.1, o3/o4-mini)
-  - All Claude 4 variants (Opus 4.5, Sonnet 4, Haiku 4.5)
-  - Mistral models (mistral-large, codestral, pixtral)
-  - xAI Grok models (grok-2, grok-3, grok-4)
-  - Cohere Command models
-  - Google Gemini 2.0/2.5/3.0 models
-  - **Fireworks AI** models (deepseek-v3, kimi-k2, gpt-oss, qwen, llama, etc.)
-- **Updated context limits** from LiteLLM's comprehensive model database
-- **`/tokens` now counts only user/assistant messages** - System prompts and notes are excluded from token counts since they don't represent actual conversation exchanges. Shows a helpful message if no conversation has started yet.
-- **`/file` and `/folder` now save token counts** - Token estimates are persisted in conversation metadata, so `/tokens` shows accurate counts even when referenced files are missing (e.g., old conversations opened on a different machine).
-- **`/summarize` no longer blocks the UI** - In TUI mode, the command now runs asynchronously with a thinking animation, keeping the interface responsive during summary generation.
-
-### Added
 - **Bookmark subcommands** for managing conversation bookmarks
   - `/bookmark` or `/bookmark list` - List all bookmarks
   - `/bookmark set <name> [index]` - Create bookmark at last message or specific index
@@ -69,15 +49,6 @@ Types of changes:
 - **New example scripts**:
   - `examples/template-demo.sc` - Demonstrates `/template` commands for saving and reusing prompt patterns
   - `examples/include-demo/` - Shows modular script organization with `/include` for shared setup
-
-### Fixed
-- **Anthropic `max_tokens`** - Model entry `max_tokens` is now honored (previously always 8192); defaults to 8192 when unset. Streaming is forced above 16000
-- **Bookmark indices preserved correctly after save/reload** - System messages are now correctly identified as persistent, preventing bookmark index shift when conversations are saved and reloaded
-- **`/goto` now positions cursor at bookmarked message** - Previously just focused the buffer without setting cursor position
-- **`/assert-output` now works with `/template` commands** - Template operations (save, list, insert, rm) now capture output for assertion verification in batch mode
-- **`/open --idx` now works correctly with filtered `/chats` listings** - Filtered listings (e.g., `/chats --untagged`) now display canonical indexes that match the base list, so `/open --idx N` opens the expected conversation
-
-### Added
 - **Full JSONPath support for `/assert-json`** using the `jsonpath-ng` library
   - Query mode: `/assert-json $[*]` returns all array elements
   - Assertion mode: `/assert-json $[0].name="Alice"` validates specific values
@@ -147,86 +118,6 @@ Types of changes:
   - System prompt can be set with `prompt` field to override the default system prompt for a preset
   - Temperature can be set with `temperature` field (0.0-2.0) to control response randomness
   - Example: `[[presets]]` with `name = "opus-high"`, `model = "anthropic/claude-opus-4-5"`, `reason = "high"`, `prompt = "You are an expert AI assistant."`, `temperature = 0.3`
-
-### Changed
-- Config key `conversations_dir` renamed to `chats_dir` for consistency with `--chats` CLI flag
-  - Old key `conversations_dir` still supported for backward compatibility
-- **Improved `/help` command formatting**
-  - Descriptions now wrap at 100 characters with proper indentation
-  - Long command usage strings appear on separate line from description
-  - Consistent indentation for wrapped text improves readability
-- **Autocomplete list now automatically derived from `COMMAND_REGISTRY`**
-  - Eliminates duplicate command list maintenance
-  - New commands added to `COMMAND_REGISTRY` automatically appear in autocomplete
-  - Batch-only commands (e.g., `/include`, `/sleep`) excluded from TUI autocomplete
-  - Use `/help` to discover all commands including batch-only ones
-  - Test added to ensure autocomplete stays synchronized with command registry
-- Status bar now displays conversation name using the same format as `/chats` output
-  - Shows the trimmed display name (without datetime and model prefix)
-  - Includes the conversation index in square brackets (e.g., `[3] my-chat`)
-  - Unsaved conversations still show `<unsaved>`
-- **BREAKING**: Archived conversations now stored in `archive.zip` instead of `.archive/` directory
-  - Reduces filesystem clutter and makes archives more portable
-  - Migration script provided: `python migrate_archive.py [conversations_dir]`
-  - Existing functionality unchanged: `/archive`, `/unarchive`, `/open --archived`, and `/chats --archived` work as before
-- Browser-opening tests are now skipped by default; run with `pytest --browser` to include them
-- Tab key behavior: now switches focus between input and conversation panes when no completions are available
-  - In input pane: Tab completes commands/paths if available, otherwise switches to conversation pane
-  - In conversation pane: Tab always returns to input pane
-  - Maintains existing autocomplete behavior when completions are available
-- Selection menu navigation: Page Up/Page Down keys now supported for faster navigation
-  - Page Down: Jump to last visible item, then scroll down by one page
-  - Page Up: Jump to first visible item, then scroll up by one page
-  - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
-
-### Fixed
-- **Confirmation dialog button navigation now works correctly**
-  - Fixed bug where pressing Enter on "Cancel" button (default focus) would delete the conversation instead of canceling
-  - Fixed bug where `/del <index>` followed by Tab to "Delete" and Enter would show "Conversation deleted: None"
-  - Enter key now respects which button is active (Cancel vs Delete/Confirm)
-  - Dialog close callbacks no longer trigger when explicitly confirming/canceling with buttons
-  - Affects all confirmation dialogs (delete, clear) - Tab to switch between buttons, Enter to activate
-- **UP/DOWN arrow keys now navigate history at multiline text boundaries**
-  - When cursor is on first line, UP navigates to previous history entry
-  - When cursor is on last line, DOWN navigates to next history entry or clears input
-  - Middle lines still use UP/DOWN for cursor movement within the text
-  - Resolves issue where multiline messages blocked all history navigation
-- `/unfolder` now expands `~` to home directory consistently with `/folder` command
-  - Previously `/folder ~/path` worked but `/unfolder ~/path` failed with "Folder not registered"
-  - Both commands now use `Path.expanduser()` to resolve tilde paths before registry operations
-- **Reasoning models on Fireworks now work correctly** - Fixed regression where `api_format="chat"` was ignored for models with `reasoning_levels` configured
-  - Affected models: `kimi-k2-thinking`, `gpt-oss-120b`, `deepseek-v3p2` on Fireworks
-  - Bug introduced in tool calling feature (commit e0bb1f0e) which forced Responses API for all reasoning models
-  - Now respects explicit `api_format` setting: providers with `api_format="chat"` use Chat Completions API with `reasoning_effort` parameter
-  - OpenAI provider still defaults to Responses API when `api_format` not specified
-  - Added debug logging for `max_tokens`, usage tracking, and content length to help diagnose similar issues
-- `/export html` now opens the exported conversation file in browser instead of the index.html
-- `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
-- Conversations now sorted by last modified date instead of creation date in `/export-all` and selection menus
-- `/append` command now appears in autocomplete and supports path completion
-- `/alias` command now appears in autocomplete
-- **OpenAI tool calling format** now correctly adapts to API type:
-  - Responses API (`/v1/responses`) uses flat format: `{type, name, description, parameters}`
-  - Chat Completions API (`/v1/chat/completions`) uses nested format: `{type: "function", function: {name, description, parameters}}`
-  - Fixes HTTP 400 errors when using tool calling with reasoning models
-- **Tool call responses now displayed correctly across all providers**:
-  - OpenAI Responses API: Extracts tool calls from `output` array with `type='function'` or `type='tool_call'`
-  - OpenAI Chat Completions (non-streaming): Extracts tool calls from `message.tool_calls` array
-  - OpenAI Chat Completions (streaming): Accumulates tool call deltas from `delta.tool_calls` and formats after stream completes
-  - Anthropic Messages API (non-streaming): Extracts tool calls from `content` blocks with `type='tool_use'`
-  - Anthropic Messages API (streaming): Accumulates tool inputs from `input_json_delta` events during streaming
-  - Tool calls are formatted as readable text: `[Calling tool: name with arguments: {...}]`
-  - Fixes empty assistant responses when models request tool calls (was only showing output tokens but no content)
-- **Multi-line `/prompt` command** now works correctly in batch mode:
-  - Inline triple-quoted strings (e.g., `/prompt """system prompt here"""`) are properly parsed
-  - Multi-line system prompts spanning multiple lines are correctly combined
-  - Triple quotes are automatically stripped from the prompt content
-- **OpenAI Responses API response extraction** now correctly handles tool calls:
-  - Extracts text from `output` array items with `type='text'` or `type='message'`
-  - Formats tool calls as readable text: `[Calling tool: get_weather with arguments: {...}]`
-  - Fixes empty assistant responses when using Responses API with tool calling
-
-### Added
 - `/help` command now available in batch mode
   - Can be used in scripts and piped input
   - Supports all variations: `/help`, `/help <command>`, and `/help <search>`
@@ -329,6 +220,105 @@ Types of changes:
 - `/export html` and `/export-all html` now automatically open the index.html in default browser
   - Uses webbrowser module as primary method with platform-specific fallbacks
   - Works in both TUI and batch mode
+
+### Changed
+- **`/profile` now shows `max_tokens`** when configured on the current model, making it easier to verify output token limits for thinking models.
+- **`--continue-on-error` now covers chat errors** - In batch mode, timeouts and other chat errors no longer stop the script immediately. With `--continue-on-error`, the script continues to the next line, allowing `/save` or `/export` to run and preserve the conversation. Exit code is still 1 if any errors occurred.
+- **`/retry` handles unanswered messages** - When the last message is a user message with no response (e.g., after a timeout), `/retry` now resends that message instead of looking for a previous assistant response to regenerate.
+- **Unified model data updates** - `scripts/update_model_defaults.py` now uses [LiteLLM's pricing data](https://github.com/BerriAI/litellm) as the single source for both context limits and pricing. Run `python scripts/update_model_defaults.py` to refresh both `model_defaults.py` and `pricing.py`.
+- **Expanded pricing coverage** - Added pricing for 400+ models including:
+  - Latest OpenAI models (GPT-5, GPT-4.1, o3/o4-mini)
+  - All Claude 4 variants (Opus 4.5, Sonnet 4, Haiku 4.5)
+  - Mistral models (mistral-large, codestral, pixtral)
+  - xAI Grok models (grok-2, grok-3, grok-4)
+  - Cohere Command models
+  - Google Gemini 2.0/2.5/3.0 models
+  - **Fireworks AI** models (deepseek-v3, kimi-k2, gpt-oss, qwen, llama, etc.)
+- **Updated context limits** from LiteLLM's comprehensive model database
+- **`/tokens` now counts only user/assistant messages** - System prompts and notes are excluded from token counts since they don't represent actual conversation exchanges. Shows a helpful message if no conversation has started yet.
+- **`/file` and `/folder` now save token counts** - Token estimates are persisted in conversation metadata, so `/tokens` shows accurate counts even when referenced files are missing (e.g., old conversations opened on a different machine).
+- **`/summarize` no longer blocks the UI** - In TUI mode, the command now runs asynchronously with a thinking animation, keeping the interface responsive during summary generation.
+- Config key `conversations_dir` renamed to `chats_dir` for consistency with `--chats` CLI flag
+  - Old key `conversations_dir` still supported for backward compatibility
+- **Improved `/help` command formatting**
+  - Descriptions now wrap at 100 characters with proper indentation
+  - Long command usage strings appear on separate line from description
+  - Consistent indentation for wrapped text improves readability
+- **Autocomplete list now automatically derived from `COMMAND_REGISTRY`**
+  - Eliminates duplicate command list maintenance
+  - New commands added to `COMMAND_REGISTRY` automatically appear in autocomplete
+  - Batch-only commands (e.g., `/include`, `/sleep`) excluded from TUI autocomplete
+  - Use `/help` to discover all commands including batch-only ones
+  - Test added to ensure autocomplete stays synchronized with command registry
+- Status bar now displays conversation name using the same format as `/chats` output
+  - Shows the trimmed display name (without datetime and model prefix)
+  - Includes the conversation index in square brackets (e.g., `[3] my-chat`)
+  - Unsaved conversations still show `<unsaved>`
+- **BREAKING**: Archived conversations now stored in `archive.zip` instead of `.archive/` directory
+  - Reduces filesystem clutter and makes archives more portable
+  - Migration script provided: `python migrate_archive.py [conversations_dir]`
+  - Existing functionality unchanged: `/archive`, `/unarchive`, `/open --archived`, and `/chats --archived` work as before
+- Browser-opening tests are now skipped by default; run with `pytest --browser` to include them
+- Tab key behavior: now switches focus between input and conversation panes when no completions are available
+  - In input pane: Tab completes commands/paths if available, otherwise switches to conversation pane
+  - In conversation pane: Tab always returns to input pane
+  - Maintains existing autocomplete behavior when completions are available
+- Selection menu navigation: Page Up/Page Down keys now supported for faster navigation
+  - Page Down: Jump to last visible item, then scroll down by one page
+  - Page Up: Jump to first visible item, then scroll up by one page
+  - Applies to all selection menus (/open, /model, /search, /reason, /log-level)
+
+### Fixed
+- **Anthropic `max_tokens`** - Model entry `max_tokens` is now honored (previously always 8192); defaults to 8192 when unset. Streaming is forced above 16000
+- **Bookmark indices preserved correctly after save/reload** - System messages are now correctly identified as persistent, preventing bookmark index shift when conversations are saved and reloaded
+- **`/goto` now positions cursor at bookmarked message** - Previously just focused the buffer without setting cursor position
+- **`/assert-output` now works with `/template` commands** - Template operations (save, list, insert, rm) now capture output for assertion verification in batch mode
+- **`/open --idx` now works correctly with filtered `/chats` listings** - Filtered listings (e.g., `/chats --untagged`) now display canonical indexes that match the base list, so `/open --idx N` opens the expected conversation
+- **Confirmation dialog button navigation now works correctly**
+  - Fixed bug where pressing Enter on "Cancel" button (default focus) would delete the conversation instead of canceling
+  - Fixed bug where `/del <index>` followed by Tab to "Delete" and Enter would show "Conversation deleted: None"
+  - Enter key now respects which button is active (Cancel vs Delete/Confirm)
+  - Dialog close callbacks no longer trigger when explicitly confirming/canceling with buttons
+  - Affects all confirmation dialogs (delete, clear) - Tab to switch between buttons, Enter to activate
+- **UP/DOWN arrow keys now navigate history at multiline text boundaries**
+  - When cursor is on first line, UP navigates to previous history entry
+  - When cursor is on last line, DOWN navigates to next history entry or clears input
+  - Middle lines still use UP/DOWN for cursor movement within the text
+  - Resolves issue where multiline messages blocked all history navigation
+- `/unfolder` now expands `~` to home directory consistently with `/folder` command
+  - Previously `/folder ~/path` worked but `/unfolder ~/path` failed with "Folder not registered"
+  - Both commands now use `Path.expanduser()` to resolve tilde paths before registry operations
+- **Reasoning models on Fireworks now work correctly** - Fixed regression where `api_format="chat"` was ignored for models with `reasoning_levels` configured
+  - Affected models: `kimi-k2-thinking`, `gpt-oss-120b`, `deepseek-v3p2` on Fireworks
+  - Bug introduced in tool calling feature (commit e0bb1f0e) which forced Responses API for all reasoning models
+  - Now respects explicit `api_format` setting: providers with `api_format="chat"` use Chat Completions API with `reasoning_effort` parameter
+  - OpenAI provider still defaults to Responses API when `api_format` not specified
+  - Added debug logging for `max_tokens`, usage tracking, and content length to help diagnose similar issues
+- `/export html` now opens the exported conversation file in browser instead of the index.html
+- `/export-all` now correctly exports archived conversations (was failing to find them in `.archive/` subdirectory)
+- Conversations now sorted by last modified date instead of creation date in `/export-all` and selection menus
+- `/append` command now appears in autocomplete and supports path completion
+- `/alias` command now appears in autocomplete
+- **OpenAI tool calling format** now correctly adapts to API type:
+  - Responses API (`/v1/responses`) uses flat format: `{type, name, description, parameters}`
+  - Chat Completions API (`/v1/chat/completions`) uses nested format: `{type: "function", function: {name, description, parameters}}`
+  - Fixes HTTP 400 errors when using tool calling with reasoning models
+- **Tool call responses now displayed correctly across all providers**:
+  - OpenAI Responses API: Extracts tool calls from `output` array with `type='function'` or `type='tool_call'`
+  - OpenAI Chat Completions (non-streaming): Extracts tool calls from `message.tool_calls` array
+  - OpenAI Chat Completions (streaming): Accumulates tool call deltas from `delta.tool_calls` and formats after stream completes
+  - Anthropic Messages API (non-streaming): Extracts tool calls from `content` blocks with `type='tool_use'`
+  - Anthropic Messages API (streaming): Accumulates tool inputs from `input_json_delta` events during streaming
+  - Tool calls are formatted as readable text: `[Calling tool: name with arguments: {...}]`
+  - Fixes empty assistant responses when models request tool calls (was only showing output tokens but no content)
+- **Multi-line `/prompt` command** now works correctly in batch mode:
+  - Inline triple-quoted strings (e.g., `/prompt """system prompt here"""`) are properly parsed
+  - Multi-line system prompts spanning multiple lines are correctly combined
+  - Triple quotes are automatically stripped from the prompt content
+- **OpenAI Responses API response extraction** now correctly handles tool calls:
+  - Extracts text from `output` array items with `type='text'` or `type='message'`
+  - Formats tool calls as readable text: `[Calling tool: get_weather with arguments: {...}]`
+  - Fixes empty assistant responses when using Responses API with tool calling
 
 ### Security
 - Resolved Bandit medium/high severity warnings across the codebase
