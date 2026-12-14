@@ -17,6 +17,7 @@
 import json
 import logging
 import os
+import re
 from typing import Optional
 
 import requests  # type: ignore[import-untyped]
@@ -64,13 +65,35 @@ DEFAULT_MAX_TOKENS = 8192
 # Above this, Anthropic recommends streaming to avoid long-request timeouts
 STREAMING_MAX_TOKENS_THRESHOLD = 16000
 
-# Models that require adaptive thinking + output_config.effort and reject
-# `thinking.type=enabled`, `budget_tokens`, and sampling params (temperature/top_p/top_k).
-ADAPTIVE_THINKING_MODELS = ("claude-opus-4-7",)
+# Claude 4.7+ models (and every 5.x model: Opus, Sonnet, Haiku, Fable, Mythos)
+# require adaptive thinking + output_config.effort and reject `thinking.type=enabled`,
+# `budget_tokens`, and sampling params (temperature/top_p/top_k). Opus 4.6 and
+# Sonnet 4.6 still accept budget_tokens and temperature, so they keep the legacy path.
+ADAPTIVE_THINKING_MIN_VERSION = (4, 7)
+
+# Effort levels accepted by output_config.effort
+ADAPTIVE_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+# Matches the version in model IDs such as:
+#   claude-opus-5-5, claude-fable-5-2, claude-sonnet-5, claude-opus-4-7,
+#   claude-sonnet-4-20250514 (minor absent; date suffix ignored),
+#   claude-3-7-sonnet-20250219 (legacy naming), anthropic.claude-opus-5-5 (Bedrock)
+_CLAUDE_VERSION_RE = re.compile(
+    r"claude-(?:[a-z]+-)?(\d{1,2})(?:-(\d{1,2}))?(?=-|$|@|:)"
+)
+
+
+def _claude_version(model_name: str) -> Optional[tuple[int, int]]:
+    """Extract (major, minor) from a Claude model ID, or None if unrecognized."""
+    match = _CLAUDE_VERSION_RE.search(model_name.lower())
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2) or 0)
 
 
 def _uses_adaptive_thinking(model_name: str) -> bool:
-    return any(model_name.startswith(prefix) for prefix in ADAPTIVE_THINKING_MODELS)
+    version = _claude_version(model_name)
+    return version is not None and version >= ADAPTIVE_THINKING_MIN_VERSION
 
 
 class AnthropicChatClient:
@@ -178,13 +201,13 @@ class AnthropicChatClient:
         if enabled_tools:
             payload["tools"] = enabled_tools
 
-        # Handle extended thinking. Opus 4.7+ uses adaptive thinking with
+        # Handle extended thinking. Claude 4.7+ uses adaptive thinking with
         # output_config.effort and rejects budget_tokens / temperature / top_p / top_k.
         if _uses_adaptive_thinking(convo.model_name):
             reasoning_level = getattr(convo, "reasoning_level", None)
             if reasoning_level:
                 payload["thinking"] = {"type": "adaptive"}
-                if reasoning_level in ("low", "medium", "high", "max"):
+                if reasoning_level in ADAPTIVE_EFFORT_LEVELS:
                     payload["output_config"] = {"effort": reasoning_level}
         else:
             thinking_budget = self._get_thinking_budget(convo)

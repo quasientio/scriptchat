@@ -22,6 +22,8 @@ from unittest.mock import patch, MagicMock
 from scriptchat.core.anthropic_client import (
     AnthropicChatClient,
     THINKING_BUDGET_PRESETS,
+    _claude_version,
+    _uses_adaptive_thinking,
 )
 from scriptchat.core.config import Config, ModelConfig, ProviderConfig
 from scriptchat.core.conversations import Conversation, Message
@@ -405,3 +407,103 @@ class AnthropicClientTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdaptiveThinkingDetectionTests(unittest.TestCase):
+    """Model-version detection for adaptive vs. legacy (budget_tokens) thinking."""
+
+    def test_claude_version_parsing(self):
+        cases = {
+            "claude-opus-5-5": (5, 5),
+            "claude-fable-5-2": (5, 2),
+            "claude-sonnet-5": (5, 0),
+            "claude-opus-4-7": (4, 7),
+            "claude-sonnet-4-20250514": (4, 0),
+            "claude-3-7-sonnet-20250219": (3, 7),
+            "claude-opus-4-5@20251101": (4, 5),
+            "us.anthropic.claude-opus-5-5": (5, 5),
+            "llama3": None,
+        }
+        for model, expected in cases.items():
+            with self.subTest(model=model):
+                self.assertEqual(_claude_version(model), expected)
+
+    def test_uses_adaptive_thinking(self):
+        for model in (
+            "claude-opus-5-5",
+            "claude-fable-5-2",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5",
+            "claude-opus-4-8",
+            "claude-opus-4-7",
+        ):
+            with self.subTest(model=model):
+                self.assertTrue(_uses_adaptive_thinking(model))
+        for model in (
+            "claude-opus-4-6",
+            "claude-sonnet-4-6",
+            "claude-haiku-4-5",
+            "claude-opus-4-5-20251101",
+            "claude-sonnet-4-20250514",
+            "claude-3-5-sonnet",
+            "gpt-5",
+            "",
+        ):
+            with self.subTest(model=model):
+                self.assertFalse(_uses_adaptive_thinking(model))
+
+
+class AdaptiveThinkingPayloadTests(unittest.TestCase):
+    def _payload(self, model_name, **convo_kw):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = make_config(Path(tmpdir))
+            provider = config.providers[0]
+            with patch("scriptchat.core.anthropic_client.requests.Session") as sess_cls:
+                session = MagicMock()
+                sess_cls.return_value = session
+                resp = MagicMock()
+                resp.json.return_value = {
+                    "content": [{"type": "text", "text": "ok"}],
+                    "usage": {"input_tokens": 1, "output_tokens": 1},
+                }
+                session.post.return_value = resp
+                client = AnthropicChatClient(config, provider, timeout=30)
+                convo = Conversation(
+                    id=None,
+                    provider_id="anthropic",
+                    model_name=model_name,
+                    temperature=0.5,
+                    **convo_kw,
+                )
+                client.chat(convo, "hi", streaming=False)
+                return session.post.call_args.kwargs["json"]
+
+    def test_opus_5_5_reasoning_uses_adaptive_and_effort(self):
+        payload = self._payload("claude-opus-5-5", reasoning_level="high")
+        self.assertEqual(payload["thinking"], {"type": "adaptive"})
+        self.assertEqual(payload["output_config"], {"effort": "high"})
+        self.assertNotIn("temperature", payload)
+
+    def test_xhigh_effort_passed_through(self):
+        payload = self._payload("claude-fable-5-2", reasoning_level="xhigh")
+        self.assertEqual(payload["output_config"], {"effort": "xhigh"})
+
+    def test_adaptive_model_never_sends_budget_or_temperature(self):
+        payload = self._payload("claude-opus-5-5", thinking_budget=16000)
+        self.assertNotIn("thinking", payload)
+        self.assertNotIn("temperature", payload)
+
+    def test_4_6_models_keep_budget_tokens_and_temperature(self):
+        for model in ("claude-opus-4-6", "claude-sonnet-4-6"):
+            with self.subTest(model=model):
+                payload = self._payload(model, thinking_budget=8000)
+                self.assertEqual(payload["thinking"]["type"], "enabled")
+                self.assertEqual(payload["thinking"]["budget_tokens"], 8000)
+                payload = self._payload(model)
+                self.assertNotIn("thinking", payload)
+                self.assertEqual(payload["temperature"], 0.5)
+
+    def test_legacy_model_still_uses_budget_tokens(self):
+        payload = self._payload("claude-haiku-4-5", reasoning_level="medium")
+        self.assertEqual(payload["thinking"]["type"], "enabled")
+        self.assertEqual(payload["thinking"]["budget_tokens"], 16000)

@@ -21,7 +21,10 @@ Types of changes:
   - New Anthropic models: Claude Fable 5/5.1/5.2, Mythos 5/5.1/5.2, Opus 4.7/4.8/5/5.5, Sonnet 4.6/5/5.5, Haiku 5.5
   - New OpenAI (GPT-5.x/6.x), Gemini 3.x, Grok 4.x, DeepSeek V4, Mistral and Fireworks models
   - Models retired upstream (e.g. Claude 3.x, Gemini 1.5, GPT-4 32k) are no longer listed
-- **Adaptive thinking for Claude Opus 4.7+** - Uses `thinking.type=adaptive` with `output_config.effort` and omits sampling params
+- **Adaptive thinking for Claude 4.7+ models** - Uses `thinking.type=adaptive` with `output_config.effort` and omits sampling params
+  - Detected by model version, so all 5.x models (Opus, Sonnet, Haiku, Fable, Mythos) and Opus 4.8 are covered; previously only `claude-opus-4-7*` matched and newer models got a 400 for `thinking.type=enabled`
+  - Opus 4.6 and Sonnet 4.6 keep `budget_tokens` thinking and the conversation temperature
+  - `xhigh` is passed through as an effort level
 - **`/cost` command** - Show conversation cost using actual API-reported output tokens
   - Uses per-message metadata (`nnnn_llm_meta.json`) to persist actual output token counts from LLM responses
   - Falls back to estimated tokens for older conversations without metadata
