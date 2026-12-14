@@ -49,6 +49,7 @@ dev = [
     "mypy>=1.0.0",
     "pre-commit>=3.0.0",
     "ruff>=0.8.0",
+    "build>=1.0.0",
 ]
 deepseek = [
     "transformers>=4.30.0",  # DeepSeek/Llama/open model tokenizers
